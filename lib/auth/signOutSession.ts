@@ -19,12 +19,20 @@ async function fetchWithTimeout(input: string, init: RequestInit, timeoutMs: num
  * The browser client's signOut alone can leave the cookie in place when middleware
  * rewrote it, so the next navigation still looks like the previous user.
  */
-export async function signOutSession(supabase: SupabaseClient): Promise<void> {
+export async function signOutSession(
+  supabase: SupabaseClient,
+  options: { everywhere?: boolean } = {}
+): Promise<void> {
   let serverCleared = false;
   try {
     const response = await fetchWithTimeout(
       '/api/auth/logout',
-      { method: 'POST', credentials: 'include' },
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ everywhere: options.everywhere === true }),
+      },
       SIGNOUT_TIMEOUT_MS
     );
     serverCleared = response.ok;
@@ -34,7 +42,9 @@ export async function signOutSession(supabase: SupabaseClient): Promise<void> {
 
   try {
     await Promise.race([
-      supabase.auth.signOut(serverCleared ? { scope: 'local' } : undefined),
+      // The server already revoked it: just drop it here. If the server was unreachable, revoke from
+      // the browser with the same reach (this device, or every device when asked).
+      supabase.auth.signOut({ scope: serverCleared || !options.everywhere ? 'local' : 'global' }),
       new Promise<void>((resolve) => {
         setTimeout(resolve, SIGNOUT_TIMEOUT_MS);
       }),

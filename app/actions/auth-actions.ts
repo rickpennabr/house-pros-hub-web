@@ -174,6 +174,11 @@ export async function updatePassword(newPassword: string): Promise<{ success?: b
     }
     logger.info('[ResetPassword] password updated', { userId: user?.id });
 
+    // A new password ends every other sign-in (a lost phone, someone who knew the old password).
+    // This device stays signed in.
+    const { error: othersError } = await supabase.auth.signOut({ scope: 'others' });
+    if (othersError) logger.error('[ResetPassword] could not sign out other devices', { userId: user.id, error: othersError.message });
+
     // Send "your password was changed" confirmation email (ADP-style). Do not block success on email failure.
     const email = user?.email?.toLowerCase();
     if (email) {

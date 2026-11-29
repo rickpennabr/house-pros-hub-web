@@ -13,7 +13,7 @@ export default function MaintenanceFinancialsPage() {
   const id = params.id;
 
   return (
-    <div className="w-full space-y-4 px-4 py-4 md:px-6">
+    <div className="w-full space-y-4 px-4 py-4 max-md:pt-0 md:px-6">
       <div className="no-print">
         <Link
           href={`/${locale}/crm/maintenance/houses/${id}`}

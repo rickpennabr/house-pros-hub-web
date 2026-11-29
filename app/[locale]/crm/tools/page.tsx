@@ -1,5 +1,7 @@
 'use client';
 
+import { MobileStatsAccordion } from '@/components/crm/MobileStatsAccordion';
+
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -161,6 +163,7 @@ export default function ProToolsPage() {
       </div>
 
       {summary ? (
+        <MobileStatsAccordion title="Tool Stats" storageKey="Tool Stats">
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
           <Stat label="Items" value={String(summary.itemCount)} hint={`${summary.activeCount} in service`} />
           <Stat label="Paid" value={formatCents(summary.purchaseCents)} hint="Total purchase cost" />
@@ -171,6 +174,7 @@ export default function ProToolsPage() {
             hint={summary.serviceDueCount > 0 ? `${summary.serviceDueCount} need service` : 'Repairs, parts, service'}
           />
         </div>
+        </MobileStatsAccordion>
       ) : null}
 
       <div className="flex flex-col gap-2 md:flex-row md:items-center">

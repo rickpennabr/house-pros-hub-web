@@ -600,7 +600,7 @@ export default function CRMCustomersPage() {
       )}
 
       {viewMode === 'table' && (
-        <div className="max-md:space-y-2 max-md:pt-2">
+        <div className="max-md:space-y-2">
           {books ? (
             <div className={crmChrome?.searchOpen ? 'max-md:hidden' : undefined}>
               <ContactBooksBar books={books} />

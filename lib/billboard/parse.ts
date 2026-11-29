@@ -14,6 +14,25 @@ function dayOrNull(value: unknown): unknown {
   return value;
 }
 
+/** Price cards with their text cleaned; empty cards dropped. Null when there are none. */
+function tiersOrNull(value: unknown): unknown {
+  if (value == null) return null;
+  if (!Array.isArray(value)) return value;
+  const clean = (text: unknown) => (typeof text === 'string' ? sanitizeText(text).trim() : text);
+  const tiers = value
+    .map((tier) =>
+      tier && typeof tier === 'object'
+        ? {
+            label: clean((tier as Record<string, unknown>).label) ?? '',
+            note: clean((tier as Record<string, unknown>).note) ?? '',
+            price: clean((tier as Record<string, unknown>).price) ?? '',
+          }
+        : tier,
+    )
+    .filter((tier) => !(tier && typeof tier === 'object' && !tier.label && !tier.price));
+  return tiers.length > 0 ? tiers : null;
+}
+
 /** Turn a request body into a slide. Throws BillboardError with a stable code. */
 export function parseBillboardInput(raw: unknown): BillboardSlideInput {
   if (!raw || typeof raw !== 'object') throw new BillboardError('invalid', 400);
@@ -28,11 +47,15 @@ export function parseBillboardInput(raw: unknown): BillboardSlideInput {
   const parsed = billboardSlideSchema.safeParse({
     kind: body.kind,
     mediaUrl: typeof body.mediaUrl === 'string' ? body.mediaUrl.trim() || null : (body.mediaUrl ?? null),
+    extraMediaUrls: Array.isArray(body.extraMediaUrls)
+      ? body.extraMediaUrls.map((url) => (typeof url === 'string' ? url.trim() : url)).filter(Boolean)
+      : (body.extraMediaUrls ?? null),
     headline: textOrNull(body.headline),
     body: textOrNull(body.body),
     badge: textOrNull(body.badge),
     ctaLabel: textOrNull(body.ctaLabel),
     ctaUrl,
+    priceTiers: tiersOrNull(body.priceTiers),
     isActive: typeof body.isActive === 'boolean' ? body.isActive : undefined,
     durationSeconds: typeof body.durationSeconds === 'number' ? body.durationSeconds : undefined,
     startsOn: dayOrNull(body.startsOn),
@@ -42,6 +65,8 @@ export function parseBillboardInput(raw: unknown): BillboardSlideInput {
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path[0];
     if (field === 'startsOn' || field === 'endsOn') throw new BillboardError('dates_invalid', 400);
+    if (field === 'priceTiers') throw new BillboardError('tiers_invalid', 400);
+    if (field === 'extraMediaUrls') throw new BillboardError('media_invalid', 400);
     throw new BillboardError('invalid', 400);
   }
   return parsed.data;

@@ -5,7 +5,7 @@ import {
   closeOpenTripOnDay,
   ensureOpenMaintenanceDay,
 } from '@/lib/crm/maintenance-day-db';
-import { mapVisit, type MaintenanceVisitRow } from '@/lib/crm/maintenance-visits-db';
+import { mapVisit, type MaintenanceVisitRow, OPEN_VISIT_STATUSES } from '@/lib/crm/maintenance-visits-db';
 import { contactDisplayName } from '@/lib/crm/contact-name';
 
 const startSchema = z.object({
@@ -40,6 +40,7 @@ export async function GET(request: NextRequest) {
     if (
       status === 'in_progress' ||
       status === 'on_break' ||
+      status === 'paused' ||
       status === 'completed' ||
       status === 'cancelled'
     ) {
@@ -99,7 +100,7 @@ export async function POST(request: NextRequest) {
       .from('pro_crm_maintenance_visits')
       .select('id, status')
       .eq('owner_id', scope.ownerId)
-      .in('status', ['in_progress', 'on_break'])
+      .in('status', [...OPEN_VISIT_STATUSES])
       .limit(1)
       .maybeSingle();
     if (openVisit) {

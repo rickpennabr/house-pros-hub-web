@@ -22,6 +22,7 @@ import {
   type ContactRow,
   type PlanRow,
 } from '@/lib/crm/maintenance-houses';
+import { isOpenVisitStatus } from '@/lib/crm/maintenance-visits-db';
 import { pickDocPlaceId } from '@/lib/places/contact-places';
 
 const VALID_SORT = ['name', 'next_visit', 'last_visit', 'visits', 'status'] as const;
@@ -142,7 +143,7 @@ export async function GET(request: NextRequest) {
         lastVisitAt: houseVisits[0]?.started_at ?? plan.last_visit_date ?? null,
         visitCount: houseVisits.length,
         laborSeconds: houseVisits.reduce((sum, v) => sum + (v.labor_seconds ?? v.duration_seconds ?? 0), 0),
-        openVisitId: houseVisits.find((v) => v.status === 'in_progress' || v.status === 'on_break')?.id ?? null,
+        openVisitId: houseVisits.find((v) => isOpenVisitStatus(v.status))?.id ?? null,
       };
     });
 

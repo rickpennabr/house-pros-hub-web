@@ -97,6 +97,7 @@ export function PurchaseOrderList({ projectId, compact = false }: { projectId?: 
             cards={poCards}
             active={filter === 'all' ? '' : filter}
             onSelect={(key) => setFilter(key === 'open_arrive' ? 'open' : ((key || 'all') as Filter))}
+            title="Purchase Order Stats"
           />
         </>
       ) : (

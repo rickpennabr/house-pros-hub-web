@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { ChartColumn, List, Map, Plus, Table2 } from 'lucide-react';
+import { CalendarDays, ChartColumn, List, Map, Plus, Table2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { LuIdCard } from 'react-icons/lu';
 import { useBackgroundMode } from '@/contexts/BackgroundModeContext';
@@ -12,10 +12,10 @@ import { RepairCameraMark } from '@/components/pageslayout/PagesMenu';
 import { useCRMChrome } from '@/components/crm/CRMChromeContext';
 import { HouseMark } from '@/components/icons/HouseMark';
 import { HomeShortcutButton, useHomeShortcut } from '@/components/pageslayout/HomeShortcutButton';
-import { NotchedBarBg } from '@/components/pageslayout/BusinessListMobileBottomBar';
+import { BarNotch, NotchedBarBg } from '@/components/pageslayout/BusinessListMobileBottomBar';
 import { NotificationCount } from '@/components/ui/NotificationCount';
 
-export type ViewType = 'card' | 'list' | 'table' | 'map' | 'chart';
+export type ViewType = 'card' | 'list' | 'schedule' | 'table' | 'map' | 'chart';
 
 interface ViewToggleProps {
   currentView: ViewType;
@@ -55,6 +55,7 @@ interface ViewOption {
 const VIEW_OPTIONS: ViewOption[] = [
   { type: 'card', icon: LuIdCard, labelKey: 'view.card' },
   { type: 'list', icon: List, labelKey: 'view.list' },
+  { type: 'schedule', icon: CalendarDays, labelKey: 'view.schedule' },
   { type: 'table', icon: Table2, labelKey: 'view.table' },
   { type: 'map', icon: Map, labelKey: 'view.map' },
   { type: 'chart', icon: ChartColumn, labelKey: 'view.chart' },
@@ -71,11 +72,11 @@ export default function ViewToggle({
   onAdd,
   addLabel = 'Add',
   addOpen = false,
-  showAddOnDesktop = false,
+  showAddOnDesktop: showAddOnDesktopProp = false,
   onJobCamera: onJobCameraProp,
   jobCameraLabel = 'JOB',
-  showAccount = false,
-  showCrm = false,
+  showAccount: showAccountProp = false,
+  showCrm: showCrmProp = false,
 }: ViewToggleProps) {
   const router = useRouter();
   const locale = useLocale();
@@ -83,6 +84,14 @@ export default function ViewToggle({
   const { mode, setMode } = useBackgroundMode();
   // In the CRM the 256px sidebar (md and up) takes the left side: center on the content beside it.
   const inCrm = useCRMChrome() !== null;
+  const showCrm = showCrmProp;
+  const showAccount = showAccountProp;
+  const showAddOnDesktop = showAddOnDesktopProp;
+  // Every CRM user is a pro: on PC the bar's right side gets CRM, Accounts and Add on every CRM page.
+  // The phone bar keeps what the page asks for.
+  const deskShowCrm = showCrm || inCrm;
+  const deskShowAccount = showAccount || inCrm;
+  const deskShowAdd = showAddOnDesktop || inCrm;
   const home = useHomeShortcut();
   // The job camera is for work: only on a business profile, not the personal one.
   const onJobCamera = home.business ? onJobCameraProp : undefined;
@@ -314,19 +323,19 @@ export default function ViewToggle({
 
   const deskRight = (
     <>
-      {showCrm && (
+      {deskShowCrm && (
         <button type="button" onClick={() => router.push(`/${locale}/crm`)} className={deskItem} aria-label="CRM">
           {deskBox(<HouseMark variant="business" tone="light" className="h-[26px] w-[26px]" />)}
           {deskLabel('CRM')}
         </button>
       )}
-      {showAccount && (
+      {deskShowAccount && (
         <button type="button" onClick={() => router.push(`/${locale}/account-management`)} className={deskItem} aria-label={t('account.manageAccounts')}>
           {deskBox(<HouseMark variant="gear" tone="light" className="h-[26px] w-[26px]" />)}
           {deskLabel(t('account.accountsShort'))}
         </button>
       )}
-      {onAdd && showAddOnDesktop && (
+      {onAdd && deskShowAdd && (
         <button type="button" onClick={onAdd} className={deskItem} aria-label={addLabel} aria-expanded={addOpen}>
           {deskBox(
             addOpen ? (
@@ -344,11 +353,14 @@ export default function ViewToggle({
   const deskBar = (
     <nav
       aria-label="Main menu"
-      // Two equal sides keep the house exactly in the middle, whatever the item count.
-      className="relative hidden grid-cols-[minmax(0,1fr)_5.5rem_minmax(0,1fr)] items-end gap-0.5 rounded-lg px-2 pb-1 pt-1.5 shadow-lg md:grid"
+      // The bar hugs its buttons: views on the left, the house, actions on the right. The notch is
+      // drawn on the house column so it stays under the house when the two sides differ in length.
+      className="relative hidden grid-cols-[auto_5.5rem_auto] items-end gap-0.5 rounded-lg px-2 pb-1 pt-1.5 shadow-lg md:grid"
     >
-      <NotchedBarBg rounded />
+      <NotchedBarBg rounded notch={false} />
       <div className="flex items-end justify-end gap-1">{deskLeft}</div>
+      <div className="relative flex items-end justify-center self-stretch">
+        <BarNotch className="absolute -top-1.5 left-1/2 -z-10 -translate-x-1/2" />
       <button type="button" onClick={() => router.push(homeTarget)} className={`${deskItemBase} w-[5.5rem]`} aria-label={home.signedIn ? home.label : t('account.myPlaces')}>
         <span className="relative z-10 -mt-[46px] -translate-y-[9px] flex h-[53px] w-[53px] items-center justify-center rounded-lg bg-black">
           <HouseMark variant="plain" tone="light" className="h-10 w-10" />
@@ -356,7 +368,71 @@ export default function ViewToggle({
         </span>
         <span className="max-w-full -translate-y-0.5 truncate whitespace-nowrap">{home.signedIn ? home.label : t('account.myPlaces')}</span>
       </button>
+      </div>
       <div className="flex items-end justify-start gap-1">{deskRight}</div>
+    </nav>
+  );
+
+  /* Phones: the same notched bar with the raised house in the center. Narrower items; only the
+     buttons the page asks for on the right (CRM, Accounts, Add). The job camera stays PC-only. */
+  // 6+ buttons around the house (Contacts, Invoices: 5 views and Add) still fit a 375px phone.
+  const phoneCount = views.length + (showCrm ? 1 : 0) + (showAccount ? 1 : 0) + (onAdd ? 1 : 0);
+  const phoneTight = phoneCount > 5;
+  const phoneItem = `${deskItemBase} ${phoneTight ? 'w-[2.625rem]' : 'w-12'}`;
+  const phoneBar = (
+    <nav
+      aria-label="Main menu"
+      className={`relative grid ${phoneTight ? 'grid-cols-[auto_4rem_auto]' : 'grid-cols-[auto_4.5rem_auto]'} items-end gap-0.5 rounded-lg px-1.5 pb-1 pt-1.5 shadow-lg md:hidden`}
+    >
+      <NotchedBarBg rounded notch={false} />
+      <div className="flex items-end justify-end gap-0.5">
+        {views.map((view) => {
+          const Icon = view.icon;
+          const isActive = currentView === view.type;
+          return (
+            <button key={view.type} type="button" onClick={() => onViewChange(view.type)} className={phoneItem} aria-label={t(view.labelKey)} aria-pressed={isActive}>
+              {deskBox(<Icon className="h-5 w-5" />, isActive)}
+              {deskLabel(t(view.labelKey))}
+            </button>
+          );
+        })}
+      </div>
+      <div className="relative flex items-end justify-center self-stretch">
+        <BarNotch className="absolute -top-1.5 left-1/2 -z-10 -translate-x-1/2" />
+        <button type="button" onClick={() => router.push(homeTarget)} className={`${deskItemBase} ${phoneTight ? 'w-16' : 'w-[4.5rem]'}`} aria-label={home.signedIn ? home.label : t('account.myPlaces')}>
+          <span className="relative z-10 -mt-[46px] -translate-y-[9px] flex h-[53px] w-[53px] items-center justify-center rounded-lg bg-black">
+            <HouseMark variant="plain" tone="light" className="h-10 w-10" />
+            {home.signedIn ? <NotificationCount count={home.count} className="pointer-events-none absolute -right-3 -top-3 z-10" /> : null}
+          </span>
+          <span className="max-w-full -translate-y-0.5 truncate whitespace-nowrap">{home.signedIn ? home.label : t('account.myPlaces')}</span>
+        </button>
+      </div>
+      <div className="flex items-end justify-start gap-0.5">
+        {showCrm && (
+          <button type="button" onClick={() => router.push(`/${locale}/crm`)} className={phoneItem} aria-label="CRM">
+            {deskBox(<HouseMark variant="business" tone="light" className="h-[26px] w-[26px]" />)}
+            {deskLabel('CRM')}
+          </button>
+        )}
+        {showAccount && (
+          <button type="button" onClick={() => router.push(`/${locale}/account-management`)} className={phoneItem} aria-label={t('account.manageAccounts')}>
+            {deskBox(<HouseMark variant="gear" tone="light" className="h-[26px] w-[26px]" />)}
+            {deskLabel(t('account.accountsShort'))}
+          </button>
+        )}
+        {onAdd && (
+          <button type="button" onClick={onAdd} className={phoneItem} aria-label={addLabel} aria-expanded={addOpen}>
+            {deskBox(
+              addOpen ? (
+                <Plus className="h-5 w-5 rotate-45 transition-transform duration-200" />
+              ) : (
+                <HouseMark variant="plus" tone="light" className="h-6 w-6" />
+              )
+            )}
+            {deskLabel(t('view.add'))}
+          </button>
+        )}
+      </div>
     </nav>
   );
 
@@ -368,7 +444,7 @@ export default function ViewToggle({
           : 'opacity-100 translate-y-0 pointer-events-auto'
       }`}
     >
-      <div className="md:hidden">{toggleContent}</div>
+      {phoneBar}
       {deskBar}
     </div>
   );

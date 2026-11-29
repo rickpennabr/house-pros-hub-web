@@ -23,7 +23,7 @@ export function ProDrivePicker({ isOpen, onClose, ownerType, ownerId, onSelect, 
       title={t('pickTitle')}
       showHeader
       showCloseButton
-      maxWidth="6xl"
+      maxWidth="page"
       overlayStyle={zIndex == null ? undefined : { zIndex }}
     >
       {isOpen && (

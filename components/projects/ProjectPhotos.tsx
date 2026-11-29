@@ -116,7 +116,7 @@ export function ProjectPhotos({ projectId, embedded = false }: { projectId: stri
   const mapsKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
   return (
-    <div className={embedded ? 'space-y-4' : 'p-4 space-y-4'}>
+    <div className={embedded ? 'space-y-4' : 'p-4 max-md:pt-0 space-y-4'}>
       <div className="flex items-center justify-between gap-2">
         {embedded ? (
           <p className="text-sm text-gray-600">{photos.length ? `${photos.length} photo${photos.length === 1 ? '' : 's'}` : ''}</p>

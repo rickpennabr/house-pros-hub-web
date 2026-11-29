@@ -4,6 +4,15 @@ export const BILLBOARD_MAX_SLIDES = 12;
 export const BILLBOARD_VIDEO_CAP_SECONDS = 45;
 export const BILLBOARD_BUCKET = 'pro-billboard';
 
+/** One card on a price board promotion: "Small", "Starts at", "$60". */
+export interface BillboardPriceTier {
+  label: string;
+  note: string;
+  price: string;
+}
+
+export const BILLBOARD_MAX_PRICE_TIERS = 4;
+
 export interface BillboardSlide {
   id: string;
   businessId: string;
@@ -14,6 +23,10 @@ export interface BillboardSlide {
   badge: string | null;
   ctaLabel: string | null;
   ctaUrl: string | null;
+  /** Promotion photos 2 to 5 behind the offer (mediaUrl is the first). Null with a video or one photo. */
+  extraMediaUrls: string[] | null;
+  /** Price board cards. Null or empty: a classic promotion. */
+  priceTiers: BillboardPriceTier[] | null;
   sortOrder: number;
   isActive: boolean;
   durationSeconds: number;
@@ -32,6 +45,8 @@ export interface BillboardSlideInput {
   badge?: string | null;
   ctaLabel?: string | null;
   ctaUrl?: string | null;
+  extraMediaUrls?: string[] | null;
+  priceTiers?: BillboardPriceTier[] | null;
   isActive?: boolean;
   durationSeconds?: number;
   startsOn?: string | null;

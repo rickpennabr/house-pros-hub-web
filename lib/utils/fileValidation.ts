@@ -26,7 +26,7 @@ export const MAX_FILE_SIZES = {
   chatVideo: 25 * 1024 * 1024, // 25MB per chat video
   invoiceAttachment: 20 * 1024 * 1024, // 20MB per invoice attachment (QuickBooks-style)
   billboardImage: 5 * 1024 * 1024, // 5MB per billboard photo
-  billboardVideo: 25 * 1024 * 1024, // 25MB per billboard video
+  billboardVideo: 50 * 1024 * 1024, // 50MB per billboard video (shrunk to 1080p in the browser first)
 } as const;
 
 /** Photos and short videos a pro can put on the Pro Billboard. */

@@ -94,7 +94,7 @@ export default function ProjectPage() {
   const dates = info ? [longDate(info.startDate), longDate(info.endDate)].filter(Boolean).join(' → ') : '';
 
   return (
-    <div className="w-full space-y-4 px-2 py-2 md:px-6 md:py-4">
+    <div className="w-full space-y-4 px-2 py-2 max-md:pt-0 md:px-6 md:py-4">
       <div className="no-print flex items-center justify-between gap-3">
         <Link href={`/${locale}/crm/projects`} className="flex items-center gap-2 font-medium text-gray-700 hover:text-black">
           <ArrowLeft className="h-5 w-5" /> Projects

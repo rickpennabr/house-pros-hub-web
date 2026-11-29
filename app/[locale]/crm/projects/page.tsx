@@ -478,8 +478,8 @@ export default function CRMProjectsPage() {
             </Button>
           </div>
           {projectCards.length ? (
-            <div className={`mt-2 ${crmChrome?.searchOpen ? 'max-md:hidden' : ''}`}>
-              <CrmStatCards cards={projectCards} active={statusFilter} onSelect={applyStatusFilter} />
+            <div className={`md:mt-2 ${crmChrome?.searchOpen ? 'max-md:hidden' : ''}`}>
+              <CrmStatCards cards={projectCards} active={statusFilter} onSelect={applyStatusFilter} title="Project Stats" />
             </div>
           ) : null}
           <MobileGridActionsModal
@@ -504,7 +504,7 @@ export default function CRMProjectsPage() {
             ]}
           />
           <AdminDataTable
-            searchRowClassName="max-md:pt-2"
+            searchRowClassName={crmChrome?.searchOpen ? undefined : 'max-md:pt-2'}
             searchEndAction={statusFilterButton}
             searchAside={(
               <div className="hidden md:flex md:shrink-0 md:flex-wrap md:items-center md:gap-2">

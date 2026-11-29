@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { OPEN_VISIT_STATUSES } from '@/lib/crm/maintenance-visits-db';
 import { z } from 'zod';
 import { requireCrmScope } from '@/lib/crm/crm-scope';
 import { todayKeyInZone, safeTimeZone } from '@/lib/crm/estimate-chart';
@@ -180,7 +181,7 @@ export async function DELETE(_request: NextRequest, { params }: Params) {
       .select('id')
       .eq('owner_id', scope.ownerId)
       .eq('maintenance_plan_id', plan.id)
-      .in('status', ['in_progress', 'on_break'])
+      .in('status', [...OPEN_VISIT_STATUSES])
       .limit(1)
       .maybeSingle();
     if (running) {

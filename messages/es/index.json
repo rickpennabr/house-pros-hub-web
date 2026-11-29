@@ -49,6 +49,7 @@
     "view": {
       "card": "Tarjeta",
       "list": "Lista",
+      "schedule": "Agenda",
       "table": "Tabla",
       "map": "Mapa",
       "chart": "Gráfico",
@@ -1058,6 +1059,7 @@
       }
     },
     "signin": {
+      "session": {"idle":"Cerramos tu sesión porque la cuenta no se usó por un tiempo. Inicia sesión otra vez para continuar.","maxAge":"Por tu seguridad, las sesiones duran un tiempo limitado. Inicia sesión otra vez para continuar.","signedOutEverywhere":"Cerraste sesión en todos los teléfonos y computadoras."},
       "title": "Bienvenido de nuevo",
       "subtitle": "Inicia sesión en tu cuenta",
       "emailLabel": "Correo electrónico",
@@ -2138,6 +2140,7 @@
     "hide": "Ocultar del tablero",
     "moveUp": "Mover antes",
     "moveDown": "Mover después",
+    "dragSlide": "Diapositiva {index}: arrastra para cambiar el orden",
     "noCaption": "Sin texto",
     "headline": "Titular",
     "body": "Detalle",
@@ -2151,9 +2154,12 @@
     "ends": "Termina",
     "uploadImage": "Suelta una foto o busca",
     "uploadImageOptional": "Foto opcional detrás de la oferta",
+    "promoMedia": { "label": "Opcional: hasta {max} fotos o 1 video detrás de la oferta", "hint": "Las fotos se turnan detrás de la oferta. JPEG, PNG o WebP de hasta 5 MB cada una, o un MP4, WebM o MOV (reducido a 1080p, hasta 30 segundos).", "remove": "Quitar fondo {number}" },
     "uploadVideo": "Suelta un video o busca",
     "imageHint": "JPEG, PNG o WebP, hasta 5 MB",
-    "videoHint": "MP4, MOV o WebM, hasta 25 MB",
+    "videoHint": "MP4, MOV o WebM. Los videos largos o 4K se reducen a 1080p, hasta 30 segundos.",
+    "preparingVideo": "Preparando video… {percent}%",
+    "videoTrimmed": "Tu video se recortó a los primeros {seconds} segundos.",
     "videoPlaysOnce": "El video se reproduce una vez y sigue la siguiente diapositiva. Los clips largos se cortan a los 45 segundos.",
     "uploading": "Subiendo…",
     "fileReady": "Archivo listo",
@@ -2180,15 +2186,40 @@
       "unavailable": "Pro Billboard aún no está listo. Aplica la migración 189_pro_billboard.sql.",
       "reorder_invalid": "No se pudo reordenar.",
       "invalid": "Revisa la diapositiva e inténtalo de nuevo.",
-      "video_too_big": "El video debe pesar 25 MB o menos.",
+      "video_too_big": "El video debe ser de 50 MB o menos.",
+      "video_cannot_shrink": "Este navegador no puede reducir videos. Usa un video de menos de 50 MB, o prueba Chrome, Edge o Safari.",
       "image_too_big": "La foto debe pesar 5 MB o menos.",
       "upload_failed": "El archivo no se subió.",
-      "generic": "Algo salió mal. Inténtalo de nuevo."
+      "generic": "Algo salió mal. Inténtalo de nuevo.",
+      "too_many_photos": "Hasta {max} fotos detrás de una oferta. Las demás se dejaron fuera.", "media_list_unavailable": "Varias fotos necesitan la migración 191_billboard_promo_backgrounds.sql.",
+      "tiers_required": "Pon un precio en cada tarjeta.",
+      "tiers_invalid": "Revisa las tarjetas: hasta 4, cada una con precio.",
+      "tiers_unavailable": "La tabla de precios necesita la migración 190_billboard_price_tiers.sql."
     },
+    "templates": {"label":"Empezar con una plantilla","placeholder":"Elige una de {count} ofertas…","hint":"★ = tu oficio. Escribe para buscar cualquier oficio u oferta, como \"roof\" o \"veterans\" (las ofertas están en inglés). Puedes cambiar cada palabra después."},
     "example": {
       "show": "Muéstrame un ejemplo",
       "clear": "Borrar todo",
       "note": "Ejemplo para {trade}. Cambia lo que quieras o bórralo todo."
+    },
+    "preview": "Vista previa",
+    "style": {
+      "title": "Estilo",
+      "classic": "Oferta clásica",
+      "classicHint": "Título, detalles y un botón",
+      "prices": "Tabla de precios",
+      "pricesHint": "Tu foto con tarjetas de precios"
+    },
+    "tiers": {
+      "title": "Tarjetas de precios",
+      "hint": "Hasta 4 tarjetas, como Pequeño, Mediano y Grande.",
+      "label": "Nombre",
+      "labelPlaceholder": "Pequeño",
+      "note": "Texto pequeño",
+      "notePlaceholder": "Desde",
+      "price": "Precio",
+      "add": "Agregar un precio",
+      "remove": "Quitar precio {number}"
     }
   },
   "profileEdit": {
@@ -2540,6 +2571,11 @@
     "noLocation": "No se compartió la ubicación. Escribe la dirección.",
     "whatBroke": "Agrega una descripción",
     "describeRepair": "Describe la reparación en pocas palabras",
+    "aiDescribe": "Escribirla desde la foto",
+    "aiImprove": "Mejorar con IA",
+    "aiDescribing": "Mirando tu foto…",
+    "aiDescribeFailed": "No se pudo escribir la descripción ahora. Escríbela o inténtalo de nuevo.",
+    "aiDescribeNothing": "La IA no vio nada que reparar. Escribe unas palabras.",
     "trade": "Oficio",
     "selectTrade": "Elige un oficio",
     "submit": "Pedir reparación",
@@ -2699,6 +2735,7 @@
     "inviteAcceptFailed": "No se pudo aceptar esta invitación.",
     "openMaintenance": "Abrir mantenimiento",
     "retry": "Reintentar",
+    "workPause": "Pausa de trabajo", "onWorkPause": "Pausa de trabajo", "workPausesSoFar": "Pausas de trabajo", "workPauseWhy": "¿Por qué la pausa?", "workPausePlaceholder": "Escribe un motivo (opcional)", "startWorkPause": "Iniciar pausa", "dayWorkPauses": "Pausas de trabajo", "workPauseReasons": { "customer": "Esperando al cliente", "supplies": "Buscar materiales", "weather": "Clima", "equipment": "Problema de equipo", "access": "Sin acceso" },
     "takeBreak": "Tomar un descanso",
     "resumeWork": "Volver al trabajo",
     "onBreak": "En descanso",
@@ -2736,6 +2773,7 @@
     "cancel": "Cancelar",
     "status_in_progress": "En curso",
     "status_on_break": "En descanso",
+    "status_paused": "Pausa de trabajo",
     "status_completed": "Completada",
     "status_cancelled": "Cancelada",
     "plants": {
@@ -3465,5 +3503,6 @@
     "onThisPage": "En esta página",
     "profileLink": "Hub Docs",
     "footerLink": "Hub Docs"
-  }
+  },
+  "security": {"signOutEverywhere":{"title":"Cerrar sesión en todos los dispositivos","body":"Cierra todas las sesiones en todos los teléfonos y computadoras, incluida esta. Úsalo si perdiste un teléfono o alguien puede saber tu contraseña.","button":"Cerrar sesión en todos","confirmTitle":"¿Cerrar sesión en todos los dispositivos?","confirmBody":"Todos los que usen esta cuenta en cualquier teléfono o computadora tendrán que iniciar sesión otra vez, incluido tú.","cancel":"Cancelar"}}
 }

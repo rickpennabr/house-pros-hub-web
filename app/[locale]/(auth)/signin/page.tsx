@@ -52,6 +52,17 @@ function SignInForm() {
   });
   const busy = isLoading || isGoogleLoading;
 
+  // Why the person is here: the session ended (proxy.ts session limits) or they signed out everywhere.
+  const sessionParam = searchParams.get('session');
+  const sessionNotice =
+    sessionParam === 'idle'
+      ? t('session.idle')
+      : sessionParam === 'max_age'
+        ? t('session.maxAge')
+        : sessionParam === 'signed_out_everywhere'
+          ? t('session.signedOutEverywhere')
+          : null;
+
   useEffect(() => {
     const oauthError = searchParams.get('error');
     if (!oauthError) return;
@@ -262,6 +273,12 @@ function SignInForm() {
             ))}
           </div>
         </div>
+
+        {sessionNotice ? (
+          <p role="status" className="rounded-lg border-2 border-black bg-white px-3 py-2 text-sm text-black">
+            {sessionNotice}
+          </p>
+        ) : null}
 
         <ErrorMessage message={error || ''} />
 

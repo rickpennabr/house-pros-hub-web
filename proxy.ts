@@ -18,6 +18,7 @@ import {
   allowedBeforeAdminMfa,
 } from '@/lib/auth/admin-mfa';
 import { userHasTwoStep } from '@/lib/auth/two-step';
+import { sessionEndReason, sessionLimits } from '@/lib/auth/session-policy';
 
 const CSRF_COOKIE = 'hph_csrf';
 const CSRF_HEADER = 'x-hph-csrf';
@@ -119,8 +120,61 @@ async function twoStepResult(request: NextRequest): Promise<NextResponse | null>
   return NextResponse.redirect(url);
 }
 
+/**
+ * Session limits (lib/auth/session-policy.ts): a sign-in not used for too long, or older than the
+ * maximum, is revoked on Supabase and its cookies are cleared. Pages go to sign-in and come back
+ * after; API calls get 401 { code: 'session_expired' }. Auth APIs are left alone (they start and
+ * end sessions themselves).
+ */
+async function sessionLimitResult(request: NextRequest): Promise<NextResponse | null> {
+  const pathname = request.nextUrl.pathname;
+  if (pathname.startsWith('/api/auth/')) return null;
+  const claims = sessionClaims(request);
+  if (!claims?.userId) return null;
+  const adminEmail = adminEmailFromEnv();
+  const isAdmin = Boolean(adminEmail) && claims.email === adminEmail;
+  const reason = sessionEndReason(claims.times, sessionLimits(isAdmin));
+  if (!reason) return null;
+
+  let response: NextResponse;
+  if (pathname.startsWith('/api')) {
+    response = NextResponse.json(
+      { error: 'Your session ended. Sign in again.', code: 'session_expired', reason },
+      { status: 401 }
+    );
+  } else {
+    const segment = pathname.split('/')[1] ?? '';
+    const locale = (locales as readonly string[]).includes(segment) ? segment : 'en';
+    const url = request.nextUrl.clone();
+    url.pathname = `/${locale}/signin`;
+    url.search = `?returnUrl=${encodeURIComponent(pathname + request.nextUrl.search)}&session=${reason}`;
+    response = NextResponse.redirect(url);
+  }
+
+  // Revoke it on Supabase too, so a copied refresh token stops working. The client renews an
+  // expired access token first, then ends that session (this device only).
+  try {
+    const supabase = createClient(request, response);
+    await supabase.auth.signOut({ scope: 'local' });
+  } catch {
+    // Cookies are cleared below either way.
+  }
+  for (const cookie of request.cookies.getAll()) {
+    if (!cookie.name.startsWith('sb-') || !cookie.name.includes('-auth-token') || cookie.name.includes('code-verifier')) continue;
+    response.cookies.set(cookie.name, '', {
+      path: '/',
+      maxAge: 0,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    });
+  }
+  return response;
+}
+
 export default async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  const sessionEnded = await sessionLimitResult(request);
+  if (sessionEnded) return sessionEnded;
   const mfaBlocked = await twoStepResult(request);
   if (mfaBlocked) return mfaBlocked;
   const seoRequest = withSeoHeaders(request);

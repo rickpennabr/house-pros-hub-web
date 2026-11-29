@@ -240,7 +240,7 @@ export default function CRMInvoiceSettingsPage() {
   return (
     <div className="w-full flex flex-col items-center">
       <div className="w-full max-w-xl">
-      <div className="py-2 md:mb-6 flex items-center justify-between gap-4">
+      <div className="py-2 max-md:pt-0 md:mb-6 flex items-center justify-between gap-4">
         <Link
           href={`/${locale}/crm/invoices`}
           className="flex items-center gap-2 text-gray-700 hover:text-black font-medium"

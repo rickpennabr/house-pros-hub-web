@@ -10,6 +10,8 @@ export type MaintenanceDayRow = {
   ended_at: string | null;
   total_visit_seconds: number;
   total_break_seconds: number;
+  /** Missing until migration 193 runs. */
+  total_work_pause_seconds?: number | null;
   total_trip_seconds: number;
   total_labor_seconds: number;
   visit_count: number;
@@ -29,6 +31,7 @@ export function mapDay(row: MaintenanceDayRow) {
     endedAt: row.ended_at,
     totalVisitSeconds: row.total_visit_seconds,
     totalBreakSeconds: row.total_break_seconds,
+    totalWorkPauseSeconds: row.total_work_pause_seconds ?? 0,
     totalTripSeconds: row.total_trip_seconds,
     totalLaborSeconds: row.total_labor_seconds,
     visitCount: row.visit_count,
@@ -76,7 +79,8 @@ export async function recomputeDayTotals(supabase: CrmDb, dayId: string, ownerId
   const [{ data: visits }, { data: trips }] = await Promise.all([
     supabase
       .from('pro_crm_maintenance_visits')
-      .select('duration_seconds, break_seconds, labor_seconds, worker_count, status')
+      // '*' so a database without work_pause_seconds (before migration 193) still answers.
+      .select('*')
       .eq('day_id', dayId)
       .eq('owner_id', ownerId),
     supabase
@@ -90,24 +94,34 @@ export async function recomputeDayTotals(supabase: CrmDb, dayId: string, ownerId
   const totalVisitSeconds = completed.reduce((sum, row) => sum + (row.duration_seconds ?? 0), 0);
   const counted = (visits ?? []).filter((row) => row.status !== 'cancelled');
   const totalBreakSeconds = counted.reduce((sum, row) => sum + (row.break_seconds ?? 0), 0);
+  const totalWorkPauseSeconds = counted.reduce(
+    (sum, row) => sum + ((row as { work_pause_seconds?: number | null }).work_pause_seconds ?? 0),
+    0
+  );
   const totalLaborSeconds = completed.reduce((sum, row) => sum + (row.labor_seconds ?? 0), 0);
   const maxWorkers = Math.max(1, ...counted.map((row) => row.worker_count ?? 1));
   const closedTrips = (trips ?? []).filter((row) => row.ended_at);
   const totalTripSeconds = closedTrips.reduce((sum, row) => sum + (row.duration_seconds ?? 0), 0);
 
-  await supabase
-    .from('pro_crm_maintenance_days')
-    .update({
-      total_visit_seconds: totalVisitSeconds,
-      total_break_seconds: totalBreakSeconds,
-      total_trip_seconds: totalTripSeconds,
-      total_labor_seconds: totalLaborSeconds,
-      visit_count: completed.length,
-      trip_count: closedTrips.length,
-      max_workers: maxWorkers,
-    })
-    .eq('id', dayId)
-    .eq('owner_id', ownerId);
+  const totals: Record<string, number> = {
+    total_visit_seconds: totalVisitSeconds,
+    total_break_seconds: totalBreakSeconds,
+    total_work_pause_seconds: totalWorkPauseSeconds,
+    total_trip_seconds: totalTripSeconds,
+    total_labor_seconds: totalLaborSeconds,
+    visit_count: completed.length,
+    trip_count: closedTrips.length,
+    max_workers: maxWorkers,
+  };
+  const save = (values: Record<string, number>) =>
+    supabase.from('pro_crm_maintenance_days').update(values).eq('id', dayId).eq('owner_id', ownerId);
+  const { error } = await save(totals);
+  // Before migration 193 the day has no work pause column: save the rest.
+  if (error && error.message.includes('total_work_pause_seconds')) {
+    const rest = { ...totals };
+    delete rest.total_work_pause_seconds;
+    await save(rest);
+  }
 }
 
 export async function closeOpenTripOnDay(

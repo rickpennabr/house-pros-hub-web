@@ -10,6 +10,7 @@ import {
   Download,
   Flag,
   Minus,
+  Pause,
   Play,
   Trash2,
   Plus,
@@ -66,6 +67,10 @@ interface VisitState {
   endedAt: string | null;
   durationSeconds: number | null;
   breakSeconds: number;
+  /** Closed work pauses (not breaks). */
+  workPauseSeconds: number;
+  /** Why the open work pause started. */
+  pauseReason: string | null;
   pauseStartedAt: string | null;
   workerCount: number;
   laborSeconds: number | null;
@@ -82,6 +87,7 @@ interface DayState {
   endedAt: string | null;
   totalVisitSeconds: number;
   totalBreakSeconds: number;
+  totalWorkPauseSeconds?: number;
   totalTripSeconds: number;
   totalLaborSeconds: number;
   visitCount: number;
@@ -120,6 +126,8 @@ function toVisitState(raw: ApiVisit, fallbackName = 'Customer'): VisitState {
     endedAt: raw.endedAt ?? null,
     durationSeconds: raw.durationSeconds ?? null,
     breakSeconds: raw.breakSeconds ?? 0,
+    workPauseSeconds: raw.workPauseSeconds ?? 0,
+    pauseReason: raw.pauseReason ?? null,
     pauseStartedAt: raw.pauseStartedAt ?? null,
     workerCount: raw.workerCount ?? 1,
     laborSeconds: raw.laborSeconds ?? null,
@@ -129,8 +137,11 @@ function toVisitState(raw: ApiVisit, fallbackName = 'Customer'): VisitState {
   };
 }
 
+/** Quick picks for why a work pause starts; the field below takes anything else. */
+const WORK_PAUSE_REASONS = ['customer', 'supplies', 'weather', 'equipment', 'access'] as const;
+
 function isOpenVisit(status: string) {
-  return status === 'in_progress' || status === 'on_break';
+  return status === 'in_progress' || status === 'on_break' || status === 'paused';
 }
 
 function secondsSince(iso: string, now: number) {
@@ -139,9 +150,9 @@ function secondsSince(iso: string, now: number) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-black/15 px-3 py-2">
-      <div className="text-[11px] uppercase tracking-wide text-gray-500">{label}</div>
-      <div className="font-mono text-base font-semibold tabular-nums">{value}</div>
+    <div className="rounded-lg border border-black/15 px-3 py-1">
+      <div className="text-[11px] uppercase leading-none tracking-wide text-gray-500">{label}</div>
+      <div className="font-mono text-base font-semibold leading-5 tabular-nums">{value}</div>
     </div>
   );
 }
@@ -222,6 +233,9 @@ export function MaintenanceVisitFlow({
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Work pause: the "why" form under the buttons, and what is typed or picked there. */
+  const [pauseFormOpen, setPauseFormOpen] = useState(false);
+  const [pauseReasonDraft, setPauseReasonDraft] = useState('');
   /** Which button's work is running, so that button shows the spinner. */
   const [running, setRunning] = useState<string | null>(null);
   const runTracked = async (key: string, work: () => Promise<unknown> | unknown) => {
@@ -279,13 +293,16 @@ export function MaintenanceVisitFlow({
       ? computeActiveSeconds({
           startedAt: visit.startedAt,
           breakSeconds: visit.breakSeconds,
+          workPauseSeconds: visit.workPauseSeconds,
           pauseStartedAt: visit.pauseStartedAt,
           now: new Date(now),
         })
       : visit.durationSeconds ?? 0
     : 0;
   const currentBreakSeconds =
-    visit?.status === 'on_break' && visit.pauseStartedAt ? secondsSince(visit.pauseStartedAt, now) : 0;
+    (visit?.status === 'on_break' || visit?.status === 'paused') && visit.pauseStartedAt
+      ? secondsSince(visit.pauseStartedAt, now)
+      : 0;
   const liveLaborSeconds = activeSeconds * (visit?.workerCount ?? 1);
 
   const loadDay = useCallback(async () => {
@@ -470,8 +487,9 @@ export function MaintenanceVisitFlow({
     }
   }
 
-  async function toggleBreak() {
-    if (!visit) return;
+  /** Stop the clock for a break or a work pause (with why), or resume it. */
+  async function setTimer(action: 'break' | 'pause' | 'resume', reason?: string) {
+    if (!visit) return false;
     setBusy(true);
     setError(null);
     try {
@@ -479,14 +497,16 @@ export function MaintenanceVisitFlow({
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: visit.status === 'on_break' ? 'resume' : 'break' }),
+        body: JSON.stringify({ action, ...(reason ? { reason } : {}) }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || t('breakFailed'));
       setVisit((current) => (current ? toVisitState(body.visit, current.customerName) : current));
       setNow(Date.now());
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : t('breakFailed'));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -721,6 +741,7 @@ export function MaintenanceVisitFlow({
         <Stat label={t('dayOnSite')} value={formatDurationClock(summary.totalVisitSeconds)} />
         <Stat label={t('dayLabor')} value={formatLaborHours(summary.totalLaborSeconds)} />
         <Stat label={t('dayBreaks')} value={formatDurationClock(summary.totalBreakSeconds)} />
+        {(summary.totalWorkPauseSeconds ?? 0) > 0 ? <Stat label={t('dayWorkPauses')} value={formatDurationClock(summary.totalWorkPauseSeconds ?? 0)} /> : null}
         <Stat
           label={t('dayTravel')}
           value={`${formatDurationClock(summary.totalTripSeconds + (live ? openTripSeconds : 0))} · ${summary.tripCount}`}
@@ -731,9 +752,9 @@ export function MaintenanceVisitFlow({
   };
 
   return (
-    <div className="w-full space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">{headerStart}</div>
+    <div className="w-full space-y-2 md:space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 md:gap-3">
+        <div className="w-full min-w-0 md:w-auto">{headerStart}</div>
         <DeleteConfirmModal
         isOpen={deletingVisitId !== null}
         title={t('deleteVisit')}
@@ -992,47 +1013,139 @@ export function MaintenanceVisitFlow({
 
       {showWizard && step === 'active' && visit && (
         <div className="space-y-4 border-2 border-black rounded-xl p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="font-semibold">{visit.customerName}</div>
-              <div className={`text-3xl font-mono tabular-nums ${visit.status === 'on_break' ? 'text-gray-400' : ''}`}>
-                {formatDurationClock(activeSeconds)}
-              </div>
-              {visit.status === 'on_break' ? (
-                <div className="mt-1 inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-sm font-medium text-amber-900">
-                  <Coffee className="h-4 w-4" />
-                  {t('onBreak')} {formatDurationClock(currentBreakSeconds)}
-                </div>
-              ) : visit.breakSeconds > 0 ? (
-                <div className="mt-1 text-xs text-gray-600">
-                  {t('breaksSoFar')} {formatDurationClock(visit.breakSeconds)}
-                </div>
-              ) : null}
+          <div>
+            <div className="font-semibold">{visit.customerName}</div>
+            <div className={`text-3xl font-mono tabular-nums ${visit.status !== 'in_progress' ? 'text-gray-400' : ''}`}>
+              {formatDurationClock(activeSeconds)}
             </div>
-            <button type="button" onClick={() => resetWizard()} className="p-1" aria-label={t('cancel')}>
-              <X className="h-5 w-5" />
-            </button>
+            {visit.status === 'on_break' ? (
+              <div className="mt-1 inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-sm font-medium text-amber-900">
+                <Coffee className="h-4 w-4" />
+                {t('onBreak')} {formatDurationClock(currentBreakSeconds)}
+              </div>
+            ) : visit.status === 'paused' ? (
+              <div className="mt-1 inline-flex max-w-full items-center gap-1 rounded-md bg-gray-200 px-2 py-0.5 text-sm font-medium text-gray-900">
+                <Pause className="h-4 w-4 shrink-0" />
+                <span className="truncate">
+                  {t('onWorkPause')} {formatDurationClock(currentBreakSeconds)}
+                  {visit.pauseReason ? ` · ${visit.pauseReason}` : ''}
+                </span>
+              </div>
+            ) : visit.breakSeconds > 0 || visit.workPauseSeconds > 0 ? (
+              <div className="mt-1 text-xs text-gray-600">
+                {visit.breakSeconds > 0 ? `${t('breaksSoFar')} ${formatDurationClock(visit.breakSeconds)}` : ''}
+                {visit.breakSeconds > 0 && visit.workPauseSeconds > 0 ? ' · ' : ''}
+                {visit.workPauseSeconds > 0 ? `${t('workPausesSoFar')} ${formatDurationClock(visit.workPauseSeconds)}` : ''}
+              </div>
+            ) : null}
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy} loading={running === 'toggleBreak'}
-            onClick={() => void runTracked('toggleBreak', toggleBreak)}
-            className="w-full rounded-lg border-2 border-black"
-          >
-            {visit.status === 'on_break' ? (
-              <>
-                <Play className="h-4 w-4 mr-1" />
+          {/* Work pause on the left, Take a break on the right. While stopped, that side turns into Resume. */}
+          <div className="grid grid-cols-2 gap-2">
+            {visit.status === 'paused' ? (
+              <Button
+                type="button"
+                disabled={busy}
+                loading={running === 'resume'}
+                onClick={() => void runTracked('resume', () => setTimer('resume'))}
+                className="h-9 w-full rounded-lg !py-0 inline-flex items-center justify-center gap-1"
+              >
+                <Play className="h-4 w-4 shrink-0" />
                 {t('resumeWork')}
-              </>
+              </Button>
             ) : (
-              <>
-                <Coffee className="h-4 w-4 mr-1" />
-                {t('takeBreak')}
-              </>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || visit.status === 'on_break'}
+                aria-expanded={pauseFormOpen}
+                onClick={() => {
+                  setPauseFormOpen((open) => !open);
+                  setPauseReasonDraft('');
+                }}
+                className="h-9 w-full rounded-lg border-2 border-black !py-0 inline-flex items-center justify-center gap-1"
+              >
+                <Pause className="h-4 w-4 shrink-0" />
+                {t('workPause')}
+              </Button>
             )}
-          </Button>
+            {visit.status === 'on_break' ? (
+              <Button
+                type="button"
+                disabled={busy}
+                loading={running === 'resume'}
+                onClick={() => void runTracked('resume', () => setTimer('resume'))}
+                className="h-9 w-full rounded-lg !py-0 inline-flex items-center justify-center gap-1"
+              >
+                <Play className="h-4 w-4 shrink-0" />
+                {t('resumeWork')}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy || visit.status === 'paused'}
+                loading={running === 'break'}
+                onClick={() => {
+                  setPauseFormOpen(false);
+                  void runTracked('break', () => setTimer('break'));
+                }}
+                className="h-9 w-full rounded-lg border-2 border-black !py-0 inline-flex items-center justify-center gap-1"
+              >
+                <Coffee className="h-4 w-4 shrink-0" />
+                {t('takeBreak')}
+              </Button>
+            )}
+          </div>
+
+          {pauseFormOpen && visit.status === 'in_progress' ? (
+            <form
+              className="space-y-2 rounded-lg border-2 border-black p-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void runTracked('pause', async () => {
+                  if (await setTimer('pause', pauseReasonDraft.trim() || undefined)) setPauseFormOpen(false);
+                });
+              }}
+            >
+              <label className="block text-sm font-medium" htmlFor="work-pause-reason">
+                {t('workPauseWhy')}
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {WORK_PAUSE_REASONS.map((key) => {
+                  const label = t(`workPauseReasons.${key}`);
+                  const chosen = pauseReasonDraft === label;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setPauseReasonDraft(chosen ? '' : label)}
+                      className={`rounded-md border-2 border-black px-2 py-1 text-xs font-medium ${chosen ? 'bg-black text-white' : 'bg-white text-black hover:bg-gray-50'}`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              <input
+                id="work-pause-reason"
+                value={pauseReasonDraft}
+                maxLength={200}
+                onChange={(event) => setPauseReasonDraft(event.target.value)}
+                placeholder={t('workPausePlaceholder')}
+                className="w-full rounded-lg border-2 border-black px-3 py-2 text-sm"
+              />
+              <div className="flex gap-2">
+                <Button type="submit" disabled={busy} loading={running === 'pause'} className="flex-1 rounded-lg inline-flex items-center justify-center gap-1">
+                  <Pause className="h-4 w-4 shrink-0" />
+                  {t('startWorkPause')}
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setPauseFormOpen(false)} className="rounded-lg">
+                  {t('cancel')}
+                </Button>
+              </div>
+            </form>
+          ) : null}
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-black/15 p-3">
             <div>
@@ -1134,6 +1247,7 @@ export function MaintenanceVisitFlow({
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Stat label={t('dayOnSite')} value={formatDurationClock(visit.durationSeconds ?? 0)} />
             <Stat label={t('dayBreaks')} value={formatDurationClock(visit.breakSeconds)} />
+            {visit.workPauseSeconds > 0 ? <Stat label={t('dayWorkPauses')} value={formatDurationClock(visit.workPauseSeconds)} /> : null}
             <Stat label={t('workersLabel')} value={String(visit.workerCount)} />
             <Stat label={t('dayLabor')} value={formatLaborHours(visit.laborSeconds ?? 0)} />
           </div>

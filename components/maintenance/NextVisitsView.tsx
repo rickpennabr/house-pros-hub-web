@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, List, Map as MapIcon, Play } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { AdminDataTable, type AdminDataTableColumn } from '@/components/admin/AdminDataTable';
 import { AddressPinsMap } from '@/components/maps/AddressPinsMap';
+import ViewToggle from '@/components/pageslayout/ViewToggle';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { isMaintenanceFrequency, MAINTENANCE_FREQUENCY_LABELS } from '@/lib/crm/estimate-agreement';
 
@@ -226,19 +227,15 @@ export function NextVisitsView({ onOpenHouse, onStartVisit }: NextVisitsViewProp
   );
 
   return (
-    <div className="w-full space-y-4 pb-24">
+    <div className="w-full space-y-2 pb-24 md:space-y-4">
+      {/* Schedule, Table and Map sit in the bottom bar, like Card / Table / Map / Chart on Houses. */}
+      <ViewToggle
+        currentView={view}
+        onViewChange={(next) => setSavedView(next === 'table' || next === 'map' ? next : 'schedule')}
+        views={['schedule', 'table', 'map']}
+        hideBackgroundToggle
+      />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="View">
-          <button type="button" className={pill(view === 'schedule')} onClick={() => setSavedView('schedule')}>
-            <CalendarDays className="h-4 w-4" /> Schedule
-          </button>
-          <button type="button" className={pill(view === 'table')} onClick={() => setSavedView('table')}>
-            <List className="h-4 w-4" /> Table
-          </button>
-          <button type="button" className={pill(view === 'map')} onClick={() => setSavedView('map')}>
-            <MapIcon className="h-4 w-4" /> Map
-          </button>
-        </div>
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="How far ahead">
           {HORIZONS.map((days) => (
             <button key={days} type="button" className={pill(horizon === days)} onClick={() => setSavedHorizon(days)}>

@@ -13,9 +13,19 @@ export interface QuickRepairPhotoRequest {
   rejectReason?: 'full';
 }
 
-/** Quick FIX (header, menu, a place): opens the Quick Repair page, step 1 (take or upload a photo). No camera frame. */
-export function openQuickRepairCamera(_existingCount?: number) {
+/**
+ * Quick FIX (header, menu, a place).
+ * Computers: the Fix cam opens right away on this page (no step 1 screen first); the photos go to the
+ * Quick Repair page after. A browser cannot open the Windows or Mac camera app, so the Fix cam is the
+ * direct camera on a computer.
+ * Phones: the Quick Repair page, step 1, whose Take photo opens the phone's own camera.
+ */
+export function openQuickRepairCamera(existingCount?: number) {
   if (typeof window === 'undefined') return;
+  if (!window.matchMedia('(pointer: coarse) and (hover: none)').matches) {
+    openFixCam(existingCount);
+    return;
+  }
   if (window.location.pathname.includes('/quick-repair')) return;
   const locale = window.location.pathname.split('/')[1] || 'en';
   window.location.assign(`/${locale}/quick-repair`);

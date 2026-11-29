@@ -49,6 +49,7 @@
     "view": {
       "card": "Cartão",
       "list": "Lista",
+      "schedule": "Agenda",
       "table": "Tabela",
       "map": "Mapa",
       "chart": "Gráfico",
@@ -1058,6 +1059,7 @@
       }
     },
     "signin": {
+      "session": {"idle":"Encerramos sua sessão porque a conta não foi usada por um tempo. Entre de novo para continuar.","maxAge":"Para sua segurança, as sessões duram um tempo limitado. Entre de novo para continuar.","signedOutEverywhere":"Você saiu em todos os celulares e computadores."},
       "title": "Bem-vindo de volta",
       "subtitle": "Entre na sua conta",
       "emailLabel": "E-mail",
@@ -2151,9 +2153,12 @@
     "ends": "Termina",
     "uploadImage": "Solte uma foto ou procure",
     "uploadImageOptional": "Foto opcional atrás da oferta",
+    "promoMedia": { "label": "Opcional: até {max} fotos ou 1 vídeo atrás da oferta", "hint": "As fotos se revezam atrás da oferta. JPEG, PNG ou WebP de até 5 MB cada, ou um MP4, WebM ou MOV (reduzido para 1080p, até 30 segundos).", "remove": "Remover fundo {number}" },
     "uploadVideo": "Solte um vídeo ou procure",
     "imageHint": "JPEG, PNG ou WebP, até 5 MB",
-    "videoHint": "MP4, MOV ou WebM, até 25 MB",
+    "videoHint": "MP4, MOV ou WebM. Vídeos longos ou 4K são reduzidos para 1080p, até 30 segundos.",
+    "preparingVideo": "Preparando vídeo… {percent}%",
+    "videoTrimmed": "Seu vídeo foi cortado nos primeiros {seconds} segundos.",
     "videoPlaysOnce": "O vídeo toca uma vez e passa o próximo slide. Clipes longos param aos 45 segundos.",
     "uploading": "Enviando…",
     "fileReady": "Arquivo pronto",
@@ -2180,11 +2185,14 @@
       "unavailable": "O Pro Billboard ainda não está pronto. Aplique a migração 189_pro_billboard.sql.",
       "reorder_invalid": "Não foi possível reordenar.",
       "invalid": "Confira o slide e tente de novo.",
-      "video_too_big": "O vídeo precisa ter 25 MB ou menos.",
+      "video_too_big": "O vídeo deve ter 50 MB ou menos.",
+      "video_cannot_shrink": "Este navegador não consegue reduzir vídeos. Use um vídeo com menos de 50 MB, ou tente Chrome, Edge ou Safari.",
       "image_too_big": "A foto precisa ter 5 MB ou menos.",
       "upload_failed": "O arquivo não foi enviado.",
-      "generic": "Algo deu errado. Tente de novo."
+      "generic": "Algo deu errado. Tente de novo.",
+      "too_many_photos": "Até {max} fotos atrás de uma oferta. As demais ficaram de fora.", "media_list_unavailable": "Várias fotos precisam da migração 191_billboard_promo_backgrounds.sql."
     },
+    "templates": {"label":"Começar com um modelo","placeholder":"Escolha uma de {count} ofertas…","hint":"★ = seu ramo. Digite para buscar qualquer ramo ou oferta, como \"roof\" ou \"veterans\" (as ofertas estão em inglês). Você pode mudar cada palavra depois."},
     "example": {
       "show": "Mostre um exemplo",
       "clear": "Limpar tudo",
@@ -2789,6 +2797,11 @@
     "noLocation": "A localização não foi compartilhada. Digite o endereço.",
     "whatBroke": "Adicione uma descrição",
     "describeRepair": "Descreva o reparo em poucas palavras",
+    "aiDescribe": "Escrever a partir da foto",
+    "aiImprove": "Melhorar com IA",
+    "aiDescribing": "Olhando sua foto…",
+    "aiDescribeFailed": "Não foi possível escrever a descrição agora. Digite ou tente de novo.",
+    "aiDescribeNothing": "A IA não viu nada para reparar. Digite algumas palavras.",
     "trade": "Ofício",
     "selectTrade": "Escolha um ofício",
     "submit": "Pedir reparo",
@@ -2948,6 +2961,7 @@
     "inviteAcceptFailed": "Não foi possível aceitar este convite.",
     "openMaintenance": "Abrir manutenção",
     "retry": "Tentar de novo",
+    "workPause": "Pausa de trabalho", "onWorkPause": "Pausa de trabalho", "workPausesSoFar": "Pausas de trabalho", "workPauseWhy": "Por que a pausa?", "workPausePlaceholder": "Digite um motivo (opcional)", "startWorkPause": "Iniciar pausa", "dayWorkPauses": "Pausas de trabalho", "workPauseReasons": { "customer": "Esperando o cliente", "supplies": "Buscar materiais", "weather": "Clima", "equipment": "Problema no equipamento", "access": "Sem acesso" },
     "takeBreak": "Fazer uma pausa",
     "resumeWork": "Voltar ao trabalho",
     "onBreak": "Em pausa",
@@ -2985,6 +2999,7 @@
     "cancel": "Cancelar",
     "status_in_progress": "Em andamento",
     "status_on_break": "Em pausa",
+    "status_paused": "Pausa de trabalho",
     "status_completed": "Concluída",
     "status_cancelled": "Cancelada",
     "plants": {
@@ -3714,5 +3729,6 @@
     "onThisPage": "Nesta página",
     "profileLink": "Hub Docs",
     "footerLink": "Hub Docs"
-  }
+  },
+  "security": {"signOutEverywhere":{"title":"Sair de todos os dispositivos","body":"Encerra todas as sessões em todos os celulares e computadores, inclusive este. Use se perdeu um celular ou alguém pode saber sua senha.","button":"Sair de todos","confirmTitle":"Sair de todos os dispositivos?","confirmBody":"Todos que usam esta conta em qualquer celular ou computador terão que entrar de novo, inclusive você.","cancel":"Cancelar"}}
 }

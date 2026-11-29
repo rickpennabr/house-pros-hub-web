@@ -168,7 +168,7 @@ export default function MaintenanceHousePage() {
 
   return (
     <div className="w-full md:max-w-3xl md:mx-auto space-y-4 pb-24">
-      <div className="py-2 flex items-center justify-between gap-4">
+      <div className="py-2 max-md:pt-0 flex items-center justify-between gap-4">
         <Link href={backHref} className="flex items-center gap-2 text-gray-700 hover:text-black font-medium">
           <ArrowLeft className="w-5 h-5 shrink-0" /> Houses
         </Link>

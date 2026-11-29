@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertTriangle, Ban, CalendarClock, CircleAlert, Filter, Home, LayoutGrid, MapPin, Pencil, Phone, Trash2, Clock3 } from 'lucide-react';
+import { AlertTriangle, Ban, CalendarClock, CircleAlert, Filter, Home, LayoutGrid, MapPin, Pencil, Phone, Play, Trash2, Clock3 } from 'lucide-react';
 import { CrmRowActionsButton, CrmRowActionsPortal, useCrmRowActions } from '@/components/crm/CrmRowActionsMenu';
 import { Button } from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
@@ -126,10 +126,13 @@ const iconButton =
 function HouseCard({
   row,
   onOpen,
+  onStartVisit,
   actions,
 }: {
   row: HouseRow;
   onOpen: (row: HouseRow) => void;
+  /** Start (or resume) the maintenance visit at this house. */
+  onStartVisit?: (row: HouseRow) => void;
   /** The ⋯ menu button (Edit, Delete). */
   actions: React.ReactNode;
 }) {
@@ -191,6 +194,16 @@ function HouseCard({
             <MapPin className="h-4 w-4" />
           </a>
         ) : null}
+        {onStartVisit && row.status !== 'ended' ? (
+          <button
+            type="button"
+            onClick={() => onStartVisit(row)}
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border-2 border-black bg-black px-3 text-xs font-bold text-white hover:bg-gray-800"
+          >
+            <Play className="h-3.5 w-3.5" aria-hidden />
+            {row.openVisitId ? 'Resume maintenance' : 'Start maintenance'}
+          </button>
+        ) : null}
         <div className="ml-auto">{actions}</div>
       </div>
     </div>
@@ -200,11 +213,13 @@ function HouseCard({
 interface MaintenanceHousesViewProps {
   /** Opens the house: agreement, job, plants, visits. */
   onOpen: (houseId: string) => void;
+  /** Start (or resume) a visit at the house, in the Visits tab. */
+  onStartVisit?: (house: { customerId: string; planId: string }) => void;
   onAdd: () => void;
 }
 
 /** Houses under maintenance: card, table, map, and chart, like the other CRM lists. */
-export function MaintenanceHousesView({ onOpen, onAdd }: MaintenanceHousesViewProps) {
+export function MaintenanceHousesView({ onOpen, onAdd, onStartVisit }: MaintenanceHousesViewProps) {
   const rowActions = useCrmRowActions();
   const [deleteRow, setDeleteRow] = useState<HouseRow | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -291,7 +306,6 @@ export function MaintenanceHousesView({ onOpen, onAdd }: MaintenanceHousesViewPr
       />
 
       <AdminDataTable
-        searchRowClassName="max-md:pt-2"
         searchEndAction={filterButton}
         searchAside={(
           <div className="hidden md:flex md:shrink-0 md:flex-wrap md:items-center md:gap-2">
@@ -364,6 +378,7 @@ export function MaintenanceHousesView({ onOpen, onAdd }: MaintenanceHousesViewPr
                 key={row.id}
                 row={row}
                 onOpen={open}
+                onStartVisit={onStartVisit ? (house) => onStartVisit({ customerId: house.customerId, planId: house.id }) : undefined}
                 actions={<CrmRowActionsButton rowId={row.id} openId={rowActions.openId} onToggle={rowActions.toggle} />}
               />
             ))}

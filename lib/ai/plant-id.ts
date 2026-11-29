@@ -34,7 +34,7 @@ export interface PlantIdentification {
   model: string;
 }
 
-interface VisionEndpoint {
+export interface VisionEndpoint {
   name: 'gemini' | 'openai';
   baseUrl: string;
   apiKey: string;
@@ -50,7 +50,7 @@ const env = (key: string) => process.env[key]?.trim() || '';
  */
 const GEMINI_FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 
-function visionEndpoints(): VisionEndpoint[] {
+export function visionEndpoints(): VisionEndpoint[] {
   const list: VisionEndpoint[] = [];
   const geminiKey = env('GEMINI_API_KEY') || env('GOOGLE_GENERATIVE_AI_API_KEY');
   if (geminiKey) {

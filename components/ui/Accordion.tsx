@@ -28,6 +28,8 @@ interface AccordionProps {
   tip?: string;
   /** Form section look: the title sits at the top of the box with no header bar or divider. */
   flush?: boolean;
+  /** Flush only: a shorter header (about 30% less tall), e.g. the CRM stats fold on phones. */
+  compact?: boolean;
 }
 
 export default function Accordion({
@@ -45,6 +47,7 @@ export default function Accordion({
   missingInfoMessage,
   tip,
   flush = false,
+  compact = false,
 }: AccordionProps) {
   if (flush) {
     return (
@@ -53,7 +56,7 @@ export default function Accordion({
           type="button"
           onClick={onToggle}
           aria-expanded={isOpen}
-          className="flex w-full items-center justify-between gap-3 rounded-lg p-4 text-left"
+          className={`flex w-full items-center justify-between gap-3 rounded-lg text-left ${compact ? 'px-4 py-2' : 'p-4'}`}
         >
           <span className="flex min-w-0 flex-col gap-0.5">
             <h2 className="text-base font-semibold text-gray-900">{title}</h2>

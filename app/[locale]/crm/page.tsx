@@ -161,7 +161,7 @@ export default function CRMPage() {
           recentProjects,
           tasks,
         ] = await Promise.all([
-          fetchJson<{ total: number }>('/api/crm/customers?page=1&pageSize=1'),
+          fetchJson<{ total: number }>('/api/crm/customers?role=customer&page=1&pageSize=1'),
           fetchJson<{ total: number }>('/api/crm/estimates?page=1&pageSize=1'),
           fetchJson<{ total: number }>('/api/crm/estimates?page=1&pageSize=1&status=accepted'),
           fetchJson<{ estimates: CRMEstimate[] }>('/api/crm/estimates?page=1&pageSize=5&sortBy=created_at&sortDir=desc'),
@@ -265,7 +265,7 @@ export default function CRMPage() {
     const timer = window.setTimeout(() => {
       const enc = encodeURIComponent(query);
       Promise.all([
-        fetchJson<{ customers: Array<{ id: string; display_name?: string | null; company_name?: string | null; first_name?: string | null; last_name?: string | null; display_id?: string | null; city?: string | null; state?: string | null; email?: string | null; phone?: string | null }> }>(`/api/crm/customers?page=1&pageSize=20&search=${enc}`),
+        fetchJson<{ customers: Array<{ id: string; display_name?: string | null; company_name?: string | null; first_name?: string | null; last_name?: string | null; display_id?: string | null; city?: string | null; state?: string | null; email?: string | null; phone?: string | null }> }>(`/api/crm/customers?role=customer&page=1&pageSize=20&search=${enc}`),
         fetchJson<{ estimates: Array<{ id: string; display_id?: string | null; status?: string | null; customerDisplayName?: string | null; customerFirstName?: string | null; customerLastName?: string | null }> }>(`/api/crm/estimates?page=1&pageSize=20&search=${enc}`),
         fetchJson<{ invoices: Array<{ id: string; invoice_number?: string | null; display_id?: string | null; status?: string | null; customerDisplayName?: string | null; customerFirstName?: string | null; customerLastName?: string | null }> }>(`/api/crm/invoices?page=1&pageSize=20&search=${enc}`),
         fetchJson<{ projects: Array<{ id: string; name?: string | null; display_id?: string | null; status?: string | null; customerDisplayName?: string | null; customerFirstName?: string | null; customerLastName?: string | null }> }>(`/api/crm/projects?page=1&pageSize=20&search=${enc}`),
@@ -444,7 +444,7 @@ export default function CRMPage() {
           crmChrome?.setSearchOpen(false);
           (document.activeElement as HTMLElement | null)?.blur();
         }}
-        className="pt-2 md:hidden"
+        className="md:hidden"
       />
       {crmChrome?.headerSearchEl
         ? createPortal(

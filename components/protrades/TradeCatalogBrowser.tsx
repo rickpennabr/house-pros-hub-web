@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { Check, Loader2, Plus, ScanSearch } from 'lucide-react';
+import { RepairCameraMark } from '@/components/pageslayout/PagesMenu';
 import { HardscapeIcon, PlantsIcon } from '@/components/icons/hub';
 import Modal from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -144,9 +145,25 @@ export function TradeCatalogBrowser({ trade }: { trade: TradeSlug }) {
           setPage(1);
         }}
         placeholder={t(`search_${trade}`)}
+        endAction={
+          trade === 'landscape' ? (
+            // Phones: the PlantCam sits beside the search bar. PC keeps the Identify from photo button.
+            <button
+              type="button"
+              onClick={() => setIdentifyOpen(true)}
+              aria-label={t('identifyFromPhoto')}
+              className="flex h-11 w-14 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 active:scale-95 md:hidden"
+            >
+              <span className="relative block h-7 w-[2.4rem]">
+                <RepairCameraMark label="PLANT" accent="green" />
+              </span>
+              <span className="text-[10px] font-bold leading-none text-black">PlantCam</span>
+            </button>
+          ) : undefined
+        }
       />
       {trade === 'landscape' ? (
-        <div className="flex justify-end">
+        <div className="hidden justify-end md:flex">
           <Button type="button" variant="secondary" onClick={() => setIdentifyOpen(true)}>
             <ScanSearch className="mr-2 h-4 w-4" />
             {t('identifyFromPhoto')}

@@ -22,12 +22,25 @@ export async function GET() {
     const { error, user, supabase } = await requireContractor();
     if (error || !user || !supabase) return deny(error);
 
-    const { data: customers, error: customerError } = await supabase
+    const { data: contacts, error: customerError } = await supabase
       .from('pro_crm_customers')
       .select('id, first_name, last_name, display_name, company_name, email, street_address, city, state, zip_code, portal_kind, portal_user_id, place_id')
       .eq('owner_id', user.id)
       .order('last_name', { ascending: true });
     if (customerError) return NextResponse.json({ error: customerError.message }, { status: 500 });
+
+    // Only contacts with the Customer role: suppliers, crew and others have no portal.
+    const contactIds = (contacts ?? []).map((row) => row.id);
+    const { data: customerRoleRows, error: roleError } = contactIds.length
+      ? await supabase
+          .from('pro_crm_contact_roles')
+          .select('contact_id, pro_crm_roles!inner(slug)')
+          .in('contact_id', contactIds)
+          .eq('pro_crm_roles.slug', 'customer')
+      : { data: [], error: null };
+    if (roleError) return NextResponse.json({ error: roleError.message }, { status: 500 });
+    const customerIds = new Set((customerRoleRows ?? []).map((row) => row.contact_id));
+    const customers = (contacts ?? []).filter((row) => customerIds.has(row.id));
 
     const ids = (customers ?? []).map((row) => row.id);
     if (ids.length === 0) {

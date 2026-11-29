@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { OPEN_VISIT_STATUSES } from '@/lib/crm/maintenance-visits-db';
 import { z } from 'zod';
 import { requireCrmScope } from '@/lib/crm/crm-scope';
 import {
@@ -101,7 +102,7 @@ export async function PATCH(request: NextRequest) {
         .from('pro_crm_maintenance_visits')
         .select('id, status')
         .eq('owner_id', scope.ownerId)
-        .in('status', ['in_progress', 'on_break'])
+        .in('status', [...OPEN_VISIT_STATUSES])
         .limit(1)
         .maybeSingle();
       if (openVisit) {
@@ -189,7 +190,7 @@ export async function PATCH(request: NextRequest) {
       .from('pro_crm_maintenance_visits')
       .select('id, status')
       .eq('owner_id', scope.ownerId)
-      .in('status', ['in_progress', 'on_break'])
+      .in('status', [...OPEN_VISIT_STATUSES])
       .limit(1)
       .maybeSingle();
     if (openVisit) {

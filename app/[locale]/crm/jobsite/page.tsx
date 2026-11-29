@@ -58,7 +58,7 @@ export default function JobsiteIndexPage() {
   }, [projects, query]);
 
   return (
-    <div className="space-y-3 p-4">
+    <div className="space-y-3 p-4 max-md:pt-0">
       <h1 className="text-xl font-bold">{t('title')}</h1>
       <TypingSearchInput
         value={query}

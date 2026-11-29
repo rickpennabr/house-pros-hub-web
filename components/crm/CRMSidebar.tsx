@@ -222,7 +222,7 @@ export function CRMSidebar({ locale, mobileCollapsed = false }: CRMSidebarProps)
       return typeof data.total === 'number' ? data.total : null;
     };
     Promise.all([
-      loadTotal('/api/crm/customers?page=1&pageSize=1'),
+      loadTotal('/api/crm/customers?role=customer&page=1&pageSize=1'),
       loadTotal('/api/crm/estimates?page=1&pageSize=1'),
       loadTotal('/api/crm/invoices?page=1&pageSize=1'),
       loadTotal('/api/crm/projects?page=1&pageSize=1'),
@@ -249,7 +249,15 @@ export function CRMSidebar({ locale, mobileCollapsed = false }: CRMSidebarProps)
     const nav = mobileNavRef.current;
     if (!nav || window.matchMedia('(min-width: 768px)').matches) return;
     const active = nav.querySelector<HTMLElement>('[data-nav-active="true"]');
-    active?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: didScrollNav.current ? 'smooth' : 'auto' });
+    if (active) {
+      // Center the open page (Dashboard on /crm) in the visible part of the row. The grid button
+      // covers the right 48px (pr-12), so the visible middle is left of the nav's middle.
+      const navRect = nav.getBoundingClientRect();
+      const itemRect = active.getBoundingClientRect();
+      const visibleWidth = nav.clientWidth - 48;
+      const delta = itemRect.left + itemRect.width / 2 - (navRect.left + visibleWidth / 2);
+      nav.scrollTo({ left: nav.scrollLeft + delta, behavior: didScrollNav.current ? 'smooth' : 'auto' });
+    }
     didScrollNav.current = true;
   }, [pathname, mounted]);
 

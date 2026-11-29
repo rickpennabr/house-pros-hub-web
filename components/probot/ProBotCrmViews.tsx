@@ -86,7 +86,7 @@ export function ProBotCrmViews({ view, onBack, onOpenAddTask, onOpenAddCustomer,
   const fetchCustomers = useCallback(async () => {
     setCustomersLoading(true);
     try {
-      const res = await fetch('/api/crm/customers?pageSize=100', { credentials: 'include' });
+      const res = await fetch('/api/crm/customers?role=customer&pageSize=500', { credentials: 'include' });
       const data = await res.json().catch(() => ({}));
       if (res.ok) setCustomers(data.customers ?? []);
       else setCustomers([]);

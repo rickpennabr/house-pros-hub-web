@@ -1,36 +1,41 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'crypto';
+import { z } from 'zod';
 import { resolveBusiness } from '@/lib/booking/catalogAccess';
 import { BILLBOARD_BUCKET } from '@/lib/billboard/types';
 import { checkCsrfToken } from '@/lib/middleware/csrf';
 import { checkRateLimit } from '@/lib/middleware/rateLimit';
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
 import {
+  ALLOWED_BILLBOARD_MEDIA_TYPES,
   getExtensionFromMimeType,
-  validateBillboardMedia,
   validateFileSize,
 } from '@/lib/utils/fileValidation';
 
+const bodySchema = z.object({
+  businessId: z.string().min(1),
+  contentType: z.enum(ALLOWED_BILLBOARD_MEDIA_TYPES),
+  size: z.number().int().positive(),
+  csrfToken: z.string().optional(),
+});
+
 /**
  * POST /api/storage/upload-pro-billboard
- * Owner uploads a billboard photo (JPEG, PNG, WebP, 5MB) or video (MP4, WebM, MOV, 25MB).
- * Form fields: file, businessId. Header: X-CSRF-Token.
- * Response: { url, kind }
+ * Step 1 of a billboard upload. The owner asks for a one-time link and the browser sends the file
+ * straight to storage with it, so big videos never pass through this server (Vercel stops request
+ * bodies at 4.5MB). Step 2 is ./confirm, which checks the file's real type and size.
+ * Body: { businessId, contentType, size }. Header: X-CSRF-Token.
+ * Response: { signedUrl, path }
  */
 export async function POST(request: NextRequest) {
   try {
     const rateLimitResponse = await checkRateLimit(request, 'upload');
     if (rateLimitResponse) return rateLimitResponse;
 
-    const formData = await request.formData();
-    const file = formData.get('file');
-    const businessId = formData.get('businessId');
-    if (!(file instanceof File)) {
-      return NextResponse.json({ error: 'media_required' }, { status: 400 });
-    }
-    if (typeof businessId !== 'string' || !businessId) {
-      return NextResponse.json({ error: 'invalid' }, { status: 400 });
-    }
+    const raw = await request.json().catch(() => null);
+    const parsed = bodySchema.safeParse(raw);
+    if (!parsed.success) return NextResponse.json({ error: 'media_invalid' }, { status: 400 });
+    const { businessId, contentType, size } = parsed.data;
 
     const supabase = await createClient();
     const { data: auth } = await supabase.auth.getUser();
@@ -39,7 +44,7 @@ export async function POST(request: NextRequest) {
     const userRateLimit = await checkRateLimit(request, 'upload', auth.user.id);
     if (userRateLimit) return userRateLimit;
 
-    const csrfResponse = await checkCsrfToken(request, auth.user.id);
+    const csrfResponse = await checkCsrfToken(request, auth.user.id, raw);
     if (csrfResponse) return csrfResponse;
 
     const business = await resolveBusiness(businessId);
@@ -47,30 +52,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'not_found' }, { status: 404 });
     }
 
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const sniffed = await validateBillboardMedia(buffer);
-    if (!sniffed.isValid || !sniffed.mimeType || !sniffed.kind) {
-      return NextResponse.json({ error: 'media_invalid' }, { status: 400 });
-    }
-    const sizeKind = sniffed.kind === 'video' ? 'billboardVideo' : 'billboardImage';
-    if (!validateFileSize(file.size, sizeKind)) {
-      return NextResponse.json({ error: sniffed.kind === 'video' ? 'video_too_big' : 'image_too_big' }, { status: 400 });
+    const isVideo = contentType.startsWith('video/');
+    if (!validateFileSize(size, isVideo ? 'billboardVideo' : 'billboardImage')) {
+      return NextResponse.json({ error: isVideo ? 'video_too_big' : 'image_too_big' }, { status: 400 });
     }
 
-    const filePath = `${business.id}/${randomUUID()}${getExtensionFromMimeType(sniffed.mimeType)}`;
+    const path = `${business.id}/${randomUUID()}${getExtensionFromMimeType(contentType)}`;
     const storage = createServiceRoleClient();
-    const { data, error } = await storage.storage.from(BILLBOARD_BUCKET).upload(filePath, buffer, {
-      contentType: sniffed.mimeType,
-      cacheControl: '3600',
-      upsert: false,
-    });
+    const { data, error } = await storage.storage.from(BILLBOARD_BUCKET).createSignedUploadUrl(path);
     if (error || !data) {
-      console.error('Pro Billboard upload', error);
+      console.error('Pro Billboard sign upload', error);
       return NextResponse.json({ error: 'upload_failed' }, { status: 500 });
     }
-
-    const { data: pub } = storage.storage.from(BILLBOARD_BUCKET).getPublicUrl(data.path);
-    return NextResponse.json({ url: pub.publicUrl, kind: sniffed.kind });
+    return NextResponse.json({ signedUrl: data.signedUrl, path: data.path });
   } catch (error) {
     console.error('POST /api/storage/upload-pro-billboard', error);
     return NextResponse.json({ error: 'upload_failed' }, { status: 500 });

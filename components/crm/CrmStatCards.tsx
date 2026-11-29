@@ -1,3 +1,5 @@
+import { MobileStatsAccordion } from '@/components/crm/MobileStatsAccordion';
+
 export interface CrmStatCard {
   /** The list filter this card turns on (the same value the filter buttons use). */
   key: string;
@@ -14,8 +16,19 @@ export interface CrmStatCard {
  * Indicator cards at the top of a CRM list (estimates, invoices, projects…). Tap one to filter the
  * list to it; tap again to clear. Same look as the estimates cards.
  */
-export function CrmStatCards({ cards, active = '', onSelect }: { cards: CrmStatCard[]; active?: string; onSelect?: (key: string) => void }) {
-  return (
+export function CrmStatCards({
+  cards,
+  active = '',
+  onSelect,
+  title,
+}: {
+  cards: CrmStatCard[];
+  active?: string;
+  onSelect?: (key: string) => void;
+  /** Phones: the boxes fold into an accordion with this title ("Invoice Stats"). */
+  title?: string;
+}) {
+  const grid = (
     <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:pb-3">
       {cards.map((card) => {
         const selected = active === card.key;
@@ -35,5 +48,12 @@ export function CrmStatCards({ cards, active = '', onSelect }: { cards: CrmStatC
         );
       })}
     </div>
+  );
+  return title ? (
+    <MobileStatsAccordion title={title} storageKey={title}>
+      {grid}
+    </MobileStatsAccordion>
+  ) : (
+    grid
   );
 }

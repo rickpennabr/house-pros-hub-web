@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { Pencil, ImagePlus, Move, Check } from 'lucide-react';
+import Link from 'next/link';
+import { Pencil, ImagePlus, Move, Check, Megaphone } from 'lucide-react';
 
 function normalizePosition(pos: string | undefined): string {
   return (pos ?? '').trim() || '50% 50%';
@@ -26,6 +27,9 @@ export interface BackgroundImageEditProps {
   modalTitle?: string;
   adjustImageLabel?: string;
   uploadNewLabel?: string;
+  /** When set, the menu also links to the Pro Billboard manager. */
+  billboardHref?: string;
+  billboardLabel?: string;
 }
 
 /** Edit dropdown for background image: "Adjust image" (drag to position) and "Upload new". When position differs from saved, shows green Save button. */
@@ -41,6 +45,8 @@ export function BackgroundImageEdit({
   anchor = 'top-right',
   adjustImageLabel = 'Adjust image',
   uploadNewLabel = 'Upload new',
+  billboardHref,
+  billboardLabel = 'Pro Billboard',
 }: BackgroundImageEditProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -125,6 +131,16 @@ export function BackgroundImageEdit({
               <ImagePlus className="w-4 h-4 shrink-0" />
               {uploadNewLabel}
             </button>
+            {billboardHref ? (
+              <Link
+                href={billboardHref}
+                onClick={() => setMenuOpen(false)}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-none px-3 py-2 text-left text-sm font-medium text-black hover:bg-gray-50"
+              >
+                <Megaphone className="w-4 h-4 shrink-0" />
+                {billboardLabel}
+              </Link>
+            ) : null}
           </div>
         </div>
       )}

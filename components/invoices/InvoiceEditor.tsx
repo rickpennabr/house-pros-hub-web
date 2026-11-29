@@ -254,7 +254,7 @@ export function InvoiceEditor({
   return (
     <div className={embedded || inline ? 'w-full' : DOCUMENT_FORM_LAYOUT.pageContainer}>
       {embedded || inline ? null : (
-        <div className="py-2 md:py-0 md:mb-4 flex items-center justify-between gap-4">
+        <div className="py-2 max-md:pt-0 md:py-0 md:mb-4 flex items-center justify-between gap-4">
           <Link href={backHref} className="flex items-center gap-2 text-gray-700 hover:text-black font-medium">
             <ArrowLeft className="w-5 h-5 shrink-0" />
             Back

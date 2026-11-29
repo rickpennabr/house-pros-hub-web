@@ -2,13 +2,11 @@
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
-import { CalendarDays, ClipboardList, FileInput, Home, Plus } from 'lucide-react';
+import { CalendarDays, ClipboardList, Home, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { MaintenanceVisitFlow } from '@/components/maintenance/MaintenanceVisitFlow';
 import { MaintenanceHousesView } from '@/components/maintenance/MaintenanceHousesView';
 import { NextVisitsView } from '@/components/maintenance/NextVisitsView';
-import { ImportHouseFromEstimateModal } from '@/components/maintenance/ImportHouseFromEstimateModal';
 import { MaintenanceStatCards } from '@/components/maintenance/MaintenanceStatCards';
 
 type Tab = 'houses' | 'next' | 'visits';
@@ -29,7 +27,6 @@ export default function MaintenancePage() {
   const customerId = searchParams.get('customerId') || '';
   const planId = searchParams.get('planId') || '';
   // Starting a visit always lands on Visits; otherwise the tab comes from the URL.
-  const [importOpen, setImportOpen] = useState(false);
   const requestedTab = searchParams.get('tab');
   const tab: Tab = autoStart || requestedTab === 'visits' ? 'visits' : requestedTab === 'next' ? 'next' : 'houses';
 
@@ -39,7 +36,7 @@ export default function MaintenancePage() {
   };
 
   const tabs = (
-    <div role="tablist" aria-label={t('title')} className="flex items-center gap-2">
+    <div role="tablist" aria-label={t('title')} className="flex w-full items-center gap-2 md:w-auto">
       {TABS.map(({ id, label, Icon }) => {
         const active = tab === id;
         return (
@@ -49,12 +46,12 @@ export default function MaintenancePage() {
             role="tab"
             aria-selected={active}
             onClick={() => go(id === 'houses' ? {} : { tab: id })}
-            className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-lg border-2 border-black px-4 text-sm font-medium cursor-pointer transition-colors ${
+            className={`inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border-2 border-black px-2 text-sm font-medium whitespace-nowrap cursor-pointer transition-colors md:flex-none md:shrink-0 md:gap-2 md:px-4 ${
               active ? 'bg-black text-white' : 'bg-white text-black hover:bg-gray-50'
             }`}
           >
-            <Icon className="h-4 w-4" />
-            {label}
+            <Icon className="h-4 w-4 shrink-0" />
+            <span className="truncate">{label}</span>
           </button>
         );
       })}
@@ -67,7 +64,7 @@ export default function MaintenancePage() {
     go({ new: '1', customerId: house.customerId, planId: house.planId });
 
   return (
-    <div className="w-full space-y-4">
+    <div className="w-full space-y-2 md:space-y-4">
       <div className="hidden md:flex flex-row items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-xl md:text-2xl font-semibold text-gray-900">{t('title')}</h1>
@@ -78,10 +75,6 @@ export default function MaintenancePage() {
         {/* Visits keeps its own start button next to the tabs (it changes while traveling). */}
         {tab === 'houses' && (
           <div className="flex shrink-0 items-center gap-2">
-            <Button variant="secondary" size="sm" className="flex items-center gap-2" onClick={() => setImportOpen(true)}>
-              <FileInput className="w-4 h-4" />
-              Import from estimate
-            </Button>
             <Button variant="primary" size="sm" className="flex items-center gap-2" onClick={addHouse}>
               <Plus className="w-4 h-4" />
               Add house
@@ -108,27 +101,9 @@ export default function MaintenancePage() {
         </>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-2">
-            {tabs}
-            <Button
-              variant="secondary"
-              size="sm"
-              className="flex items-center gap-2 md:hidden"
-              onClick={() => setImportOpen(true)}
-            >
-              <FileInput className="w-4 h-4" />
-              Import
-            </Button>
-          </div>
-          <MaintenanceHousesView onOpen={openHouse} onAdd={addHouse} />
-          <ImportHouseFromEstimateModal
-            isOpen={importOpen}
-            onClose={() => setImportOpen(false)}
-            onImported={(houseId) => {
-              setImportOpen(false);
-              openHouse(houseId);
-            }}
-          />
+          {/* Importing from an estimate lives inside Add house ("Start from an estimate"). */}
+          {tabs}
+          <MaintenanceHousesView onOpen={openHouse} onAdd={addHouse} onStartVisit={startVisit} />
         </>
       )}
     </div>

@@ -16,16 +16,21 @@ function expireAuthCookies(response: NextResponse, cookieNames: string[]) {
 
 /**
  * POST /api/auth/logout
- * Revoke the Supabase session and expire auth cookies on this response.
+ * Revoke the Supabase session (this device; body { everywhere: true } for every device) and expire
+ * auth cookies on this response.
  * The browser client alone cannot always delete cookies that middleware rewrote.
  */
-export async function POST() {
+export async function POST(request: Request) {
   const cookieStore = await cookies();
   const authCookieNames = cookieStore.getAll().map((cookie) => cookie.name);
 
   try {
     const supabase = await createClient();
-    const { error } = await supabase.auth.signOut();
+    // This device only, like big sites. { "everywhere": true } signs out every device (lost phone,
+    // shared computer). Supabase's own default would sign out every device on each logout.
+    const body = (await request.json().catch(() => ({}))) as { everywhere?: unknown };
+    const scope = body.everywhere === true ? 'global' : 'local';
+    const { error } = await supabase.auth.signOut({ scope });
 
     if (error) {
       const response = NextResponse.json(

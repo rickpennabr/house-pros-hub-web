@@ -1,3 +1,4 @@
+import { MobileStatsAccordion } from '@/components/crm/MobileStatsAccordion';
 import { formatAmount } from '@/lib/invoices/format';
 import {
   ESTIMATE_STATUSES,
@@ -21,6 +22,7 @@ function countLabel(count: number): string {
 
 export function EstimateStatusCards({ summary, active, onSelect }: EstimateStatusCardsProps) {
   return (
+    <MobileStatsAccordion title="Estimate Stats" storageKey="Estimate Stats">
     <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:pb-3">
       {ESTIMATE_STATUSES.map((status) => {
         const bucket = summary[status];
@@ -39,5 +41,6 @@ export function EstimateStatusCards({ summary, active, onSelect }: EstimateStatu
         );
       })}
     </div>
+    </MobileStatsAccordion>
   );
 }

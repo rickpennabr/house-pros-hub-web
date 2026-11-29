@@ -855,8 +855,8 @@ export default function CRMExpensesPage() {
             </div>
           </div>
           {expenseCards.length ? (
-            <div className="mt-2">
-              <CrmStatCards cards={expenseCards} />
+            <div className="md:mt-2">
+              <CrmStatCards cards={expenseCards} title="Expense Stats" />
             </div>
           ) : null}
           <AdminDataTable

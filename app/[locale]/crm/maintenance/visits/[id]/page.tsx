@@ -26,6 +26,7 @@ import type { VisitReport, VisitReportMedia } from '@/lib/crm/maintenance-visit-
 const STATUS_LABEL: Record<VisitReport['visit']['status'], string> = {
   in_progress: 'In progress',
   on_break: 'On break',
+  paused: 'Work pause',
   completed: 'Completed',
   cancelled: 'Cancelled',
 };
@@ -125,7 +126,7 @@ export default function MaintenanceVisitReportPage() {
 
   return (
     <div className="w-full md:max-w-3xl md:mx-auto space-y-4 pb-24">
-      <div className="flex items-center justify-between gap-4 py-2">
+      <div className="flex items-center justify-between gap-4 py-2 max-md:pt-0">
         <Link href={backHref} className="flex items-center gap-2 font-medium text-gray-700 hover:text-black">
           <ArrowLeft className="h-5 w-5 shrink-0" /> {property.houseId ? 'House' : 'Visits'}
         </Link>
@@ -216,6 +217,7 @@ export default function MaintenanceVisitReportPage() {
           <Fact label="Ended" value={visit.endedAt ? formatTime(visit.endedAt) : STATUS_LABEL[visit.status]} />
           <Fact label="On site" value={visit.activeSeconds != null ? formatDurationClock(visit.activeSeconds) : '—'} />
           <Fact label="Breaks" value={formatDurationClock(visit.breakSeconds)} />
+          {visit.workPauseSeconds > 0 ? <Fact label="Work pauses" value={formatDurationClock(visit.workPauseSeconds)} /> : null}
           <Fact label="Labor" value={visit.laborSeconds != null ? formatLaborHours(visit.laborSeconds) : '—'} />
         </dl>
       </Section>

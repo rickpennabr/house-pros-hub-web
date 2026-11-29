@@ -79,6 +79,13 @@ export const RATE_LIMIT_CONFIGS = {
     message: 'Too many booking attempts. Please try again later.',
   } as RateLimitConfig,
 
+  // AI photo descriptions (Quick FIX). Guests too, so keyed by user or IP. Free Gemini quota is small.
+  aiDescribe: {
+    windowMs: 60 * 60 * 1000,
+    maxRequests: 20,
+    message: 'Too many AI descriptions. Please type it in for now.',
+  } as RateLimitConfig,
+
   // Public invoice/estimate links (token in the URL). Keyed by IP.
   publicLinkRead: {
     windowMs: 60 * 60 * 1000,

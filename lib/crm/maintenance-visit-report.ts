@@ -34,6 +34,7 @@ export interface VisitReport {
     /** Time on site without breaks. */
     activeSeconds: number | null;
     breakSeconds: number;
+    workPauseSeconds: number;
     workerCount: number;
     laborSeconds: number | null;
     notes: string | null;
@@ -175,6 +176,7 @@ export async function loadVisitReport(scope: CrmScope, visitId: string): Promise
       endedAt: visit.ended_at,
       activeSeconds: visit.duration_seconds,
       breakSeconds: visit.break_seconds ?? 0,
+      workPauseSeconds: visit.work_pause_seconds ?? 0,
       workerCount: visit.worker_count ?? 1,
       laborSeconds: visit.labor_seconds,
       notes: visit.notes,

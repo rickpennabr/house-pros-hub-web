@@ -80,7 +80,9 @@ export function uploadWithProgress(
     const headers = new Headers(init.headers);
     // XMLHttpRequest skips the fetch patch (components/security/CsrfFetchPatch.tsx), so add the
     // CSRF header here too; without it proxy.ts answers 403 "CSRF token is required".
-    const csrf = csrfToken();
+    // Only to our own server: a direct upload to storage (signed URL) must not carry it.
+    const sameOrigin = new URL(url, window.location.href).origin === window.location.origin;
+    const csrf = sameOrigin ? csrfToken() : null;
     if (csrf && !headers.has(CSRF_HEADER)) headers.set(CSRF_HEADER, csrf);
     headers.forEach((value, key) => xhr.setRequestHeader(key, value));
     xhr.upload.onprogress = (event) => {

@@ -6,7 +6,7 @@ import { requireCrmScope } from '@/lib/crm/crm-scope';
 import { recomputeDayTotals } from '@/lib/crm/maintenance-day-db';
 import { buildVisitDescription } from '@/lib/crm/maintenance-defaults';
 import { computeActiveSeconds, computeLaborSeconds } from '@/lib/crm/maintenance-time';
-import { mapVisit, type MaintenanceVisitRow } from '@/lib/crm/maintenance-visits-db';
+import { isOpenVisitStatus, mapVisit, type MaintenanceVisitRow } from '@/lib/crm/maintenance-visits-db';
 import { contactDisplayName } from '@/lib/crm/contact-name';
 
 const patchSchema = z.object({
@@ -130,8 +130,7 @@ export async function PATCH(
     if (!bundle) return NextResponse.json({ error: 'Visit not found' }, { status: 404 });
     if (
       parsed.data.finish &&
-      bundle.visit.status !== 'in_progress' &&
-      bundle.visit.status !== 'on_break'
+      !isOpenVisitStatus(bundle.visit.status)
     ) {
       return NextResponse.json({ error: 'Visit is already closed' }, { status: 400 });
     }
@@ -167,7 +166,7 @@ export async function PATCH(
     if (
       parsed.data.status === 'cancelled' &&
       !parsed.data.finish &&
-      (bundle.visit.status === 'in_progress' || bundle.visit.status === 'on_break')
+      isOpenVisitStatus(bundle.visit.status)
     ) {
       updates.status = 'cancelled';
       updates.ended_at = new Date().toISOString();
@@ -177,14 +176,16 @@ export async function PATCH(
     if (parsed.data.finish) {
       const endedAt = new Date();
       let breakSeconds = bundle.visit.break_seconds ?? 0;
+      let workPauseSeconds = bundle.visit.work_pause_seconds ?? 0;
 
-      // Closing while on break folds the open pause into break time.
-      if (bundle.visit.status === 'on_break' && bundle.visit.pause_started_at) {
+      // Closing while on a break or a work pause folds the open one into its own total.
+      if ((bundle.visit.status === 'on_break' || bundle.visit.status === 'paused') && bundle.visit.pause_started_at) {
         const openBreakSeconds = Math.max(
           0,
           Math.floor((endedAt.getTime() - new Date(bundle.visit.pause_started_at).getTime()) / 1000)
         );
-        breakSeconds += openBreakSeconds;
+        if (bundle.visit.status === 'paused') workPauseSeconds += openBreakSeconds;
+        else breakSeconds += openBreakSeconds;
 
         const { data: openBreak } = await scope.supabase
           .from('pro_crm_maintenance_visit_breaks')
@@ -209,6 +210,7 @@ export async function PATCH(
         startedAt: bundle.visit.started_at,
         endedAt,
         breakSeconds,
+        workPauseSeconds,
         pauseStartedAt: null,
       });
       const workerCount = parsed.data.workerCount ?? bundle.visit.worker_count ?? 1;
@@ -222,6 +224,10 @@ export async function PATCH(
       updates.ended_at = endedAt.toISOString();
       updates.pause_started_at = null;
       updates.break_seconds = breakSeconds;
+      if (workPauseSeconds > 0) {
+        updates.work_pause_seconds = workPauseSeconds;
+        updates.pause_reason = null;
+      }
       updates.duration_seconds = durationSeconds;
       updates.worker_count = workerCount;
       updates.labor_seconds = laborSeconds;

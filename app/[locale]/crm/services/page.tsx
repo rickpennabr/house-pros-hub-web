@@ -217,7 +217,6 @@ export default function CRMServicesPage() {
         getRowId={(row) => row.id}
         getCellText={cellText}
         searchPlaceholder="Search services..."
-        searchRowClassName="max-md:pt-2"
         emptyMessage="No services yet. Add the first one."
         itemLabel="services"
         primaryColumnId="name"

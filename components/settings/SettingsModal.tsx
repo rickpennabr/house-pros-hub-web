@@ -9,6 +9,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useAuth } from '@/contexts/AuthContext';
 import Modal from '@/components/ui/Modal';
 import { TwoStepPanel } from '@/components/security/TwoStep';
+import { SignOutEverywhere } from '@/components/security/SignOutEverywhere';
 import { UsFlagIcon, SpainFlagIcon, BrazilFlagIcon } from '@/components/pageslayout/LocaleFlagIcons';
 import { locales, type Locale } from '@/i18n';
 import ContractorPushButton from '@/components/probot/ContractorPushButton';
@@ -343,6 +344,7 @@ export default function SettingsModal({
             {openSections.includes('privacy') && (
             <div className="space-y-1 border-t-2 border-black p-2">
               <TwoStepPanel />
+              <SignOutEverywhere />
               <p className="px-4 py-2 text-xs text-gray-600">{tJob('permissionHint')}</p>
               <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg px-4 py-2.5 hover:bg-gray-50">
                 <span className="font-medium text-black">{tJob('cameraSetting')}</span>

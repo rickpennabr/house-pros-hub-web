@@ -683,6 +683,7 @@ export default function BusinessDetailsPage() {
                 disabled={bgSaving}
                 adjustImageLabel="Adjust image"
                 uploadNewLabel="Upload new"
+                billboardHref={`/${locale}/probillboard?businessId=${business.id}`}
               />
               <button
                 type="button"

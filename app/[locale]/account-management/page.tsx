@@ -62,7 +62,15 @@ function AccountManagementContent() {
   const searchParams = useSearchParams();
   const t = useTranslations('accountManagement');
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { user, roles, isAdmin, isLoading: authLoading } = useAuth();
+  const { user, roles, isAdmin, isLoading: authLoadingRaw } = useAuth();
+  // This page hydrates inside Suspense, after AuthContext may already have drawn the user from the
+  // device snapshot. Keep the server's loading look until hydration is done so the HTML matches.
+  const hydrated = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
+  const authLoading = authLoadingRaw || !hydrated;
   const { businesses, activeAccountId, setActiveAccountId, refreshBusinesses } = useAccountSwitch();
   const userId = user?.id ?? '';
   const effectiveSelectedAccountId = activeAccountId || userId;

@@ -23,7 +23,7 @@ interface ModalProps {
   title?: ReactNode;
   showHeader?: boolean;
   showCloseButton?: boolean;
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '6xl' | '7xl' | 'full';
+  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '6xl' | '7xl' | 'full' | 'page';
   className?: string;
   onOverlayClick?: () => void;
   preventCloseOnOverlayClick?: boolean;
@@ -116,6 +116,8 @@ export default function Modal({
     '6xl': 'md:max-w-6xl',
     '7xl': 'md:max-w-7xl',
     full: 'md:max-w-full',
+    // Same width as the page column (PagesContainer, ToolPage).
+    page: 'md:max-w-[960px]',
   };
 
   const handleOverlayClick = (e: React.MouseEvent) => {

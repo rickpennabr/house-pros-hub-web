@@ -9,6 +9,8 @@ function slide(overrides: Partial<BillboardSlide>): BillboardSlide {
     businessId: 'biz',
     kind: 'promotion',
     mediaUrl: null,
+    extraMediaUrls: null,
+    priceTiers: null,
     headline: 'Spring offer',
     body: null,
     badge: null,

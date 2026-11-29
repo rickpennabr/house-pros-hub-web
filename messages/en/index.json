@@ -49,6 +49,7 @@
     "view": {
       "card": "Card",
       "list": "List",
+      "schedule": "Schedule",
       "table": "Table",
       "map": "Map",
       "chart": "Chart",
@@ -1058,6 +1059,7 @@
       }
     },
     "signin": {
+      "session": {"idle":"You were signed out because the account was not used for a while. Sign in again to continue.","maxAge":"For your security, sign-ins last a limited time. Sign in again to continue.","signedOutEverywhere":"You signed out on every phone and computer."},
       "title": "Welcome back",
       "subtitle": "Sign in to your account",
       "emailLabel": "Email",
@@ -2138,6 +2140,7 @@
     "hide": "Hide from the board",
     "moveUp": "Move earlier",
     "moveDown": "Move later",
+    "dragSlide": "Slide {index}: drag to change the order",
     "noCaption": "No caption",
     "headline": "Headline",
     "body": "Details",
@@ -2151,9 +2154,12 @@
     "ends": "Ends",
     "uploadImage": "Drop a photo or browse",
     "uploadImageOptional": "Optional photo behind the offer",
+    "promoMedia": { "label": "Optional: up to {max} photos or 1 video behind the offer", "hint": "Photos take turns behind the offer. JPEG, PNG or WebP up to 5 MB each, or one MP4, WebM or MOV (shrunk to 1080p, up to 30 seconds).", "remove": "Remove background {number}" },
     "uploadVideo": "Drop a video or browse",
     "imageHint": "JPEG, PNG, or WebP, up to 5 MB",
-    "videoHint": "MP4, MOV, or WebM, up to 25 MB",
+    "videoHint": "MP4, MOV, or WebM. Long or 4K clips are shrunk to 1080p, up to 30 seconds.",
+    "preparingVideo": "Preparing video… {percent}%",
+    "videoTrimmed": "Your video was cut to the first {seconds} seconds.",
     "videoPlaysOnce": "A video plays once, then the next slide. Long clips stop at 45 seconds.",
     "uploading": "Uploading…",
     "fileReady": "File ready",
@@ -2180,15 +2186,40 @@
       "unavailable": "Pro Billboard is not ready yet. Apply migration 189_pro_billboard.sql.",
       "reorder_invalid": "Could not reorder the slides.",
       "invalid": "Check the slide and try again.",
-      "video_too_big": "Video must be 25 MB or smaller.",
+      "video_too_big": "Video must be 50 MB or smaller.",
+      "video_cannot_shrink": "This browser can't shrink videos. Use a video under 50 MB, or try Chrome, Edge or Safari.",
       "image_too_big": "Photo must be 5 MB or smaller.",
       "upload_failed": "The file did not upload.",
-      "generic": "Something went wrong. Try again."
+      "generic": "Something went wrong. Try again.",
+      "too_many_photos": "Up to {max} photos behind an offer. The extra ones were left out.", "media_list_unavailable": "Several photos need migration 191_billboard_promo_backgrounds.sql.",
+      "tiers_required": "Give every price card a price.",
+      "tiers_invalid": "Check the price cards: up to 4, each with a price.",
+      "tiers_unavailable": "Price boards need migration 190_billboard_price_tiers.sql."
     },
+    "templates": {"label":"Start from a template","placeholder":"Pick one of {count} offers…","hint":"★ = your trade. Type to search any trade or offer, like \"roof\" or \"veterans\". You can change every word after."},
     "example": {
       "show": "Show me an example",
       "clear": "Clear all",
       "note": "Example for {trade}. Change anything, or clear it all."
+    },
+    "preview": "Preview",
+    "style": {
+      "title": "Look",
+      "classic": "Classic offer",
+      "classicHint": "Headline, details and a button",
+      "prices": "Price board",
+      "pricesHint": "Your photo with price cards"
+    },
+    "tiers": {
+      "title": "Price cards",
+      "hint": "Up to 4 cards, like Small, Medium and Large.",
+      "label": "Name",
+      "labelPlaceholder": "Small",
+      "note": "Small print",
+      "notePlaceholder": "Starts at",
+      "price": "Price",
+      "add": "Add a price",
+      "remove": "Remove price {number}"
     }
   },
   "profileEdit": {
@@ -2789,6 +2820,11 @@
     "noLocation": "Location was not shared. Enter the address.",
     "whatBroke": "Add a description",
     "describeRepair": "Describe repair in few words",
+    "aiDescribe": "Write it from the photo",
+    "aiImprove": "Improve with AI",
+    "aiDescribing": "Looking at your photo…",
+    "aiDescribeFailed": "Could not write a description right now. Type it in, or try again.",
+    "aiDescribeNothing": "The AI did not see anything to repair. Type a few words instead.",
     "trade": "Trade",
     "selectTrade": "Select a trade",
     "submit": "Request repair",
@@ -2948,6 +2984,7 @@
     "inviteAcceptFailed": "Could not accept this invite.",
     "openMaintenance": "Open maintenance",
     "retry": "Try again",
+    "workPause": "Work pause", "onWorkPause": "Work pause", "workPausesSoFar": "Work pauses", "workPauseWhy": "Why the pause?", "workPausePlaceholder": "Type a reason (optional)", "startWorkPause": "Start work pause", "dayWorkPauses": "Work pauses", "workPauseReasons": { "customer": "Waiting on customer", "supplies": "Supply run", "weather": "Weather", "equipment": "Equipment problem", "access": "No access" },
     "takeBreak": "Take a break",
     "resumeWork": "Back to work",
     "onBreak": "On break",
@@ -2985,6 +3022,7 @@
     "cancel": "Cancel",
     "status_in_progress": "In progress",
     "status_on_break": "On break",
+    "status_paused": "Work pause",
     "status_completed": "Completed",
     "status_cancelled": "Cancelled",
     "plants": {
@@ -3714,5 +3752,6 @@
     "onThisPage": "On this page",
     "profileLink": "Hub Docs",
     "footerLink": "Hub Docs"
-  }
+  },
+  "security": {"signOutEverywhere":{"title":"Sign out of all devices","body":"Ends every sign-in on every phone and computer, including this one. Use it if a phone was lost or someone may know your password.","button":"Sign out everywhere","confirmTitle":"Sign out of all devices?","confirmBody":"Everyone using this account on any phone or computer will have to sign in again, including you.","cancel":"Cancel"}}
 }

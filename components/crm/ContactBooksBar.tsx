@@ -1,3 +1,4 @@
+import { MobileStatsAccordion } from '@/components/crm/MobileStatsAccordion';
 import { formatAmount } from '@/lib/invoices/format';
 import type { ContactBooksSummary, MoneyBucket } from '@/lib/crm/contact-books';
 
@@ -21,11 +22,13 @@ function Stat({ label, bucket, detail }: { label: string; bucket: MoneyBucket; d
 
 export function ContactBooksBar({ books }: ContactBooksBarProps) {
   return (
+    <MobileStatsAccordion title="Contact Stats" storageKey="Contact Stats">
     <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:pb-3">
       <Stat label="Estimates" bucket={books.estimates} detail={countLabel(books.estimates, 'open', 'open')} />
       <Stat label="Overdue" bucket={books.overdue} detail={countLabel(books.overdue, 'invoice', 'invoices')} />
       <Stat label="Open invoices" bucket={books.openInvoices} detail={countLabel(books.openInvoices, 'invoice', 'invoices')} />
       <Stat label="Recently paid" bucket={books.recentlyPaid} detail={countLabel(books.recentlyPaid, 'payment', 'payments')} />
     </div>
+    </MobileStatsAccordion>
   );
 }

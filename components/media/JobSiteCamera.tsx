@@ -113,7 +113,7 @@ export function JobSiteCamera({ open, onClose }: JobSiteCameraProps) {
     if (!open) return;
     let cancelled = false;
     setLoading(true);
-    void fetch('/api/crm/customers?pageSize=100&sortBy=updated_at&sortDir=desc', { credentials: 'include' })
+    void fetch('/api/crm/customers?role=customer&pageSize=100&sortBy=updated_at&sortDir=desc', { credentials: 'include' })
       .then((response) => response.json())
       .then((body: { customers?: CustomerApiRow[]; error?: string }) => {
         if (cancelled) return;

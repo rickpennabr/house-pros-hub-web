@@ -28,6 +28,7 @@ export function MaintenanceStatCards({ onOpenNext }: { onOpenNext: () => void })
         { key: 'month', label: 'Visits this month', value: String(sum.visitsThisMonth), sub: sum.visitsThisMonth === 1 ? 'visit' : 'visits' },
       ]}
       onSelect={(key) => { if (key === 'due' || key === 'overdue') onOpenNext(); }}
+      title="Maintenance Stats"
     />
   );
 }

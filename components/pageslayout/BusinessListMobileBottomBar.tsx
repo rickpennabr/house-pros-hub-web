@@ -54,18 +54,23 @@ const NOTCH_PATH = 'M0 0H75A6 6 0 0 0 69 6V31A13 13 0 0 1 56 44H19A13 13 0 0 1 6
  * Solid black bar with a white notch painted on top.
  * No mask cutout: a hole always leaves a see-through fringe where the curve meets the page.
  */
-export function NotchedBarBg({ rounded = false }: { rounded?: boolean }) {
+/** The white notch the raised house sits in. Place it at the top edge of the bar, centered on the house. */
+export function BarNotch({ className = '' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 75 44" aria-hidden className={`pointer-events-none h-[44px] w-[75px] ${className}`}>
+      <path fill="#ffffff" d={NOTCH_PATH} />
+    </svg>
+  );
+}
+
+/** Black bar background. notch=false when the house is not in the middle and draws its own BarNotch. */
+export function NotchedBarBg({ rounded = false, notch = true }: { rounded?: boolean; notch?: boolean }) {
   return (
     <div
       aria-hidden
       className={`pointer-events-none absolute inset-0 -z-10 bg-black ${rounded ? 'rounded-lg' : ''}`}
     >
-      <svg
-        viewBox="0 0 75 44"
-        className="absolute left-1/2 top-0 h-[44px] w-[75px] -translate-x-1/2"
-      >
-        <path fill="#ffffff" d={NOTCH_PATH} />
-      </svg>
+      {notch ? <BarNotch className="absolute left-1/2 top-0 -translate-x-1/2" /> : null}
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { DIRECTORY_CARD_PAGE_SIZE, DIRECTORY_MAX_PAGE_SIZE } from '@/lib/constan
 import { primaryProAccountRole } from '@/lib/utils/proAccountRole';
 import { loadBusinessTrades, type BusinessTrades } from '@/lib/pros/business-trades';
 import type { ProCardData } from '@/components/proscard/ProCard';
+import { directorySearchTerms, TRADE_STOPWORDS } from '@/lib/data/directorySearch';
 
 export { sanitizeDirectoryCategory, sanitizeDirectoryCity, sanitizeDirectorySearch } from '@/lib/data/directoryParams';
 
@@ -510,14 +511,73 @@ export async function getCachedDirectoryCities(): Promise<string[]> {
 export interface AgentDirectoryPage extends DirectoryPage {
   /** True when the city has more active pros than the scan cap, so this page is incomplete. */
   cityMatchTruncated: boolean;
+  /**
+   * With a search: where each pro matched, by id. "trade" (licenses, trades), "services" (services
+   * list, Services tab), "products", "profile" (description, bio, billboard) or "name".
+   */
+  matchedIn?: Record<string, DirectoryMatch[]>;
 }
 
-/** Words in a trade question that are not the trade itself. */
-const TRADE_STOPWORDS = new Set([
-  'repair', 'repairs', 'service', 'services', 'work', 'works', 'guy', 'guys', 'pro', 'pros', 'company', 'companies',
-  'small', 'big', 'fix', 'fixing', 'help', 'near', 'need', 'house', 'home', 'hub', 'job', 'jobs', 'someone', 'person',
-  'contractor', 'contractors', 'local', 'good', 'best', 'cheap',
-]);
+export type DirectoryMatch = 'name' | 'trade' | 'services' | 'products' | 'profile';
+
+/** Most pros the full search ranks before category filtering and paging. */
+const FULL_SEARCH_ROWS = 300;
+
+/**
+ * Search everything a pro shows on their page (migration 192). Null when the database function is
+ * not there yet, so callers keep the older name-and-description search.
+ */
+async function fullDirectorySearch(params: {
+  search: string;
+  category: string;
+  city: string;
+  limit: number;
+  offset: number;
+}): Promise<AgentDirectoryPage | null> {
+  const terms = directorySearchTerms(params.search);
+  if (terms.prefix.length === 0 && terms.exact.length === 0 && terms.phrase.length < 2) return null;
+  const supabase = createServiceRoleClient();
+  const { data, error } = await supabase.rpc('search_directory_pros' as never, {
+    prefix_terms: terms.prefix,
+    exact_terms: terms.exact,
+    phrase: terms.phrase || null,
+    city: params.city || null,
+    max_rows: FULL_SEARCH_ROWS,
+  } as never);
+  if (error) {
+    // Not migrated yet, or a database error: the older search still answers.
+    if (!isMissingDirectoryRpc(error)) console.error('search_directory_pros', error.message);
+    return null;
+  }
+  const ranked = (data ?? []) as unknown as Array<{ business_id: string; matched_in: string[] | null }>;
+  if (ranked.length === 0) return { businesses: [], total: 0, cityMatchTruncated: false, matchedIn: {} };
+
+  const licenseCategories = await getCachedLicenseCategories();
+  const ids = ranked.map((row) => row.business_id);
+  const rows: DbBusinessRow[] = [];
+  for (let index = 0; index < ids.length; index += 100) {
+    const { data: chunk, error: fetchError } = await supabase
+      .from('businesses')
+      .select(LIST_SELECT)
+      .eq('is_active', true)
+      .in('id', ids.slice(index, index + 100));
+    if (fetchError) throw new Error(fetchError.message);
+    rows.push(...((chunk ?? []) as unknown as DbBusinessRow[]));
+  }
+  const byId = new Map((await toCardsWithRoles(rows, licenseCategories)).map((card) => [card.id, card]));
+  let cards = ids.map((id) => byId.get(id)).filter((card): card is ProCardData => Boolean(card));
+  if (params.category) cards = cards.filter((card) => matchesAgentCategory(card, params.category));
+
+  const matchedIn: Record<string, DirectoryMatch[]> = {};
+  for (const row of ranked) matchedIn[row.business_id] = (row.matched_in ?? []) as DirectoryMatch[];
+  return {
+    businesses: cards.slice(params.offset, params.offset + params.limit),
+    total: cards.length,
+    cityMatchTruncated: ranked.length >= FULL_SEARCH_ROWS,
+    matchedIn,
+  };
+}
+
 
 /**
  * Word stems for a trade term, so "plumbing", "plumber" and "plumbers" all meet at "plumb".
@@ -633,6 +693,11 @@ export async function searchBusinessesForAgents(params: DirectoryQuery & { city?
   const search = sanitizeDirectorySearch(params.search);
   const category = sanitizeDirectoryCategory(params.category);
   const city = sanitizeDirectoryCity(params.city);
+
+  if (search) {
+    const full = await fullDirectorySearch({ search, category, city, limit, offset });
+    if (full) return full;
+  }
 
   if (!city) {
     const page = await getBusinessDirectoryPage({ limit, offset, search, category });

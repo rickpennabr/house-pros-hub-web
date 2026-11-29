@@ -341,7 +341,7 @@ export default function CRMInvoiceDetailPage() {
           {linkNote ? <p className="mt-2 text-sm text-gray-700">{linkNote}</p> : null}
         </div>
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-4 py-2 mb-2 md:mb-6 no-print">
+      <div className="flex flex-wrap items-center justify-between gap-4 py-2 max-md:pt-0 mb-2 md:mb-6 no-print">
         <Link
           href={`/${locale}/crm/invoices`}
           className="flex items-center gap-2 text-gray-700 hover:text-black font-medium"

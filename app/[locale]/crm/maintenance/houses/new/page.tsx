@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale } from "next-intl";
-import { ArrowLeft, UserPlus, X } from "lucide-react";
+import { ArrowLeft, FileInput, UserPlus, X } from "lucide-react";
+import { ImportHouseFromEstimateModal } from "@/components/maintenance/ImportHouseFromEstimateModal";
 import { Button } from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { TypingSearchInput } from "@/components/common/TypingSearchInput";
@@ -22,7 +23,7 @@ import type { ContactProperty } from "@/lib/places/contact-places";
 async function loadContacts(): Promise<ContactOption[]> {
   try {
     const res = await fetch(
-      "/api/crm/customers?pageSize=500&sortBy=updated_at&sortDir=desc",
+      "/api/crm/customers?role=customer&pageSize=500&sortBy=updated_at&sortDir=desc",
       { credentials: "include" },
     );
     if (!res.ok) return [];
@@ -110,6 +111,7 @@ export default function AddMaintenanceHousePage() {
   const [existingHouseId, setExistingHouseId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [addContactOpen, setAddContactOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -216,7 +218,7 @@ export default function AddMaintenanceHousePage() {
 
   return (
     <div className="w-full md:max-w-2xl md:mx-auto pb-24">
-      <div className="py-2 md:mb-4 flex items-center justify-between gap-4">
+      <div className="py-2 max-md:pt-0 md:mb-4 flex items-center justify-between gap-4">
         <Link
           href={backHref}
           className="flex items-center gap-2 text-gray-700 hover:text-black font-medium"
@@ -225,6 +227,34 @@ export default function AddMaintenanceHousePage() {
         </Link>
         <span className="text-lg font-semibold text-gray-900">Add house</span>
       </div>
+
+      {/* The shortcut: an estimate already has the contact, property, schedule and price. */}
+      <div className="mb-4 flex flex-col gap-2 rounded-lg border-2 border-black p-3 md:flex-row md:items-center md:justify-between">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-gray-900">Have an estimate for this house?</p>
+          <p className="text-xs text-gray-600">
+            Start from it: the contact, property, schedule and price come from the estimate.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="inline-flex shrink-0 items-center gap-2 self-end md:self-auto"
+          onClick={() => setImportOpen(true)}
+        >
+          <FileInput className="h-4 w-4" />
+          Start from an estimate
+        </Button>
+      </div>
+      <ImportHouseFromEstimateModal
+        isOpen={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImported={(houseId) => {
+          setImportOpen(false);
+          router.push(`/${locale}/crm/maintenance/houses/${houseId}`);
+        }}
+      />
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {error ? (

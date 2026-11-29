@@ -18,12 +18,15 @@ export type MaintenanceVisitRow = {
   maintenance_plan_id: string | null;
   project_id: string | null;
   day_id: string | null;
-  status: 'in_progress' | 'on_break' | 'completed' | 'cancelled';
+  status: 'in_progress' | 'on_break' | 'paused' | 'completed' | 'cancelled';
   started_at: string;
   ended_at: string | null;
   duration_seconds: number | null;
   break_seconds: number;
   pause_started_at: string | null;
+  /** Missing until migration 193 runs. */
+  work_pause_seconds?: number | null;
+  pause_reason?: string | null;
   worker_count: number;
   labor_seconds: number | null;
   notes: string | null;
@@ -34,6 +37,13 @@ export type MaintenanceVisitRow = {
   created_at: string;
   updated_at: string;
 };
+
+/** A visit still running: working, on a break, or on a work pause. */
+export const OPEN_VISIT_STATUSES = ['in_progress', 'on_break', 'paused'] as const;
+
+export function isOpenVisitStatus(status: string): boolean {
+  return (OPEN_VISIT_STATUSES as readonly string[]).includes(status);
+}
 
 export async function ensureDefaultMaintenanceServices(
   supabase: SupabaseClient,
@@ -91,6 +101,8 @@ export function mapVisit(row: MaintenanceVisitRow) {
     durationSeconds: row.duration_seconds,
     breakSeconds: row.break_seconds ?? 0,
     pauseStartedAt: row.pause_started_at,
+    workPauseSeconds: row.work_pause_seconds ?? 0,
+    pauseReason: row.pause_reason ?? null,
     workerCount: row.worker_count ?? 1,
     laborSeconds: row.labor_seconds,
     notes: row.notes,

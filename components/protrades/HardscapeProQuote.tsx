@@ -341,7 +341,7 @@ export function HardscapeProQuote() {
     }
   };
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 py-4 md:p-4">
+    <div className="mx-auto w-full max-w-3xl space-y-4 py-4 max-md:pt-0 md:p-4">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">Hardscape ProQuote</h1>

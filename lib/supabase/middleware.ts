@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextRequest, NextResponse } from 'next/server';
 import { Database } from '@/lib/types/supabase';
+import { sessionTimesFromClaims, type SessionTimes } from '@/lib/auth/session-policy';
 
 const REFRESH_WINDOW_MS = 60_000;
 
@@ -53,7 +54,9 @@ export function sessionNeedsRefresh(request: NextRequest): boolean {
  * Supabase session cookie. Not verified here: every route still validates the token with
  * Supabase (getUser), so a forged token cannot get past the route even if it passes the proxy.
  */
-export function sessionClaims(request: NextRequest): { userId: string; email: string; aal: string } | null {
+export function sessionClaims(
+  request: NextRequest
+): { userId: string; email: string; aal: string; times: SessionTimes } | null {
   const chunks = request.cookies
     .getAll()
     .filter(
@@ -77,11 +80,14 @@ export function sessionClaims(request: NextRequest): { userId: string; email: st
       sub?: unknown;
       email?: unknown;
       aal?: unknown;
+      iat?: unknown;
+      amr?: unknown;
     };
     return {
       userId: typeof claims.sub === 'string' ? claims.sub : '',
       email: typeof claims.email === 'string' ? claims.email.trim().toLowerCase() : '',
       aal: typeof claims.aal === 'string' ? claims.aal : 'aal1',
+      times: sessionTimesFromClaims(claims),
     };
   } catch {
     return null;

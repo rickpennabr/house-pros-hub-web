@@ -4,7 +4,7 @@ import { randomId } from '@/lib/utils/randomId';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { Camera, ClipboardList, HardDrive, ImagePlus, Play, X } from 'lucide-react';
+import { Camera, ClipboardList, HardDrive, ImagePlus, Play, Sparkles, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useAuth } from '@/contexts/AuthContext';
 import { GoogleHandoffOverlay } from '@/components/auth/GoogleHandoffOverlay';
@@ -31,6 +31,7 @@ import type { DriveFile, DriveUsage } from '@/lib/drive/types';
 import type { Locale } from '@/i18n';
 import { FileDropTarget } from '@/components/ui/FileDropTarget';
 import { CaptureMoreModal } from '@/components/media/CaptureMoreModal';
+import { uploadWithProgress } from '@/lib/upload/uploadWithProgress';
 
 /** Scroll parent for the progress bar. Null means the page itself scrolls. */
 function scrollParent(node: HTMLElement): HTMLElement | null {
@@ -138,6 +139,15 @@ export default function QuickRepairPage() {
   const photosRef = useRef(photos);
   photosRef.current = photos;
   const addFileRef = useRef<(file: File) => Promise<void>>(async () => undefined);
+  /** AI description from the photos: busy flag, error, and which photo set was already auto-described. */
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const aiAutoFor = useRef('');
+  const aiRequest = useRef(0);
+  const descriptionRef = useRef(description);
+  useEffect(() => {
+    descriptionRef.current = description;
+  }, [description]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -330,6 +340,8 @@ export default function QuickRepairPage() {
 
   const rememberPlace = async () => {
     if (located.current) return;
+    // Signed in with an address on file (or one already typed): use it, don't ask for the device location.
+    if (streetAddress.trim() && (city.trim() || zipCode.trim())) return;
     located.current = true;
     const shot = await requestCurrentLocation();
     if (!shot) return;
@@ -392,6 +404,51 @@ export default function QuickRepairPage() {
       return [...current, { key: file.id, name: file.name, file: null, driveId: file.id, previewUrl: preview }];
     });
   };
+
+  /** Photos (not videos) the AI can look at. */
+  const aiPhotos = photos.filter((photo) => photo.previewUrl && !isVideoPhoto(photo));
+  const aiPhotoKey = aiPhotos.map((photo) => photo.key).join('|');
+
+  /** Ask the AI to write the description from the photos. Keeps what the customer typed and improves it. */
+  const describeWithAi = async (auto = false) => {
+    const chosen = aiPhotos.slice(0, 3);
+    if (chosen.length === 0) return;
+    const id = ++aiRequest.current;
+    const before = descriptionRef.current;
+    setAiError(null);
+    setAiBusy(true);
+    try {
+      const blobs = (await Promise.all(chosen.map(photoForAi))).filter((blob): blob is Blob => Boolean(blob));
+      if (blobs.length === 0) throw new Error(t('aiDescribeFailed'));
+      const form = new FormData();
+      blobs.forEach((blob, index) => form.append('file', blob, `photo-${index + 1}.jpg`));
+      form.append('locale', locale);
+      if (before.trim()) form.append('draft', before.trim());
+      const res = await uploadWithProgress('/api/ai/describe-repair', { method: 'POST', credentials: 'include', body: form });
+      const data = (await res.json().catch(() => ({}))) as { description?: string; error?: string };
+      if (id !== aiRequest.current) return;
+      if (!res.ok) throw new Error(data.error || t('aiDescribeFailed'));
+      if (!data.description) {
+        if (!auto) setAiError(t('aiDescribeNothing'));
+        return;
+      }
+      // Typed while the AI was working: keep the customer's words.
+      if (descriptionRef.current !== before) return;
+      setDescription(data.description);
+    } catch (err) {
+      if (id === aiRequest.current && !auto) setAiError(err instanceof Error ? err.message : t('aiDescribeFailed'));
+    } finally {
+      if (id === aiRequest.current) setAiBusy(false);
+    }
+  };
+
+  // Description step: when it is empty, the AI writes a first draft from the photos (once per set of photos).
+  useEffect(() => {
+    if (step !== 'details' || !aiPhotoKey || descriptionRef.current.trim() || aiAutoFor.current === aiPhotoKey) return;
+    aiAutoFor.current = aiPhotoKey;
+    void describeWithAi(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run when the step or the photo set changes
+  }, [step, aiPhotoKey]);
 
   const removePhoto = (key: string) => {
     setPhotos((current) => {
@@ -662,8 +719,18 @@ export default function QuickRepairPage() {
               <textarea
                 className="w-full border-2 border-black rounded-lg px-3 py-2 min-h-24"
                 value={description}
+                placeholder={aiBusy ? t('aiDescribing') : undefined}
                 onChange={(event) => setDescription(event.target.value)}
               />
+              {aiPhotos.length > 0 && (
+                <div className="flex flex-col items-end gap-1">
+                  <Button type="button" variant="secondary" loading={aiBusy} disabled={aiBusy} className="inline-flex items-center gap-2" onClick={() => void describeWithAi()}>
+                    {!aiBusy && <Sparkles className="h-4 w-4 text-red-600" aria-hidden />}
+                    {aiBusy ? t('aiDescribing') : description.trim() ? t('aiImprove') : t('aiDescribe')}
+                  </Button>
+                  {aiError && <p className="text-sm text-red-600" role="alert">{aiError}</p>}
+                </div>
+              )}
               {isAuthenticated ? (
                 <div className="flex gap-2">
                   <Button type="button" variant="ghost" onClick={() => setStep('upload')}>{t('back')}</Button>
@@ -778,6 +845,41 @@ export default function QuickRepairPage() {
 
 function draftHasWork(draft: QuickRepairDraft): boolean {
   return draft.photos.length > 0 || Boolean(draft.trade || draft.description);
+}
+
+function isVideoPhoto(photo: LocalPhoto): boolean {
+  return Boolean(photo.file?.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|3gp)$/i.test(photo.name));
+}
+
+/** Longest side of the copy sent to the AI. Small enough to send fast, big enough to see damage. */
+const AI_PHOTO_SIDE = 1280;
+
+/** A small JPEG copy of the photo for the AI, or the original when the browser cannot redraw it. */
+async function photoForAi(photo: LocalPhoto): Promise<Blob | null> {
+  let source: Blob | null = photo.file;
+  if (!source && photo.previewUrl) {
+    try {
+      const response = await fetch(photo.previewUrl);
+      source = response.ok ? await response.blob() : null;
+    } catch {
+      source = null;
+    }
+  }
+  if (!source || !source.type.startsWith('image/')) return null;
+  try {
+    const bitmap = await createImageBitmap(source);
+    const scale = Math.min(1, AI_PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const small = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    if (small) return small;
+  } catch {
+    // HEIC on some browsers: send the original; the server accepts JPEG, PNG and WebP only.
+  }
+  return source.size <= 8 * 1024 * 1024 ? source : null;
 }
 
 function photosFromDraft(draft: QuickRepairDraft): LocalPhoto[] {

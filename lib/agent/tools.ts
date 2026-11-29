@@ -6,7 +6,14 @@ import {
   getCachedDirectoryCategories,
   getPublicBusiness,
   searchBusinessesForAgents,
+  type DirectoryMatch,
 } from '@/lib/data/businessDirectory';
+
+/** How to read matchedIn on each pro from search_pros. */
+const MATCHED_IN_NOTE =
+  'matchedIn says where the search words were found on the pro\'s page. "trade": their licenses or listed trades, so they are a pro of that trade. ' +
+  '"services": their services list or Services tab; say they offer it, not that they are licensed for it. "products": products they show. ' +
+  '"name": the business name. Pros are ranked best match first.';
 
 export interface AgentToolDefinition {
   name: string;
@@ -23,12 +30,12 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'search_pros',
     description:
-      'Find active pros by trade, category, or city. Share the profile with the homeowner. This does not assign a pro. Filing an estimate is a separate tool.',
+      "Find active pros by trade, service, product, category, or city. Searches everything on a pro's page: licenses, trades, services, Services tab, products, description and promotions. Share the profile with the homeowner. This does not assign a pro. Filing an estimate is a separate tool.",
     inputSchema: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        search: { type: 'string', description: 'Name, trade, or service. Example: pavers. Do not put a city here.' },
+        search: { type: 'string', description: 'Trade, service or business name in English, a few words. Examples: plumber, water heater, pavers, pool cleaning. Do not put a city here.' },
         category: { type: 'string', description: 'Label from list_categories.' },
         city: { type: 'string', description: 'City the job is in, such as Henderson.' },
         limit: { type: 'integer', minimum: 1, maximum: 50 },
@@ -169,23 +176,34 @@ export async function runDirectoryTool(
     const search = typeof args.search === 'string' ? args.search : '';
     const category = typeof args.category === 'string' ? args.category : '';
     const city = typeof args.city === 'string' ? args.city : '';
-    const [page, profile] = await Promise.all([
-      searchBusinessesForAgents({ limit, offset, search, category, city }),
-      // A trade the Hub may not list (plumbing): pros of another trade who mention it on their profile.
-      offset === 0 && (search || category)
-        ? findProfileMentions(search || category, city).catch(() => null)
-        : Promise.resolve(null),
-    ]);
-    const mentionIds = new Set((profile?.mentions ?? []).map((card) => card.id));
-    // Listed pros for the trade only: a handyman who mentions plumbing is not a plumber.
-    const pros = page.businesses.filter((business) => !mentionIds.has(business.id));
-    const profileMentions = (profile?.trade.length ?? 0) === 0 ? (profile?.mentions ?? []).slice(0, 3) : [];
+    const page = await searchBusinessesForAgents({ limit, offset, search, category, city });
+    let pros: Array<AgentPro & { matchedIn?: DirectoryMatch[] }>;
+    let profileMentions: AgentPro[];
+    if (page.matchedIn) {
+      // Full search: every pro says where it matched. Profile-only matches (description, bio,
+      // billboard) are mentions, not pros listed for the trade or service.
+      const matchedIn = page.matchedIn;
+      const listed = page.businesses.filter((business) => (matchedIn[business.id] ?? []).some((where) => where !== 'profile'));
+      const mentioned = page.businesses.filter((business) => !listed.includes(business));
+      pros = listed.map((business) => ({ ...presentPro(business, origin), matchedIn: matchedIn[business.id] ?? [] }));
+      profileMentions = listed.length === 0 ? mentioned.slice(0, 3).map((business) => presentPro(business, origin)) : [];
+    } else {
+      // Older search (migration 192 not applied): names and descriptions, plus a scan for mentions.
+      const profile =
+        offset === 0 && (search || category) ? await findProfileMentions(search || category, city).catch(() => null) : null;
+      const mentionIds = new Set((profile?.mentions ?? []).map((card) => card.id));
+      // Listed pros for the trade only: a handyman who mentions plumbing is not a plumber.
+      pros = page.businesses.filter((business) => !mentionIds.has(business.id)).map((business) => presentPro(business, origin));
+      profileMentions =
+        (profile?.trade.length ?? 0) === 0 ? (profile?.mentions ?? []).slice(0, 3).map((business) => presentPro(business, origin)) : [];
+    }
     return {
       data: {
-        pros: pros.map((business) => presentPro(business, origin)),
+        pros,
+        ...(page.matchedIn ? { matchedInNote: MATCHED_IN_NOTE } : {}),
         ...(profileMentions.length > 0
           ? {
-              profileMentions: profileMentions.map((business) => presentPro(business, origin)),
+              profileMentions,
               profileMentionsNote:
                 'No pro is listed for this trade at the Hub. These pros are another trade, but their own profile mentions it. Do not call them a pro of this trade. Say they mention it on their profile: for a small repair the homeowner can call them; for a bigger job, offer a free estimate so the Hub finds a pro.',
             }

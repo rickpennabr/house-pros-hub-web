@@ -914,7 +914,7 @@ export default function CRMEstimatesPage() {
               New Estimate
             </Button>
           </div>
-          <div className={`mt-2 ${crmChrome?.searchOpen ? 'max-md:hidden' : ''}`}>
+          <div className={`md:mt-2 ${crmChrome?.searchOpen ? 'max-md:hidden' : ''}`}>
             <EstimateStatusCards
               summary={statusSummary}
               active={statusFilter}
@@ -1078,7 +1078,7 @@ export default function CRMEstimatesPage() {
       {(viewMode === 'add' || viewMode === 'edit') && (
         <div className="w-full">
           {/* Same top as the invoice page: back on the left, the estimate's actions on the right. */}
-          <div className="flex flex-wrap items-center justify-between gap-4 py-2 mb-2 md:mb-4 no-print">
+          <div className="flex flex-wrap items-center justify-between gap-4 py-2 max-md:pt-0 mb-2 md:mb-4 no-print">
             <button
               type="button"
               onClick={closeEstimateEditor}
