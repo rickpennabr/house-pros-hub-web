@@ -7,6 +7,7 @@ import { ProbotChatList } from '@/components/probot/ProbotChatList';
 import { ChevronLeft, ChevronRight, MessageCircle, Users, Building2, User, X, MoreVertical, Check, CheckCheck, Camera, Paperclip, Mic } from 'lucide-react';
 import { TypingSearchInput } from '@/components/common/TypingSearchInput';
 import { PROBOT_ASSETS } from '@/lib/constants/probot';
+import { createClient } from '@/lib/supabase/client';
 import { sortContactsByActivity, type ContactPreview } from '@/lib/chat/contact-activity';
 
 export interface ProBotContact {
@@ -150,6 +151,10 @@ export default function ProBotSidebar({
   const [previewByContact, setPreviewByContact] = useState<Record<string, ContactPreview>>({});
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [contactMenuId, setContactMenuId] = useState<string | null>(null);
+  /** Reloads badges, order and last-message previews; the realtime listener below calls it too. */
+  const loadBadgesRef = useRef<() => void>(() => {});
+  /** Realtime delivered a message here, so the poll is only a once-a-minute safety net. */
+  const [badgesLive, setBadgesLive] = useState(false);
   useEffect(() => {
     let cancelled = false;
     const load = () =>
@@ -162,13 +167,32 @@ export default function ProBotSidebar({
           setPreviewByContact(data.previews ?? {});
         })
         .catch(() => {});
+    loadBadgesRef.current = load;
     void load();
-    const timer = window.setInterval(load, 15000);
+    const timer = window.setInterval(load, badgesLive ? 60_000 : 15_000);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [selectedContactId]);
+  }, [selectedContactId, badgesLive]);
+  // New messages for this person arrive over realtime (the database only sends rows they may read:
+  // migration 195). Several at once reload the list once.
+  useEffect(() => {
+    const supabase = createClient();
+    let debounce: ReturnType<typeof setTimeout> | null = null;
+    const channel = supabase
+      .channel('probot-chat-list')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'probot_messages' }, () => {
+        setBadgesLive(true);
+        if (debounce) clearTimeout(debounce);
+        debounce = setTimeout(() => loadBadgesRef.current(), 800);
+      })
+      .subscribe();
+    return () => {
+      if (debounce) clearTimeout(debounce);
+      void supabase.removeChannel(channel);
+    };
+  }, []);
   const t = useTranslations('probot');
   const tList = useTranslations('probot.chatList');
   // Start collapsed so mobile loads with sidebar closed; desktop expands after mount (see effect).

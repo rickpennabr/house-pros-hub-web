@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, Suspense, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, Suspense, useCallback } from 'react';
 import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { Building2, FolderOpen, Loader2, SquarePen, Trash2, UserPlus } from 'lucide-react';
@@ -20,40 +20,13 @@ import { useProBotContacts } from '@/app/[locale]/probot/hooks/useProBotContacts
 import { useProBotPresence } from '@/app/[locale]/probot/hooks/useProBotPresence';
 import { useProBotRealtime } from '@/app/[locale]/probot/hooks/useProBotRealtime';
 import { adminConversationIdSchema } from '@/lib/schemas/chat';
+import { getContactForConversation, mergeConversationIdsIntoContacts } from '@/lib/chat/thread-routing';
 
 const PROBOT_CONTACT: ProBotContact = {
   id: 'probot',
   name: 'ProBot',
   isProBot: true,
 };
-
-/** Find the contact that represents this conversation (for highlighting in Contacts and URL). */
-function getContactForConversation(
-  conv: ProBotRecentConversation,
-  contacts: ProBotContact[]
-): ProBotContact | undefined {
-  if (conv.business_id) {
-    return contacts.find((c) => c.businessId === conv.business_id);
-  }
-  const userId = (conv as { user_id?: string }).user_id;
-  return contacts.find(
-    (c) => c.conversationId === conv.id || (userId && c.id === `customer-${userId}`)
-  );
-}
-
-/** Merge conversationId onto business contacts so each has the conversation id for selection/URL. */
-function mergeConversationIdsIntoContacts(
-  contacts: ProBotContact[],
-  conversations: ProBotRecentConversation[]
-): ProBotContact[] {
-  return contacts.map((c) => {
-    if (c.businessId) {
-      const conv = conversations.find((r) => r.business_id === c.businessId);
-      return conv ? { ...c, conversationId: conv.id } : c;
-    }
-    return c;
-  });
-}
 
 function ProBotPageContent() {
   const searchParams = useSearchParams();
@@ -94,13 +67,13 @@ function ProBotPageContent() {
     };
   }, [sharePlaceParam, tPlaces]);
   const { visitorId, conversationId, chatUnreadCount } = useChat();
-  const pendingUserContactParamRef = useRef<string | null>(null);
   const { isAuthenticated, user, isLoading: authLoading } = useAuth();
-  const [selectedContact, setSelectedContact] = useState<ProBotContact>(PROBOT_CONTACT);
-  // A link to a contact (?contact=customer-…) shows a blank loader until that contact is known, never ProBot first.
-  const linkedContactPending = Boolean(
-    contactParam && contactParam !== 'probot' && (selectedContact.isProBot || selectedContact.name === contactParam)
-  );
+  /**
+   * Contacts that are not in the list but were opened from a conversation (a deep link or a history
+   * row): a customer the list has not loaded yet, or a business contact tied to that one thread.
+   * Keyed by contact id; read only by the selectedContact lookup below.
+   */
+  const [extraContacts, setExtraContacts] = useState<Record<string, ProBotContact>>({});
   const tChat = useTranslations('probot');
   const pageLocale = useLocale();
   const [pendingContactDelete, setPendingContactDelete] = useState<ProBotContact | null>(null);
@@ -184,6 +157,73 @@ function ProBotPageContent() {
     asPersonal: ownsBusiness && !isContractor,
   });
 
+  /**
+   * The open chat comes from the link alone (?contact=). Opening a chat only changes the link
+   * (openChat below); nothing else stores which chat is open, so clicks and links cannot disagree.
+   */
+  const selectedContact = useMemo<ProBotContact>(() => {
+    if (!contactParam) return PROBOT_CONTACT;
+    const extra = extraContacts[contactParam];
+    if (extra) return extra;
+    const byId = contactById.get(contactParam);
+    if (byId) return byId;
+    if (contactParam === 'probot') return PROBOT_CONTACT;
+    const bySlug = contacts.find(
+      (c) => !c.isProBot && (c.slug === contactParam || c.id === contactParam || c.businessId === contactParam)
+    );
+    if (bySlug) return bySlug;
+    // Not loaded yet: a stand-in until /api/chat/contacts has it, so ProBot never flashes first.
+    // Never a business slug as businessId: messages are keyed by the business UUID.
+    const isCustomerContact = contactParam.startsWith('customer-') || contactParam.startsWith('visitor-');
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(contactParam);
+    return {
+      id: contactParam,
+      slug: contactParam,
+      name: contactParam,
+      isProBot: false,
+      ...(!isCustomerContact && isUuid ? { businessId: contactParam } : {}),
+    };
+  }, [contactParam, extraContacts, contactById, contacts]);
+  // A link to a contact (?contact=customer-…) shows a blank loader until that contact is known, never ProBot first.
+  const linkedContactPending = Boolean(
+    contactParam && contactParam !== 'probot' && (selectedContact.isProBot || selectedContact.name === contactParam)
+  );
+
+  /** Open a chat (or ProBot with null). The link changes at once, without a server round trip. */
+  const openChat = useCallback(
+    (param: string | null) => {
+      window.history.replaceState(null, '', param ? `${pathname}?contact=${encodeURIComponent(param)}` : pathname);
+    },
+    [pathname]
+  );
+
+  /** Open the chat for a conversation (deep link or history row), keeping that exact thread. */
+  const openConversation = useCallback(
+    (conv: ProBotRecentConversation) => {
+      const found = getContactForConversation(conv, contacts);
+      let contact: ProBotContact;
+      if (found) {
+        contact = found.conversationId === conv.id ? found : { ...found, conversationId: conv.id };
+      } else {
+        const userId = (conv as { user_id?: string | null }).user_id;
+        contact = {
+          id: userId ? `customer-${userId}` : `conversation-${conv.id}`,
+          slug: userId ? `customer-${userId}` : undefined,
+          name:
+            [conv.profile_first_name, conv.profile_last_name].filter(Boolean).join(' ') ||
+            conv.visitor_display_name ||
+            'Customer',
+          isProBot: false,
+          conversationId: conv.id,
+        };
+      }
+      const param = contact.slug ?? contact.id;
+      if (contact !== found) setExtraContacts((current) => ({ ...current, [param]: contact }));
+      openChat(param);
+    },
+    [contacts, openChat]
+  );
+
   // WhatsApp-style: leaving /probot and coming back reopens the chat that was open, per account and profile.
   const lastContactKey = `hph_probot_last_contact:${user?.id ?? 'guest'}:${isContractor ? 'business' : 'personal'}`;
   const rememberContact = useCallback(
@@ -230,11 +270,8 @@ function ProBotPageContent() {
     if (contactById.has(restored)) return;
     // The saved chat is gone (deleted or no longer listed): forget it and open ProBot.
     rememberContact(null);
-    if (contactParam === restored) {
-      setSelectedContact(PROBOT_CONTACT);
-      router.replace(pathname, { scroll: false });
-    }
-  }, [contactsLoaded, contactById, contactParam, pathname, router, rememberContact]);
+    if (contactParam === restored) openChat(null);
+  }, [contactsLoaded, contactById, contactParam, openChat, rememberContact]);
 
   useEffect(() => {
     // Wait for this profile's own list: right after a profile switch the old list and selection are still showing.
@@ -266,9 +303,7 @@ function ProBotPageContent() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data?.conversation) return;
-        const conv = data.conversation as ProBotRecentConversation;
-        setAdminViewingConversation(conv);
-        setDeepLinkConversation(conv);
+        setDeepLinkConversation(data.conversation as ProBotRecentConversation);
       })
       .catch(() => {});
     return () => {
@@ -278,41 +313,15 @@ function ProBotPageContent() {
 
   useEffect(() => {
     if (!deepLinkConversation || !isContractor) return;
-
-    const contact = getContactForConversation(deepLinkConversation, contacts);
-    if (contact) {
-      setSelectedContact(contact);
-      const param = contact.slug ?? contact.id;
-      pendingUserContactParamRef.current = param;
-      router.replace(`${pathname}?contact=${encodeURIComponent(param)}`, { scroll: false });
-      setDeepLinkConversation(null);
-      return;
-    }
-
+    // Wait for the real list (not the two-contact fallback) when the customer is not in it yet.
     const stillOnFallbackContacts =
       isAuthenticated &&
       contacts.length === 2 &&
       contacts[1]?.id === 'santos-general-services';
-    if (stillOnFallbackContacts) return;
-
-    const conv = deepLinkConversation;
-    const name =
-      [conv.profile_first_name, conv.profile_last_name].filter(Boolean).join(' ') ||
-      conv.visitor_display_name ||
-      'Customer';
-    const userId = (conv as { user_id?: string | null }).user_id;
-    const synthetic: ProBotContact = {
-      id: userId ? `customer-${userId}` : `conversation-${conv.id}`,
-      slug: userId ? `customer-${userId}` : undefined,
-      name,
-      isProBot: false,
-      conversationId: conv.id,
-    };
-    setSelectedContact(synthetic);
-    pendingUserContactParamRef.current = synthetic.id;
-    router.replace(`${pathname}?contact=${encodeURIComponent(synthetic.id)}`, { scroll: false });
+    if (stillOnFallbackContacts && !getContactForConversation(deepLinkConversation, contacts)) return;
+    openConversation(deepLinkConversation);
     setDeepLinkConversation(null);
-  }, [deepLinkConversation, isContractor, contacts, pathname, router, isAuthenticated]);
+  }, [deepLinkConversation, isContractor, contacts, isAuthenticated, openConversation]);
 
   const { hubOnline, setHubOnline, fetchHubPresence, HUB_PRESENCE_POLL_MS, VISITOR_HEARTBEAT_MS } = useProBotPresence(
     businessIds,
@@ -341,66 +350,22 @@ function ProBotPageContent() {
   const handleSelectContact = useCallback(
     (contact: ProBotContact) => {
       setForceWelcomeView(false);
-      const contactParamValue = contact.slug ?? contact.id;
-      setSelectedContact(contact);
       setSidebarOpen(false);
-      // Mark that user chose this contact so the URL-sync effect doesn't revert to the previous ?contact= (e.g. History Chat's contact) when contacts/contactById update.
-      pendingUserContactParamRef.current = contactParamValue;
-      router.replace(`${pathname}?contact=${encodeURIComponent(contactParamValue)}`, { scroll: false });
-      // Conversation load for admin/contractor is handled by the effect on selectedContact.conversationId.
-      if (!contact.conversationId) {
-        setAdminViewingConversation(null);
-      }
+      const param = contact.slug ?? contact.id;
+      // A click in the list opens the contact as listed, not a thread it was opened with earlier.
+      setExtraContacts((current) => {
+        if (!current[param]) return current;
+        const next = { ...current };
+        delete next[param];
+        return next;
+      });
+      openChat(param);
     },
-    [router, pathname]
+    [openChat]
   );
 
-  // Sync URL ?contact= to selectedContact. When user clicks a contact we update state + URL; do not override with the old URL until the URL has updated (pendingUserContactParamRef).
-  // Use stub contact when ?contact= is set but contacts not yet loaded so we don't flash ProBot then switch to business.
-  useEffect(() => {
-    if (pendingUserContactParamRef.current !== null) {
-      if (contactParam !== pendingUserContactParamRef.current) return; // URL not updated yet; don't override user's selection
-      pendingUserContactParamRef.current = null;
-    }
-    if (!contactParam) return;
-    const byId = contactById.get(contactParam);
-    if (byId) {
-      setSelectedContact(byId);
-      return;
-    }
-    const bySlug = contacts.find(
-      (c) =>
-        !c.isProBot &&
-        (c.slug === contactParam || c.id === contactParam || c.businessId === contactParam)
-    );
-    if (bySlug) {
-      setSelectedContact(bySlug);
-      return;
-    }
-    if (contactParam !== 'probot') {
-      const isCustomerContact =
-        contactParam.startsWith('customer-') || contactParam.startsWith('visitor-');
-      // Do not set businessId to a slug — messages are keyed by business UUID.
-      // Wait for /api/chat/contacts to resolve the real contact.
-      setSelectedContact({
-        id: contactParam,
-        slug: contactParam,
-        name: contactParam,
-        isProBot: false,
-        ...(isCustomerContact
-          ? {}
-          : /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-                contactParam
-              )
-            ? { businessId: contactParam }
-            : {}),
-      });
-    }
-  }, [contactParam, contacts, contactById]);
-
-  // Admin/contractor: when a contact with a conversation is selected (click or ?contact= URL),
-  // load that thread. Without this, URL selection leaves adminViewingConversation null and the
-  // chat shows the empty "Book a ProEstimate" customer view instead of the message history.
+  // Admin/contractor: the thread of the open contact (from the link) is loaded here, and only here.
+  // A contact without a conversation (ProBot, a business) has no thread to load.
   useEffect(() => {
     if (!(isAdmin || isContractor)) return;
     const convId = selectedContact.conversationId;
@@ -520,21 +485,19 @@ function ProBotPageContent() {
   // Admin: merge conversationId onto business contacts; default to last chat (not ProBot) once.
   useEffect(() => {
     if (!isAdmin || !recentConversations?.length) return;
-    const merged = mergeConversationIdsIntoContacts(contacts, recentConversations);
+    const merged = mergeConversationIdsIntoContacts(contacts, recentConversations, user?.id);
     const mergeChanged = merged.some(
       (c, i) => contacts[i]?.conversationId !== c.conversationId
     );
     if (mergeChanged) setContacts(merged);
     if (hasSetInitialAdminSelectionRef.current) return;
     hasSetInitialAdminSelectionRef.current = true;
-    const first = recentConversations[0]!;
-    const contact = getContactForConversation(first, merged);
-    setAdminViewingConversation(first);
-    setSelectedContact(contact ?? PROBOT_CONTACT);
-    const param = (contact?.slug ?? contact?.id) ?? 'probot';
-    pendingUserContactParamRef.current = param;
-    router.replace(`${pathname}?contact=${encodeURIComponent(param)}`, { scroll: false });
-  }, [isAdmin, recentConversations, contacts, pathname, router, setContacts]);
+    // A link that already says which chat to open wins over the default.
+    if (contactParam || conversationParam) return;
+    // Default to the newest customer chat, not the admin's own chat with a business.
+    const first = recentConversations.find((conv) => !(user?.id && conv.user_id === user.id && conv.business_id)) ?? recentConversations[0]!;
+    openConversation(first);
+  }, [isAdmin, recentConversations, contacts, setContacts, user?.id, contactParam, conversationParam, openConversation]);
 
   // Reset initial-selection flag when admin logs out so next login gets default again.
   useEffect(() => {
@@ -577,12 +540,11 @@ function ProBotPageContent() {
       setSidebarOpen(true);
       return;
     }
-    setSelectedContact(PROBOT_CONTACT);
     rememberContact('probot');
-    router.replace(pathname, { scroll: false });
+    openChat(null);
     setSidebarOpen(false);
     setForceWelcomeView(true);
-  }, [router, pathname, rememberContact]);
+  }, [openChat, rememberContact]);
 
   // Phones open on the chat list (WhatsApp style). The very first visit goes straight to ProBot instead.
   useEffect(() => {
@@ -664,7 +626,7 @@ function ProBotPageContent() {
         onSelect: () => {
           if (probotChatsState.ready) {
             startNewProbotChat();
-            setSelectedContact(PROBOT_CONTACT);
+            openChat('probot');
             rememberContact('probot');
             setSidebarOpen(false);
             return;
@@ -740,10 +702,8 @@ function ProBotPageContent() {
       if (!contact.isProBot) {
         setContacts((current) => current.filter((item) => item.id !== contact.id));
         if (selectedContact.id === contact.id) {
-          setAdminViewingConversation(null);
-          setSelectedContact(PROBOT_CONTACT);
           rememberContact('probot');
-          router.replace(pathname, { scroll: false });
+          openChat(null);
         }
       }
       setChatRefreshKey((key) => key + 1);
@@ -792,16 +752,7 @@ function ProBotPageContent() {
         onSelectConversation={(id) => {
           const list = isAdmin ? recentConversations : contractorConversations;
           const conv = list?.find((c) => c.id === id) ?? null;
-          setAdminViewingConversation(conv);
-          if (conv && (isAdmin || isContractor)) {
-            const contact = getContactForConversation(conv, contacts);
-            if (contact) {
-              setSelectedContact(contact);
-              const param = contact.slug ?? contact.id;
-              pendingUserContactParamRef.current = param;
-              router.replace(`${pathname}?contact=${encodeURIComponent(param)}`, { scroll: false });
-            }
-          }
+          if (conv && (isAdmin || isContractor)) openConversation(conv);
           setUnreadConversationIds((prev) => {
             const next = new Set(prev);
             next.delete(id);
@@ -822,7 +773,7 @@ function ProBotPageContent() {
         unreadConversationIds={isAdmin ? unreadConversationIds : undefined}
         visitorProBotConversation={!isAdmin && (conversationId && (visitorProBotHasMessages || visitorChatUnreadCount > 0 || visitorProBotPreview)) ? { id: conversationId ?? '', preview: visitorProBotPreview, lastMessageTime: visitorProBotLastMessageTime, unread: visitorChatUnreadCount > 0, unreadCount: visitorChatUnreadCount } : null}
         visitorUnreadCount={!isAdmin ? visitorChatUnreadCount : 0}
-        onSelectVisitorProBot={!isAdmin ? () => { setSelectedContact(PROBOT_CONTACT); rememberContact('probot'); } : undefined}
+        onSelectVisitorProBot={!isAdmin ? () => { openChat('probot'); rememberContact('probot'); } : undefined}
         historyChatLoading={historyChatLoading}
         sidebarOpen={sidebarOpen}
         onSidebarOpenChange={setSidebarOpen}
@@ -847,20 +798,15 @@ function ProBotPageContent() {
               setSidebarOpen(true);
               return;
             }
-            // PC: leave the customer's thread. Clearing only the thread left the customer contact
-            // selected, so the same chat reopened in the customer view.
-            setAdminViewingConversation(null);
-            setSelectedContact(PROBOT_CONTACT);
+            // PC: leave the customer's thread for ProBot (the thread unloads with the contact).
             rememberContact('probot');
-            router.replace(pathname, { scroll: false });
+            openChat(null);
           }}
           messagesRefreshKey={chatRefreshKey}
           onConversationDeleted={(deletedId) => {
             setContacts((current) => current.filter((contact) => contact.conversationId !== deletedId));
-            setAdminViewingConversation(null);
-            setSelectedContact(PROBOT_CONTACT);
             rememberContact('probot');
-            router.replace(pathname, { scroll: false });
+            openChat(null);
           }}
           onThreadActivity={bumpSelectedContactActivity}
           contacts={contacts}

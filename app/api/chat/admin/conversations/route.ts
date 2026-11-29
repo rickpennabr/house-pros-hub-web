@@ -80,7 +80,9 @@ export async function GET(request: NextRequest) {
     const msgRes = await supabase
       .from('probot_messages')
       .select('conversation_id, sender, business_id')
-      .in('conversation_id', convIds);
+      .in('conversation_id', convIds)
+      // Oldest first, so the business kept per conversation below is the latest one it talked to.
+      .order('created_at', { ascending: true });
     if (!msgRes.error) {
       messagesByConv = (msgRes.data ?? []) as unknown as MsgRow[];
     } else if (msgRes.error.code === '42703' || String(msgRes.error.message).includes('does not exist')) {
@@ -252,13 +254,13 @@ export async function GET(request: NextRequest) {
         };
       });
 
-    // WhatsApp-style: one chat per contact. Group by business_id (contractor), user_id (signed-in customer), or visitor_id (anonymous).
+    // WhatsApp-style: one chat per person, by user_id (signed-in) or visitor_id (anonymous).
+    // Never by business: two customers who wrote to the same pro are two chats, not one.
     type WithMeta = (typeof withLastMessage)[number] & { _lastActivityAt: string };
     const byContactKey = new Map<string, WithMeta[]>();
     for (const item of withLastMessage as WithMeta[]) {
       const row = item as WithMeta & { user_id?: string | null };
-      const bid = businessIdByConv.get(row.id);
-      const key = bid ? `business-${bid}` : row.user_id ? `user-${row.user_id}` : `visitor-${row.visitor_id}`;
+      const key = row.user_id ? `user-${row.user_id}` : `visitor-${row.visitor_id}`;
       if (!byContactKey.has(key)) byContactKey.set(key, []);
       byContactKey.get(key)!.push(item);
     }

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/types/supabase';
+import { loadBusinessChats, loadPersonalChats, type BusinessChatSummary } from '@/lib/chat/chat-summaries';
 
 /**
  * Unread messages sent TO a signed-in user, split by profile.
@@ -24,6 +25,28 @@ export async function loadUnreadByContact(
   };
   let business = 0;
   let personal = 0;
+
+  // One summary row per chat from the database (migration 195): no raw message download.
+  const [businessChats, personalChats] = await Promise.all([
+    businessId ? loadBusinessChats(db, businessId) : Promise.resolve([] as BusinessChatSummary[]),
+    loadPersonalChats(db, userId),
+  ]);
+  if (businessChats && personalChats) {
+    for (const chat of businessChats) {
+      if (!chat.unread) continue;
+      business += chat.unread;
+      counts[`conv:${chat.conversation_id}`] = (counts[`conv:${chat.conversation_id}`] ?? 0) + chat.unread;
+      if (chat.user_id) counts[`customer-${chat.user_id}`] = (counts[`customer-${chat.user_id}`] ?? 0) + chat.unread;
+    }
+    for (const chat of personalChats) {
+      if (!chat.unread) continue;
+      // Replies from the user's own business count too; the business side only counts visitor messages.
+      personal += chat.unread;
+      const key = chat.business_id ? `business:${chat.business_id}` : 'probot';
+      counts[key] = (counts[key] ?? 0) + chat.unread;
+    }
+    return { counts, business, personal };
+  }
 
   if (businessId) {
     const { data: unread } = await db

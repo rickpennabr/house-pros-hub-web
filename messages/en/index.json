@@ -2769,6 +2769,12 @@
     }
   },
   "procam": {
+    "aiReadingTitle": "Reading your photos",
+    "aiReadingBody": "Writing a description of the repair for you. You can change it next.",
+    "aiPhaseLook": "Looking at your photos",
+    "aiPhaseFind": "Finding what needs repair",
+    "aiPhaseWrite": "Writing the description",
+    "aiReadingSkip": "Write it myself",
     "headerLabel": "Quick Repair",
     "whyTitle": "Camera, photos, and location",
     "whyBody": "Quick Repair uses your camera or photo library, and your location, so a pro can see the problem and where the home is. You can deny either one. A denied location means you type the address. Photos are saved in your ProDrive.",

@@ -1,5 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/types/supabase';
+import {
+  loadBusinessChats,
+  loadPersonalChats,
+  type BusinessChatSummary,
+  type PersonalChatSummary,
+} from '@/lib/chat/chat-summaries';
 
 /**
  * Latest message time per chat contact, so the ProBot sidebar can sort like WhatsApp (newest chat first).
@@ -53,6 +59,16 @@ function previewOf(row: PreviewRow, fromMe: boolean): ContactPreview {
   };
 }
 
+function summaryRow(chat: BusinessChatSummary | PersonalChatSummary): PreviewRow {
+  return {
+    created_at: chat.last_at,
+    body: chat.last_body,
+    sender: chat.last_sender,
+    read_at: chat.last_read_at,
+    attachments: chat.last_attachments,
+  };
+}
+
 /** Latest time and last message per contact, with the same keys as the unread badges. */
 export async function loadContactActivityWithPreviews(
   db: SupabaseClient<Database>,
@@ -68,6 +84,28 @@ export async function loadContactActivityWithPreviews(
       if (preview) previews[key] = preview;
     }
   };
+
+  // One summary row per chat from the database (migration 195).
+  const [businessChats, personalChats] = await Promise.all([
+    businessId ? loadBusinessChats(db, businessId) : Promise.resolve([] as BusinessChatSummary[]),
+    loadPersonalChats(db, userId),
+  ]);
+  if (businessChats && personalChats) {
+    for (const chat of businessChats) {
+      // The business answers as "admin"; customers write as "visitor".
+      const preview = previewOf(summaryRow(chat), chat.last_sender === 'admin');
+      keep(`conv:${chat.conversation_id}`, chat.last_at, preview);
+      if (chat.user_id) keep(`customer-${chat.user_id}`, chat.last_at, preview);
+      else keep(`visitor-${chat.visitor_id}`, chat.last_at, preview);
+    }
+    for (const chat of personalChats) {
+      // ProBot (no business) has its own preview; chats with the user's own business are business-side.
+      if (!chat.business_id || (businessId && chat.business_id === businessId)) continue;
+      // In the user's own chats they write as "visitor".
+      keep(`business:${chat.business_id}`, chat.last_at, previewOf(summaryRow(chat), chat.last_sender === 'visitor'));
+    }
+    return { latest, previews };
+  }
 
   const [businessSide, mine] = await Promise.all([
     businessId

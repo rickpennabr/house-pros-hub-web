@@ -2520,6 +2520,12 @@
     }
   },
   "procam": {
+    "aiReadingTitle": "Leyendo tus fotos",
+    "aiReadingBody": "Escribiendo una descripción de la reparación por ti. Puedes cambiarla después.",
+    "aiPhaseLook": "Mirando tus fotos",
+    "aiPhaseFind": "Buscando lo que necesita reparación",
+    "aiPhaseWrite": "Escribiendo la descripción",
+    "aiReadingSkip": "Escribirla yo",
     "headerLabel": "Reparación rápida",
     "whyTitle": "Cámara, fotos y ubicación",
     "whyBody": "Reparación rápida usa la cámara o la galería, y tu ubicación, para que un profesional vea el problema y dónde está la casa. Puedes negar cualquiera. Si niegas la ubicación, escribes la dirección. Las fotos se guardan en tu ProDrive.",

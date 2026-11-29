@@ -38,6 +38,7 @@ import ProBotMessageList from './ProBotMessageList';
 import type { ProBotCrmViewType } from './ProBotCrmViews';
 import type { ProBotContact, ProBotRecentConversation } from './ProBotSidebar';
 import type { ChatMessage, ChatAttachment } from '@/lib/types/chat';
+import { dedupeMessagesById, filterMessagesForContact } from '@/lib/chat/thread-routing';
 import { chatReplyFromMessage } from '@/lib/types/chat';
 import { ChatPendingAttachments, type JobProjectOption, type UploadingAttachment } from './ChatPendingAttachments';
 import { ForwardMessageModal } from './ForwardMessageModal';
@@ -123,43 +124,6 @@ function markProBotWelcomeSeen(): void {
   } catch {
     // ignore
   }
-}
-
-/** Dedupe by id so React keys are unique (e.g. merged conversations or refetch races). */
-function dedupeMessagesById(messages: ChatMessage[]): ChatMessage[] {
-  const seen = new Set<string>();
-  return messages.filter((m) => {
-    if (seen.has(m.id)) return false;
-    seen.add(m.id);
-    return true;
-  });
-}
-
-/**
- * Customer view: ProBot hub = untagged messages; a business contact = that business's thread.
- * Pro replies saved without business_id (older rows, or a failed insert retry) belong to the business
- * the customer last wrote to. File them there only, never in ProBot too, and show them as that business.
- */
-function filterMessagesForContact(
-  messages: ChatMessage[],
-  contact: ProBotContact
-): ChatMessage[] {
-  let activeBusiness: string | undefined;
-  const threadOf = new Map<string, string | undefined>();
-  for (const m of messages) {
-    const bid = m.business_id ?? undefined;
-    if (m.sender === 'visitor') activeBusiness = bid;
-    const explicitHub = m.admin_sent_as === 'probot' || m.admin_sent_as === 'hub_agent';
-    threadOf.set(m.id, bid ?? (m.sender === 'admin' && !explicitHub ? activeBusiness : undefined));
-  }
-  if (contact.isProBot) {
-    return messages.filter((m) => !threadOf.get(m.id));
-  }
-  const businessId = contact.businessId;
-  if (!businessId) return messages;
-  return messages
-    .filter((m) => threadOf.get(m.id) === businessId)
-    .map((m) => (m.business_id ? m : { ...m, business_id: businessId }));
 }
 
 export default function ProBotChatArea({

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
 import { checkRateLimit } from '@/lib/middleware/rateLimit';
 import { getOwnedBusinessId } from '@/lib/auth/ownedBusiness';
+import { loadBusinessChats } from '@/lib/chat/chat-summaries';
 
 type ConvRow = {
   id: string;
@@ -11,6 +12,120 @@ type ConvRow = {
   visitor_display_name?: string | null;
   user_id?: string | null;
 };
+
+type InboxData = {
+  list: ConvRow[];
+  lastByConv: Map<string, { body: string; created_at: string; sender: string }>;
+  firstVisitorByConv: Map<string, { body: string; created_at: string }>;
+  unreadCountByConv: Map<string, number>;
+};
+
+/** The newest 100 chats from the per-chat summaries (migration 195). Null before that migration. */
+async function loadInboxFromSummaries(
+  supabase: ReturnType<typeof createServiceRoleClient>,
+  userBusinessId: string
+): Promise<InboxData | null> {
+  const chats = await loadBusinessChats(supabase, userBusinessId);
+  if (!chats) return null;
+  const newest = chats.slice(0, 100);
+  return {
+    list: newest.map((chat) => ({
+      id: chat.conversation_id,
+      visitor_id: chat.visitor_id,
+      created_at: chat.first_visitor_at ?? chat.last_at,
+      updated_at: chat.last_at,
+      visitor_display_name: chat.visitor_display_name,
+      user_id: chat.user_id,
+    })),
+    lastByConv: new Map(newest.map((chat) => [chat.conversation_id, { body: chat.last_body ?? '', created_at: chat.last_at, sender: chat.last_sender }])),
+    firstVisitorByConv: new Map(
+      newest
+        .filter((chat) => chat.first_visitor_at)
+        .map((chat) => [chat.conversation_id, { body: chat.first_visitor_body ?? '', created_at: chat.first_visitor_at as string }])
+    ),
+    unreadCountByConv: new Map(newest.map((chat) => [chat.conversation_id, chat.unread])),
+  };
+}
+
+/** Old path: scans raw messages. Used until migration 195 runs. */
+async function loadInboxFromMessages(
+  supabase: ReturnType<typeof createServiceRoleClient>,
+  userBusinessId: string
+): Promise<InboxData | null> {
+  // Conversation IDs that have at least one message to this business
+  const { data: msgRows } = await supabase
+    .from('probot_messages')
+    .select('conversation_id')
+    .eq('business_id', userBusinessId)
+    .limit(500);
+  const convIds = [...new Set((msgRows ?? []).map((m) => (m as { conversation_id: string }).conversation_id))];
+  if (convIds.length === 0) {
+    return null;
+  }
+
+  const { data: convList, error: convError } = await supabase
+    .from('probot_conversations')
+    .select('id, visitor_id, created_at, updated_at, visitor_display_name, user_id')
+    .in('id', convIds)
+    .order('updated_at', { ascending: false })
+    .limit(100);
+
+  if (convError || !convList?.length) {
+    return null;
+  }
+
+  const list = convList as ConvRow[];
+  const listConvIds = list.map((c) => c.id);
+
+  type LastMsg = { conversation_id: string; body: string | null; created_at: string; sender: string };
+  type FirstVisitorMsg = { conversation_id: string; body: string | null; created_at: string };
+  type UnreadRow = { conversation_id: string };
+
+  const [lastMsgRes, firstVisitorRes, unreadRowsRes] = await Promise.all([
+    supabase
+      .from('probot_messages')
+      .select('conversation_id, body, created_at, sender')
+      .in('conversation_id', listConvIds)
+      // Previews come from this business's chat only, not the customer's ProBot chat or other pros.
+      .eq('business_id', userBusinessId)
+      .order('created_at', { ascending: false })
+      .limit(2000),
+    supabase
+      .from('probot_messages')
+      .select('conversation_id, body, created_at')
+      .in('conversation_id', listConvIds)
+      .eq('sender', 'visitor')
+      .eq('business_id', userBusinessId)
+      .order('created_at', { ascending: true })
+      .limit(2000),
+    supabase
+      .from('probot_messages')
+      .select('conversation_id')
+      .in('conversation_id', listConvIds)
+      .eq('sender', 'visitor')
+      .eq('business_id', userBusinessId)
+      .is('read_at', null),
+  ]);
+
+  const lastByConv = new Map<string, { body: string; created_at: string; sender: string }>();
+  for (const r of (lastMsgRes.data ?? []) as LastMsg[]) {
+    if (!lastByConv.has(r.conversation_id)) {
+      lastByConv.set(r.conversation_id, { body: r.body ?? '', created_at: r.created_at, sender: r.sender });
+    }
+  }
+  const firstVisitorByConv = new Map<string, { body: string; created_at: string }>();
+  for (const r of (firstVisitorRes.data ?? []) as FirstVisitorMsg[]) {
+    if (!firstVisitorByConv.has(r.conversation_id)) {
+      firstVisitorByConv.set(r.conversation_id, { body: r.body ?? '', created_at: r.created_at });
+    }
+  }
+  const unreadCountByConv = new Map<string, number>();
+  for (const r of (unreadRowsRes.data ?? []) as UnreadRow[]) {
+    unreadCountByConv.set(r.conversation_id, (unreadCountByConv.get(r.conversation_id) ?? 0) + 1);
+  }
+  return { list, lastByConv, firstVisitorByConv, unreadCountByConv };
+}
+
 
 /**
  * GET /api/chat/contractor/conversations
@@ -39,74 +154,11 @@ export async function GET(request: NextRequest) {
 
     const supabase = createServiceRoleClient();
 
-    // Conversation IDs that have at least one message to this business
-    const { data: msgRows } = await supabase
-      .from('probot_messages')
-      .select('conversation_id')
-      .eq('business_id', userBusinessId)
-      .limit(500);
-    const convIds = [...new Set((msgRows ?? []).map((m) => (m as { conversation_id: string }).conversation_id))];
-    if (convIds.length === 0) {
+    const inbox = (await loadInboxFromSummaries(supabase, userBusinessId)) ?? (await loadInboxFromMessages(supabase, userBusinessId));
+    if (!inbox || inbox.list.length === 0) {
       return NextResponse.json({ conversations: [] }, { status: 200 });
     }
-
-    const { data: convList, error: convError } = await supabase
-      .from('probot_conversations')
-      .select('id, visitor_id, created_at, updated_at, visitor_display_name, user_id')
-      .in('id', convIds)
-      .order('updated_at', { ascending: false })
-      .limit(100);
-
-    if (convError || !convList?.length) {
-      return NextResponse.json({ conversations: [] }, { status: 200 });
-    }
-
-    const list = convList as ConvRow[];
-    const listConvIds = list.map((c) => c.id);
-
-    type LastMsg = { conversation_id: string; body: string | null; created_at: string; sender: string };
-    type FirstVisitorMsg = { conversation_id: string; body: string | null; created_at: string };
-    type UnreadRow = { conversation_id: string };
-
-    const [lastMsgRes, firstVisitorRes, unreadRowsRes] = await Promise.all([
-      supabase
-        .from('probot_messages')
-        .select('conversation_id, body, created_at, sender')
-        .in('conversation_id', listConvIds)
-        .order('created_at', { ascending: false })
-        .limit(2000),
-      supabase
-        .from('probot_messages')
-        .select('conversation_id, body, created_at')
-        .in('conversation_id', listConvIds)
-        .eq('sender', 'visitor')
-        .order('created_at', { ascending: true })
-        .limit(2000),
-      supabase
-        .from('probot_messages')
-        .select('conversation_id')
-        .in('conversation_id', listConvIds)
-        .eq('sender', 'visitor')
-        .eq('business_id', userBusinessId)
-        .is('read_at', null),
-    ]);
-
-    const lastByConv = new Map<string, { body: string; created_at: string; sender: string }>();
-    for (const r of (lastMsgRes.data ?? []) as LastMsg[]) {
-      if (!lastByConv.has(r.conversation_id)) {
-        lastByConv.set(r.conversation_id, { body: r.body ?? '', created_at: r.created_at, sender: r.sender });
-      }
-    }
-    const firstVisitorByConv = new Map<string, { body: string; created_at: string }>();
-    for (const r of (firstVisitorRes.data ?? []) as FirstVisitorMsg[]) {
-      if (!firstVisitorByConv.has(r.conversation_id)) {
-        firstVisitorByConv.set(r.conversation_id, { body: r.body ?? '', created_at: r.created_at });
-      }
-    }
-    const unreadCountByConv = new Map<string, number>();
-    for (const r of (unreadRowsRes.data ?? []) as UnreadRow[]) {
-      unreadCountByConv.set(r.conversation_id, (unreadCountByConv.get(r.conversation_id) ?? 0) + 1);
-    }
+    const { list, lastByConv, firstVisitorByConv, unreadCountByConv } = inbox;
 
     const userIds = [...new Set(list.map((c) => c.user_id).filter((id): id is string => typeof id === 'string' && id.length > 0))];
     type ProfileRow = { id: string; first_name: string | null; last_name: string | null; user_picture: string | null };

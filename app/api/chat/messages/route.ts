@@ -642,10 +642,11 @@ export async function GET(request: NextRequest) {
       : columnSets;
     let lastSelectError: { code?: string; message?: string } | null = null;
     for (const cols of selectOrder) {
-      // The pro's own personal thread shares their ProBot conversation. Load only this business's messages
-      // so hub history is not mixed in, and the newest 300 are from this chat.
+      // A pro sees only their own business's chat with this person: never the customer's ProBot chat
+      // or other pros' replies (all of them are sender "admin"). Filtering in the query also keeps
+      // the newest 300 from this chat.
       let query = supabase.from('probot_messages').select(cols).in('conversation_id', conversationIds);
-      if (ownThread && contractorReadBusinessId) query = query.eq('business_id', contractorReadBusinessId);
+      if (contractorReadBusinessId) query = query.eq('business_id', contractorReadBusinessId);
       const result = await query
         // The newest 300, shown oldest first (ascending + limit used to return the oldest 300 and drop new ones).
         .order('created_at', { ascending: false })
@@ -676,11 +677,7 @@ export async function GET(request: NextRequest) {
 
     let rows = rawMessages ?? [];
     if (contractorReadBusinessId) {
-      rows = rows.filter((m) =>
-        ownThread
-          ? m.business_id === contractorReadBusinessId
-          : m.sender === 'admin' || m.business_id === contractorReadBusinessId
-      );
+      rows = rows.filter((m) => m.business_id === contractorReadBusinessId);
     }
 
     // One ProBot chat: its hub messages only (pro threads stay).

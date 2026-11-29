@@ -32,6 +32,7 @@ import type { Locale } from '@/i18n';
 import { FileDropTarget } from '@/components/ui/FileDropTarget';
 import { CaptureMoreModal } from '@/components/media/CaptureMoreModal';
 import { uploadWithProgress } from '@/lib/upload/uploadWithProgress';
+import { AiReadingScreen } from '@/components/quick-repair/AiReadingScreen';
 
 /** Scroll parent for the progress bar. Null means the page itself scrolls. */
 function scrollParent(node: HTMLElement): HTMLElement | null {
@@ -712,7 +713,18 @@ export default function QuickRepairPage() {
             </section>
           )}
 
-          {step === 'details' && (
+          {step === 'details' && aiBusy && (
+            <AiReadingScreen
+              photos={aiPhotos.slice(0, 3).map((photo) => photo.previewUrl!)}
+              onSkip={() => {
+                // Drop the answer that is on its way and let the customer type.
+                aiRequest.current += 1;
+                setAiBusy(false);
+              }}
+            />
+          )}
+
+          {step === 'details' && !aiBusy && (
             <section className="space-y-3">
               <h2 className="text-lg font-bold">{t('whatBroke')}</h2>
               <p className="text-sm">{t('describeRepair')}</p>

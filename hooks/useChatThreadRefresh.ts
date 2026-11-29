@@ -3,13 +3,16 @@
 import { useEffect, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 
-/** Slow fallback when realtime cannot deliver the new row (visitor RLS). */
+/** Fallback poll while realtime has not delivered anything yet (guests, or before migration 195). */
 const FALLBACK_POLL_MS = 20_000;
+/** Safety poll once realtime has proven it delivers to this browser. */
+const LIVE_POLL_MS = 60_000;
 
 /**
  * Keep an open chat thread current.
- * Admin sessions receive inserts over Supabase realtime. Everyone else falls back
- * to a slow poll that pauses while the tab is hidden.
+ * Supabase realtime sends new messages to the admin, pros (their business's chats) and signed-in
+ * customers (their own chats). Guests cannot receive it, so a poll runs too; it pauses while the tab
+ * is hidden and slows to once a minute after the first realtime message arrives.
  */
 export function useChatThreadRefresh(
   conversationId: string | null | undefined,
@@ -23,22 +26,9 @@ export function useChatThreadRefresh(
     if (!enabled || !conversationId) return;
 
     let intervalId: ReturnType<typeof setInterval> | null = null;
+    /** Realtime delivered at least one message here, so the poll is only a safety net. */
+    let live = false;
     const supabase = createClient();
-    const channel = supabase
-      .channel(`chat-thread:${conversationId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'probot_messages',
-          filter: `conversation_id=eq.${conversationId}`,
-        },
-        () => {
-          onRefreshRef.current();
-        }
-      )
-      .subscribe();
 
     const stop = () => {
       if (intervalId !== null) {
@@ -52,8 +42,28 @@ export function useChatThreadRefresh(
       if (document.visibilityState !== 'visible') return;
       intervalId = setInterval(() => {
         if (document.visibilityState === 'visible') onRefreshRef.current();
-      }, FALLBACK_POLL_MS);
+      }, live ? LIVE_POLL_MS : FALLBACK_POLL_MS);
     };
+
+    const channel = supabase
+      .channel(`chat-thread:${conversationId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'probot_messages',
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        () => {
+          onRefreshRef.current();
+          if (!live) {
+            live = true;
+            start();
+          }
+        }
+      )
+      .subscribe();
 
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
