@@ -8,13 +8,27 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useAccountSwitch } from '@/contexts/AccountSwitchContext';
 import { NotificationCount } from '@/components/ui/NotificationCount';
 
+/** The admin's house: every important event on the site (no locale prefix). */
+export const ADMIN_HUB_PORTAL = '/admin/timeline';
+
 /**
  * Where the house goes, following the active profile (the account switcher in the profile menu):
  * a business profile opens the Customer portal with new customer activity; the personal profile
  * opens My Places with new updates from pros. Counts refresh when the app comes back and every minute.
  */
-export function useHomeShortcut(): { signedIn: boolean; business: boolean; label: string; href: string; count: number } {
+export function useHomeShortcut(): {
+  signedIn: boolean;
+  business: boolean;
+  /** The hub admin: the house opens the Hub Portal, never My Places. */
+  admin: boolean;
+  label: string;
+  href: string;
+  /** Full path to open (href with the locale, or the admin page, which has no locale). */
+  url: string;
+  count: number;
+} {
   const t = useTranslations('common.account');
+  const locale = useLocale();
   const { user, isAdmin } = useAuth();
   const { activeAccount, activeAccountId } = useAccountSwitch();
   const business =
@@ -46,11 +60,18 @@ export function useHomeShortcut(): { signedIn: boolean; business: boolean; label
     };
   }, [user?.id]);
 
+  const signedIn = Boolean(user?.id);
+  if (signedIn && isAdmin) {
+    return { signedIn, business: false, admin: true, label: 'Hub Portal', href: ADMIN_HUB_PORTAL, url: ADMIN_HUB_PORTAL, count: 0 };
+  }
+  const href = business ? '/crm/portal' : '/myplaces';
   return {
-    signedIn: Boolean(user?.id),
+    signedIn,
     business,
+    admin: false,
     label: business ? t('customerPortal') : t('myPlaces'),
-    href: business ? '/crm/portal' : '/myplaces',
+    href,
+    url: `/${locale}${href}`,
     count: business ? counts.crm : counts.places,
   };
 }
@@ -65,15 +86,14 @@ export function useBusinessProfileActive(): boolean {
 /** The house on the bottom bars (white square, red house icon). */
 export function HomeShortcutButton({ withLabel = false }: { withLabel?: boolean }) {
   const router = useRouter();
-  const locale = useLocale();
-  const { signedIn, label, href, count } = useHomeShortcut();
+  const { signedIn, label, url, count } = useHomeShortcut();
   if (!signedIn) return null;
 
   return (
     <div className="relative flex shrink-0 items-center justify-center">
       <button
         type="button"
-        onClick={() => router.push(`/${locale}${href}`)}
+        onClick={() => router.push(url)}
         className={`flex h-10 min-h-10 min-w-10 shrink-0 items-center justify-center gap-2 rounded-lg border-2 border-white bg-white p-0 text-red-600 transition-all hover:bg-gray-100 active:scale-95 ${
           withLabel ? 'w-10 md:w-auto md:px-3' : 'w-10'
         }`}

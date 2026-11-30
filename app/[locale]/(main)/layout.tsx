@@ -11,6 +11,8 @@ import PageHeader from '@/components/pageslayout/PagesHeader';
 import PagesMenu from '@/components/pageslayout/PagesMenu';
 import PageCategories from '@/components/pageslayout/PageCategories';
 import PageContent from '@/components/pageslayout/PageContent';
+import DirectoryBottomChrome from '@/components/pageslayout/DirectoryBottomChrome';
+import { DirectoryChromeProvider } from '@/contexts/DirectoryChromeContext';
 import ProBotNevadaMountains from '@/components/probot/ProBotNevadaMountains';
 import { DAY_CYCLE_SKY_ENABLED } from '@/lib/constants/probot';
 import BotChatDrawer from '@/components/chat/BotChatDrawer';
@@ -90,6 +92,7 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
             </>
           )}
         </PageContainer>
+        {isBusinessList ? <DirectoryBottomChrome /> : null}
         <Suspense fallback={null}>
           <BotChatDrawer />
         </Suspense>
@@ -104,7 +107,9 @@ export default function MainLayout({ children }: { children: ReactNode }) {
       <ChatProvider>
         <WelcomeProvider>
           <BackgroundModeProvider>
-            <MainLayoutContent>{children}</MainLayoutContent>
+            <DirectoryChromeProvider>
+              <MainLayoutContent>{children}</MainLayoutContent>
+            </DirectoryChromeProvider>
           </BackgroundModeProvider>
         </WelcomeProvider>
       </ChatProvider>

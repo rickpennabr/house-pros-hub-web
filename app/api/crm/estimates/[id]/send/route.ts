@@ -59,7 +59,7 @@ export async function POST(
       .eq('is_active', true)
       .limit(1)
       .maybeSingle();
-    const businessName = biz?.business_name ?? 'Us';
+    const businessName = biz?.business_name ?? 'Your pro';
 
     // Token insert uses service role: RLS INSERT on pro_estimate_view_tokens often fails because the
     // policy's EXISTS (…) subquery on pro_crm_estimates does not evaluate reliably under WITH CHECK.

@@ -44,6 +44,11 @@ interface ViewToggleProps {
   showAccount?: boolean;
   /** Pros on a business profile: a CRM button next to Add. */
   showCrm?: boolean;
+  /**
+   * Portal to document.body. Pages inside the transformed card need this.
+   * The directory shell renders outside that card and paints the bar in the first HTML.
+   */
+  portaled?: boolean;
 }
 
 interface ViewOption {
@@ -77,6 +82,7 @@ export default function ViewToggle({
   jobCameraLabel = 'JOB',
   showAccount: showAccountProp = false,
   showCrm: showCrmProp = false,
+  portaled = true,
 }: ViewToggleProps) {
   const router = useRouter();
   const locale = useLocale();
@@ -267,7 +273,7 @@ export default function ViewToggle({
      the house raised in the center (My Places, or Customer portal on a business profile) in a
      notch, views on the left, account actions on the right. ProBot stays the floating bot on PC. */
   const homeTarget = home.signedIn
-    ? `/${locale}${home.href}`
+    ? home.url
     : `/signup?role=customer&returnUrl=${encodeURIComponent(`/${locale}/myplaces`)}`;
   /** Shared look of a bar item; the width is added per item so the center can be wider. */
   const deskItemBase =
@@ -449,6 +455,7 @@ export default function ViewToggle({
     </div>
   );
 
+  if (!portaled) return toggleEl;
   if (typeof document === 'undefined' || !mounted) return null;
   return createPortal(toggleEl, document.body);
 }

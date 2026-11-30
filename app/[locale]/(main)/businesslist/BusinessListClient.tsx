@@ -4,13 +4,11 @@ import { useMemo, useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import ProCardGrid from '@/components/proscard/ProCardGrid';
-import ViewToggle, { ViewType } from '@/components/pageslayout/ViewToggle';
-import BusinessListMobileBottomBar from '@/components/pageslayout/BusinessListMobileBottomBar';
 import { CustomerAddModal, isHubPro, ProAddModal } from '@/components/pageslayout/ProAddChooser';
 import { useBusinessProfileActive } from '@/components/pageslayout/HomeShortcutButton';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCategory } from '@/contexts/CategoryContext';
-import BotFloatingButton from '@/components/pageslayout/BotFloatingButton';
+import { useDirectoryChrome } from '@/contexts/DirectoryChromeContext';
 import Pagination from '@/components/ui/Pagination';
 import { useBusinesses } from '@/hooks/useBusinesses';
 import { DIRECTORY_CARD_PAGE_SIZE, DIRECTORY_LIST_PAGE_SIZE } from '@/lib/constants/businessDirectory';
@@ -18,7 +16,6 @@ import { sanitizeDirectoryCategory, sanitizeDirectoryCity } from '@/lib/data/dir
 import { runWhileVisible } from '@/lib/utils/runWhileVisible';
 import { useScrollPosition } from '@/hooks/useScrollPosition';
 import { useWindowDimensions } from '@/hooks/useWindowDimensions';
-import { useLocalStorage } from '@/hooks/useLocalStorage';
 import type { ProCardData } from '@/components/proscard/ProCard';
 import { JobSiteCamera } from '@/components/media/JobSiteCamera';
 
@@ -38,22 +35,16 @@ export default function BusinessListClient({
   initialCity = '',
 }: BusinessListClientProps) {
   const t = useTranslations('businessList');
-  const tCommon = useTranslations('common');
-  const tJob = useTranslations('jobsite');
-  const { isAuthenticated, roles, isLoading: authLoading } = useAuth();
+  const { isAuthenticated, roles } = useAuth();
   const isPro = isAuthenticated && isHubPro(roles as readonly string[]);
-  const [addOpen, setAddOpen] = useState(false);
+  const { view, addOpen, setAddOpen, jobCamOpen, setJobCamOpen } = useDirectoryChrome();
   // Add follows the active profile: CRM creates on the business profile, places and requests on the personal one.
   const businessActive = useBusinessProfileActive();
-  const [jobCamOpen, setJobCamOpen] = useState(false);
   const searchParams = useSearchParams();
   const category = sanitizeDirectoryCategory(searchParams.get('category')) || initialCategory || 'All';
   const city = sanitizeDirectoryCity(searchParams.get('city')) || initialCity;
   const { searchQuery, setActiveCategory } = useCategory();
-  const [savedView, setSavedView] = useLocalStorage<string>('businessListView', 'card');
-  // Phone stays card-only; PC Card/List lives in the bottom bar (left of Jobsite for pros).
-  const view = savedView === 'card' || savedView === 'list' ? (savedView as ViewType) : 'card';
-  const setView = (newView: ViewType) => setSavedView(newView);
+  // Phone stays card-only; PC Card/List lives in the shell bar (left of Jobsite for pros).
   const filterKey = `${category}|${city}|${searchQuery ?? ''}|${view}`;
   const [pagination, setPagination] = useState<{ key: string; page: number }>(() => ({
     key: filterKey,
@@ -146,43 +137,11 @@ export default function BusinessListClient({
           </>
         )}
       </div>
-      {pageCards.length > 0 && isMobileSafe && (
-        <BusinessListMobileBottomBar
-          showProAdd={isPro}
-          signedIn={isAuthenticated}
-          authPending={authLoading && !isAuthenticated}
-          addOpen={addOpen}
-          onAdd={() => setAddOpen(true)}
-          addLabel={tCommon('view.add')}
-          onJobCamera={isPro ? () => setJobCamOpen(true) : undefined}
-          jobCameraLabel={tJob('title')}
-        />
-      )}
-      {/* PC guests: the same bar as on phones (Help, ProBot, My Places, Sign in, Estimate). */}
-      {pageCards.length > 0 && !isMobileSafe && mounted && !isAuthenticated && !authLoading && (
-        <BusinessListMobileBottomBar desktop signedIn={false} />
-      )}
-      {pageCards.length > 0 && !isMobileSafe && (isAuthenticated || authLoading) && (
-        <ViewToggle
-          currentView={view}
-          onViewChange={setView}
-          // Same as the mobile bar: signed-in customers get Add too (their menu opens CustomerAddModal).
-          onAdd={isAuthenticated ? () => setAddOpen(true) : undefined}
-          addLabel={tCommon('view.add')}
-          addOpen={addOpen}
-          showAddOnDesktop
-          onJobCamera={isPro ? () => setJobCamOpen(true) : undefined}
-          jobCameraLabel={tJob('title')}
-          showAccount={isAuthenticated}
-          showCrm={isPro && businessActive}
-        />
-      )}
       {isPro && businessActive && <ProAddModal isOpen={addOpen} onClose={() => setAddOpen(false)} />}
       {isAuthenticated && !(isPro && businessActive) && (
         <CustomerAddModal isOpen={addOpen} onClose={() => setAddOpen(false)} />
       )}
       {isPro && <JobSiteCamera open={jobCamOpen} onClose={() => setJobCamOpen(false)} />}
-      {pageCards.length > 0 && <BotFloatingButton />}
     </>
   );
 }

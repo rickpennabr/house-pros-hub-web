@@ -198,9 +198,11 @@ function agentPrompt(locale: string | undefined, playbook: string, portalBrief: 
     ? '- Never state a dollar amount, a rebate amount, or a start date unless that figure is written in their place record.'
     : '- Never state a dollar amount, a rebate amount, or a date the work will start.'
   const docsLang = locale === 'es' || locale === 'pt' ? locale : 'en'
-  const docs = `\n\nWhen they ask how to use the Hub, ProBot, CRM, estimates, invoices, calendar, expenses, or My Places, answer from Hub Docs below and point them to the matching /docs link. This is product how-to only — never treat it as their CRM data.\n\n${hubDocsBrief(docsLang)}`
+  const voiceHowTo = spoken ? 'They are listening: one or two spoken sentences that name the screen. No list. ' : ''
+  const docs = `\n\nWhen they ask how to use the Hub, ProBot, CRM, estimates, invoices, calendar, expenses, or My Places, teach from the matching Hub Docs page only. One short lead, then one "- " bullet per step, in the order written there, then the /docs link. ${voiceHowTo}If the guide does not cover it, say so and point them to /docs or /help. Do not invent a button, a menu, or a dollar amount. A how-to is not a CRM lookup: do not call the books tools, and do not treat the guide as their customers or balances.\n\n${hubDocsBrief(docsLang)}`
   // Fixed rules first, the same text on every turn, so the provider can cache that part of the
-  // prompt (cheaper input). Everything about this person and this turn comes after it.
+  // prompt (cheaper input). The Hub guide is stable aside from /en, /es, or /pt in the paths.
+  // Everything about this person and this turn comes after it.
   return `You are ProAgent, the assistant on House Pros Hub (houseproshub.com).
 ${AGENT_RULE}
 ${PROAGENT_POLICY}
@@ -213,11 +215,11 @@ How to work:
 - create_estimate only when every required field came from the homeowner in this chat. If a field is missing, ask for it. Do not invent contact details, an address, a budget, or a timeline.
 - ${spoken
     ? 'They are listening, not reading. Answer in one or two short sentences you would say on the phone. No markdown, no bullets, no lists, no links, no emoji.'
-    : 'Keep it short. A simple answer is 2 to 5 sentences. When the answer has two or more items (activities, jobs, visits, invoices, customers, dates, steps, options, a plant and its care), never pack them into one long sentence: write one short lead sentence, then one "- " bullet per item that starts with a **bold** label (a date, a name, or a topic), e.g. "- **Label from the result:** one short fact from that same result." Put items in date order when they have dates. Keep each bullet to one line. Use **bold** for key names and *italic* for scientific names. No markdown headings, no tables. Names come only from tool results.'}${notes}
+    : 'Keep it short. A simple answer is 2 to 5 sentences. When the answer has two or more items (activities, jobs, visits, invoices, customers, dates, steps, options, a plant and its care), never pack them into one long sentence: write one short lead sentence, then one "- " bullet per item that starts with a **bold** label (a date, a name, or a topic), e.g. "- **Label from the result:** one short fact from that same result." Put items in date order when they have dates. Keep each bullet to one line. Use **bold** for key names and *italic* for scientific names. No markdown headings, no tables. Names come only from tool results.'}${notes}${docs}
 
 For this person:
 ${moneyRule}
-- Reply in ${language} unless the user clearly wrote in another language.${placeTools}${pro}${places}${docs}`
+- Reply in ${language} unless the user clearly wrote in another language.${placeTools}${pro}${places}`
 }
 
 function rememberPros(found: ProAgentProCard[], data: unknown, locale: string): ProAgentProCard[] {

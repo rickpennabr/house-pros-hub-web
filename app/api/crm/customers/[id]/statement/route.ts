@@ -56,7 +56,7 @@ async function loadStatement(supabase: Client, ownerId: string, customerId: stri
   return {
     customerName: contactDisplayName(customer),
     email: customer.email,
-    businessName: business?.business_name ?? 'Us',
+    businessName: business?.business_name ?? 'Your pro',
     invoices: lines,
     totalCents: lines.reduce((sum, invoice) => sum + invoice.balanceCents, 0),
   };

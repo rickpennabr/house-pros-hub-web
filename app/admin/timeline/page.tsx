@@ -9,15 +9,18 @@ import {
   ClipboardList,
   FileText,
   Hammer,
+  History,
+  ListChecks,
   Home,
   Mail,
   Receipt,
-  RefreshCw,
   UserPlus,
   type LucideIcon,
 } from 'lucide-react';
+import { BsGrid3X3Gap } from 'react-icons/bs';
 import { TypingSearchInput } from '@/components/common/TypingSearchInput';
-import { Select } from '@/components/ui/Select';
+import { MobileGridActionsModal } from '@/components/crm/MobileGridActionsModal';
+import Accordion from '@/components/ui/Accordion';
 import {
   HUB_EVENT_TYPE_BY_KEY,
   HUB_EVENT_TYPES,
@@ -40,6 +43,8 @@ const GROUP_ICON: Record<HubEventGroup, LucideIcon> = {
 };
 
 const ACTOR_LABEL: Record<HubActor, string> = { customer: 'Customer', pro: 'Pro', admin: 'Admin', system: 'Automatic' };
+/** The filter buttons name the group: Customers, Pros, Admins. */
+const ACTOR_FILTER_LABEL: Record<HubActor, string> = { customer: 'Customers', pro: 'Pros', admin: 'Admins', system: 'Automatic' };
 const ACTOR_TONE: Record<HubActor, string> = {
   customer: 'border-blue-700 text-blue-800 bg-blue-50',
   pro: 'border-black text-black bg-white',
@@ -54,6 +59,20 @@ const AUDIENCE_LABEL: Record<HubAudience, string> = {
 };
 const GROUPS = Object.keys(HUB_GROUP_LABEL) as HubEventGroup[];
 const REFRESH_MS = 60_000;
+const RANGES = [
+  { value: '1', label: '24 hours' },
+  { value: '7', label: '7 days' },
+  { value: '30', label: '30 days' },
+  { value: '90', label: '90 days' },
+] as const;
+
+/** One tab per kind of event, like the Customer portal: the whole timeline first, the reference list last. */
+type HubTab = 'all' | HubEventGroup | 'types';
+const TABS: Array<{ id: HubTab; label: string; icon: LucideIcon }> = [
+  { id: 'all', label: 'Timeline', icon: History },
+  ...GROUPS.map((key) => ({ id: key as HubTab, label: HUB_GROUP_LABEL[key], icon: GROUP_ICON[key] })),
+  { id: 'types', label: 'Event types', icon: ListChecks },
+];
 
 const money = (cents: number) => (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const dayLabel = (iso: string) => {
@@ -72,18 +91,20 @@ const chip = (active: boolean) =>
   }`;
 
 export default function AdminHubTimelinePage() {
-  const [tab, setTab] = useState<'timeline' | 'types'>('timeline');
+  const [tab, setTab] = useState<HubTab>('all');
+  const [tabMenuOpen, setTabMenuOpen] = useState(false);
   const [days, setDays] = useState('7');
   const [events, setEvents] = useState<HubEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState('');
-  const [group, setGroup] = useState<HubEventGroup | 'all'>('all');
   const [actor, setActor] = useState<HubActor | 'all'>('all');
   const [importantOnly, setImportantOnly] = useState(false);
+  /** Days opened or closed by hand; otherwise only the newest day starts open. */
+  const [dayOpen, setDayOpen] = useState<Record<string, boolean>>({});
+  /** Event types tab: each group folds; all start closed. */
+  const [typeOpen, setTypeOpen] = useState<Record<string, boolean>>({});
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await fetch(`/api/admin/hub-timeline?days=${days}`, { credentials: 'include', cache: 'no-store' });
       const data = (await res.json().catch(() => ({}))) as { events?: HubEvent[]; error?: string };
@@ -92,8 +113,6 @@ export default function AdminHubTimelinePage() {
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load the Hub timeline');
-    } finally {
-      setLoading(false);
     }
   }, [days]);
 
@@ -118,13 +137,23 @@ export default function AdminHubTimelinePage() {
     return (events ?? []).filter((event) => {
       const type = HUB_EVENT_TYPE_BY_KEY.get(event.key);
       if (!type) return false;
-      if (group !== 'all' && type.group !== group) return false;
+      if (tab !== 'all' && tab !== 'types' && type.group !== tab) return false;
       if (actor !== 'all' && type.actor !== actor) return false;
       if (importantOnly && !type.important) return false;
       if (!words) return true;
       return [event.title, event.who, event.detail, HUB_GROUP_LABEL[type.group]].filter(Boolean).join(' ').toLowerCase().includes(words);
     });
-  }, [events, query, group, actor, importantOnly]);
+  }, [events, query, tab, actor, importantOnly]);
+
+  /** Events per tab in the picked time range (the Done by / Important filters do not change them). */
+  const tabCounts = useMemo(() => {
+    const byTab: Partial<Record<HubTab, number>> = { all: events?.length ?? 0, types: HUB_EVENT_TYPES.length };
+    for (const event of events ?? []) {
+      const type = HUB_EVENT_TYPE_BY_KEY.get(event.key);
+      if (type) byTab[type.group] = (byTab[type.group] ?? 0) + 1;
+    }
+    return byTab;
+  }, [events]);
 
   const byDay = useMemo(() => {
     const days: Array<{ label: string; events: HubEvent[] }> = [];
@@ -138,58 +167,91 @@ export default function AdminHubTimelinePage() {
   }, [shown]);
 
   return (
-    <div className="w-full space-y-4">
-      <div>
+    <div className="w-full space-y-2">
+      {/* Phones: no title; the search bar comes first. */}
+      <div className="hidden md:block">
         <h1 className="mb-1 text-3xl font-semibold text-black">Hub Portal</h1>
         <p className="text-gray-600">
           Everything important on the Hub in one list: customers, pros and admin. Updates every minute.
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'timeline'} className={chip(tab === 'timeline')} onClick={() => setTab('timeline')}>
-          Timeline{events ? ` (${events.length})` : ''}
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'types'} className={chip(tab === 'types')} onClick={() => setTab('types')}>
-          All event types ({HUB_EVENT_TYPES.length})
-        </button>
-      </div>
-
-      {tab === 'timeline' ? (
-        <section className="space-y-3" role="tabpanel">
+      {/* The search bar has its own row, with space between it and the menu above. */}
+      {tab !== 'types' ? (
+        <section aria-label="Search the Hub timeline" className="pt-2 md:pt-0">
           <TypingSearchInput value={query} onChange={setQuery} placeholder="Search events, pros, customers…" clearLabel="Clear search" />
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <div className="w-40">
-              <Select value={days} onChange={(event) => setDays(event.target.value)} aria-label="Time range">
-                <option value="1">Last 24 hours</option>
-                <option value="7">Last 7 days</option>
-                <option value="30">Last 30 days</option>
-                <option value="90">Last 90 days</option>
-              </Select>
-            </div>
-            <button type="button" className={chip(false)} onClick={() => void load()} disabled={loading}>
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden />
-              Refresh
-            </button>
-          </div>
+        </section>
+      ) : null}
 
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={chip(group === 'all')} onClick={() => setGroup('all')}>All</button>
-            {GROUPS.map((key) => {
-              const Icon = GROUP_ICON[key];
+      {/* Tabs: same bar as the Customer portal. On the phone the nine-dot menu sits on the right. */}
+      <div className="flex items-start gap-2">
+        <MobileGridActionsModal
+          isOpen={tabMenuOpen}
+          onClose={() => setTabMenuOpen(false)}
+          title="Hub Portal"
+          items={TABS.map((item) => ({
+            id: item.id,
+            label: item.label,
+            icon: item.icon,
+            isActive: tab === item.id,
+            onClick: () => setTab(item.id),
+          }))}
+        />
+        <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]" role="tablist">
+          <div className="flex h-10 w-max items-center gap-2">
+            {TABS.map((item) => {
+              const selected = tab === item.id;
+              const Icon = item.icon;
+              const count = tabCounts[item.id] ?? 0;
               return (
-                <button key={key} type="button" className={chip(group === key)} onClick={() => setGroup(key)}>
-                  <Icon className="h-4 w-4" aria-hidden />
-                  {HUB_GROUP_LABEL[key]}
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setTab(item.id)}
+                  className={`flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg border-2 px-2.5 text-sm font-medium transition-all duration-300 md:gap-2 md:px-3 ${
+                    selected ? 'border-black bg-black text-white' : 'border-transparent bg-transparent text-black hover:border-gray-400'
+                  }`}
+                >
+                  <Icon className="h-[1.125rem] w-[1.125rem] text-red-500" aria-hidden />
+                  <span className="whitespace-nowrap">{item.label}</span>
+                  {events && count > 0 ? (
+                    <span className={`rounded-md px-1.5 text-xs font-semibold ${selected ? 'bg-white text-black' : 'bg-gray-100 text-gray-700'}`}>
+                      {count}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-gray-600">Done by:</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setTabMenuOpen(true)}
+          aria-label="All sections"
+          title="All sections"
+          className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-black transition-all hover:bg-gray-800 md:hidden"
+        >
+          <BsGrid3X3Gap className="h-5 w-5 text-white" />
+        </button>
+      </div>
+
+      {tab !== 'types' ? (
+        <section className="space-y-2" role="tabpanel">
+          {/* Time range: one row of buttons that scrolls sideways on phones. The list refreshes itself every minute. */}
+          <div className="flex gap-2 overflow-x-auto [scrollbar-width:none] max-md:flex-nowrap md:flex-wrap md:overflow-visible [&>*]:shrink-0 [&>*]:whitespace-nowrap" role="group" aria-label="Time range">
+            {RANGES.map((range) => (
+              <button key={range.value} type="button" aria-pressed={days === range.value} className={chip(days === range.value)} onClick={() => setDays(range.value)}>
+                {range.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="items-center flex gap-2 overflow-x-auto [scrollbar-width:none] max-md:flex-nowrap md:flex-wrap md:overflow-visible [&>*]:shrink-0 [&>*]:whitespace-nowrap">
             {(['all', 'customer', 'pro', 'admin', 'system'] as const).map((key) => (
               <button key={key} type="button" className={chip(actor === key)} onClick={() => setActor(key)}>
-                {key === 'all' ? 'Everyone' : ACTOR_LABEL[key]}
+                {key === 'all' ? 'Everyone' : ACTOR_FILTER_LABEL[key]}
               </button>
             ))}
             <button type="button" className={chip(importantOnly)} onClick={() => setImportantOnly((value) => !value)}>
@@ -202,12 +264,18 @@ export default function AdminHubTimelinePage() {
           {!events && !error ? <p className="text-gray-500">Loading…</p> : null}
           {events && shown.length === 0 ? <p className="text-gray-500">Nothing here for these filters.</p> : null}
 
-          <div className="space-y-5">
-            {byDay.map((day) => (
-              <div key={day.label}>
-                <h2 className="mb-2 text-sm font-bold uppercase tracking-wide text-gray-600">
-                  {day.label} · {day.events.length}
-                </h2>
+          <div className="space-y-2">
+            {byDay.map((day, index) => {
+              const open = dayOpen[day.label] ?? index === 0;
+              return (
+              <Accordion
+                key={day.label}
+                compact
+                title={day.label}
+                subtitle={`${day.events.length} ${day.events.length === 1 ? 'event' : 'events'}`}
+                isOpen={open}
+                onToggle={() => setDayOpen((current) => ({ ...current, [day.label]: !open }))}
+              >
                 <ol className="space-y-2">
                   {day.events.map((event) => {
                     const type = HUB_EVENT_TYPE_BY_KEY.get(event.key)!;
@@ -249,25 +317,31 @@ export default function AdminHubTimelinePage() {
                     );
                   })}
                 </ol>
-              </div>
-            ))}
+              </Accordion>
+              );
+            })}
           </div>
         </section>
       ) : (
-        <section className="space-y-5" role="tabpanel">
+        <section className="space-y-2" role="tabpanel">
           <p className="text-sm text-gray-600">
             Every event the Hub keeps, who makes it happen, and where it shows. Counts are for the time range picked on
-            the Timeline tab (last {days === '1' ? '24 hours' : `${days} days`}). Red = important.
+            the other tabs (last {days === '1' ? '24 hours' : `${days} days`}). Red = important.
           </p>
           {GROUPS.map((key) => {
             const Icon = GROUP_ICON[key];
             const types = HUB_EVENT_TYPES.filter((type) => type.group === key);
             return (
-              <div key={key} className="overflow-x-auto rounded-lg border-2 border-black">
-                <h2 className="flex items-center gap-2 border-b-2 border-black bg-gray-50 px-3 py-2 font-semibold">
-                  <Icon className="h-4 w-4" aria-hidden />
-                  {HUB_GROUP_LABEL[key]}
-                </h2>
+              <Accordion
+                key={key}
+                compact
+                icon={<Icon className="h-4 w-4 text-red-500" aria-hidden />}
+                title={HUB_GROUP_LABEL[key]}
+                subtitle={`${types.length} event types`}
+                isOpen={typeOpen[key] ?? false}
+                onToggle={() => setTypeOpen((current) => ({ ...current, [key]: !(current[key] ?? false) }))}
+              >
+                <div className="overflow-x-auto">
                 <table className="w-full min-w-[720px] text-sm">
                   <thead>
                     <tr className="border-b border-gray-300 text-left text-xs uppercase text-gray-600">
@@ -302,7 +376,8 @@ export default function AdminHubTimelinePage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </Accordion>
             );
           })}
         </section>

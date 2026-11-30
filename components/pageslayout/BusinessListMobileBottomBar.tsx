@@ -1,10 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useCallback, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import Image from 'next/image';
 import { FileText, LogIn, Phone } from 'lucide-react';
 import { RepairCameraMark } from '@/components/pageslayout/PagesMenu';
 import { useProBotTransition } from '@/contexts/ProBotTransitionContext';
@@ -14,10 +12,8 @@ import { HouseMark } from '@/components/icons/HouseMark';
 import { NotificationCount } from '@/components/ui/NotificationCount';
 import { useChatOptional } from '@/contexts/ChatContext';
 import { createSignUpUrl } from '@/lib/redirect';
-import { useOptionalAuth } from '@/contexts/AuthContext';
 
 /** Admin pages are not under a locale. */
-const ADMIN_HUB_PORTAL = '/admin/timeline';
 
 const PHONE_NUMBER = '702-232-0411';
 const PROBOT_BLACKOUT_MS = 500;
@@ -97,9 +93,6 @@ export default function BusinessListMobileBottomBar({
   const { setTransitioningToProbot } = useProBotTransition();
   const home = useHomeShortcut();
   const probotUnread = useChatOptional()?.chatUnreadCount ?? 0;
-  const isAdmin = useOptionalAuth()?.isAdmin ?? false;
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
 
   const handleProBotClick = useCallback(() => {
     setTransitioningToProbot(true);
@@ -113,9 +106,8 @@ export default function BusinessListMobileBottomBar({
   // Load the next pages in the background once the screen is idle, so a tap opens them right away.
   const estimateUrl = `${createSignUpUrl(locale as 'en' | 'es', 'estimate')}&role=customer`;
   useEffect(() => {
-    if (!mounted) return;
     const targets = signedIn
-      ? [isAdmin ? ADMIN_HUB_PORTAL : home.href, '/' + locale + '/account-management', '/' + locale + '/probot']
+      ? [home.url, '/' + locale + '/account-management', '/' + locale + '/probot']
       : ['/' + locale + '/signin', '/' + locale + '/probot', estimateUrl];
     const run = () => targets.forEach((url) => url && router.prefetch(url));
     const w = window as Window & { requestIdleCallback?: (cb: () => void) => number; cancelIdleCallback?: (id: number) => void };
@@ -125,7 +117,7 @@ export default function BusinessListMobileBottomBar({
     }
     const id = window.setTimeout(run, 1500);
     return () => window.clearTimeout(id);
-  }, [mounted, signedIn, isAdmin, home.href, locale, router, estimateUrl]);
+  }, [signedIn, home.url, locale, router, estimateUrl]);
 
   const item =
     'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold leading-none text-white outline-none transition-[transform,opacity] active:scale-95 hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black rounded-lg';
@@ -168,7 +160,15 @@ export default function BusinessListMobileBottomBar({
     <button type="button" onClick={handleProBotClick} className={item} aria-label={probotUnread > 0 ? `Open ProBot, ${probotUnread} new messages` : 'Open ProBot (online)'}>
       {beta}
       <span className="relative block h-9 w-9">
-        <Image src="/hph-pro-bot-icon.webp" alt="" width={36} height={36} unoptimized loading="eager" className="h-9 w-9 rounded-md bg-black object-contain" />
+        <img
+          src="/hph-pro-bot-icon.webp"
+          alt=""
+          width={36}
+          height={36}
+          fetchPriority="high"
+          decoding="sync"
+          className="h-9 w-9 rounded-md bg-black object-contain"
+        />
         <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-black bg-green-500" aria-hidden />
         <NotificationCount count={probotUnread} className="pointer-events-none absolute -left-2 -top-2 z-10" />
       </span>
@@ -178,15 +178,14 @@ export default function BusinessListMobileBottomBar({
 
   // Center: the house follows the active profile. Guests are sent to sign up, then land on My Places.
   // The admin's house opens the Hub Portal: every important event on the site.
-  const adminHome = signedIn && Boolean(isAdmin);
-  const homeLabel = adminHome ? 'Hub Portal' : !signedIn ? tAccount('myPlaces') : home.business ? tAccount('clientPortal') : home.label;
-  const homeTarget = signedIn
-    ? home.href
-    : `/signup?role=customer&returnUrl=${encodeURIComponent(`/${locale}/myplaces`)}`;
+  const adminHome = signedIn && home.admin;
+  const homeLabel = adminHome ? home.label : !signedIn ? tAccount('myPlaces') : home.business ? tAccount('clientPortal') : home.label;
+  // Guests: sign up first, then land on My Places.
+  const homeTarget = `/signup?role=customer&returnUrl=${encodeURIComponent(`/${locale}/myplaces`)}`;
   const center = (
     <button
       type="button"
-      onClick={() => (adminHome ? router.push(ADMIN_HUB_PORTAL) : go(homeTarget))}
+      onClick={() => (signedIn ? router.push(home.url) : go(homeTarget))}
       className={item.replace('relative ', '')}
       aria-label={homeLabel}
     >
@@ -262,6 +261,5 @@ export default function BusinessListMobileBottomBar({
     </nav>
   );
 
-  if (!mounted || typeof document === 'undefined') return null;
-  return createPortal(bar, document.body);
+  return bar;
 }

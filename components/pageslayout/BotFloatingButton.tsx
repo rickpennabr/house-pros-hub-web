@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useTranslations, useLocale } from 'next-intl';
@@ -19,8 +18,9 @@ const BLACKOUT_MS = 500;
 
 /**
  * Floating bot with speech bubble: business directory (House Pros list) only.
- * Rendered via portal to document.body so position:fixed uses the viewport.
- * (PageContainer uses transform; fixed descendants would anchor to the card and break md:right calc.)
+ * Rendered by the directory shell, outside the transformed page card, so position:fixed
+ * uses the viewport and the picture is in the first HTML.
+ * The still PNG paints immediately. The waving GIF (several MB) replaces it after it loads.
  */
 export default function BotFloatingButton() {
   const t = useTranslations('bot');
@@ -31,10 +31,27 @@ export default function BotFloatingButton() {
   const { chatUnreadCount } = useChat();
   const tooltipText = t('tooltip');
   const { isWelcomeOverlayVisible } = useWelcome();
-  const [src, setSrc] = useState<string>('/pro-bot-solo.gif');
+  const [src, setSrc] = useState('/pro-bot-solo.png');
   const [typedLength, setTypedLength] = useState(0);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+
+  useEffect(() => {
+    if (window.matchMedia('(max-width: 767px)').matches) return;
+    let cancelled = false;
+    const start = () => {
+      const img = new Image();
+      img.onload = () => {
+        if (!cancelled) setSrc('/pro-bot-solo.gif');
+      };
+      img.src = '/pro-bot-solo.gif';
+    };
+    const idle = window.requestIdleCallback?.(start);
+    const timer = idle === undefined ? window.setTimeout(start, 1500) : undefined;
+    return () => {
+      cancelled = true;
+      if (idle !== undefined) window.cancelIdleCallback?.(idle);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     if (typedLength >= tooltipText.length) {
@@ -44,9 +61,6 @@ export default function BotFloatingButton() {
     const id = setTimeout(() => setTypedLength((n) => n + 1), TYPEWRITER_MS);
     return () => clearTimeout(id);
   }, [typedLength, tooltipText.length]);
-
-  // Don't render until mounted so we can read pathname (avoids showing floating bot on business list on reload).
-  if (!mounted) return null;
 
   const isBusinessListPage = Boolean(pathname?.includes('/businesslist'));
 
@@ -117,6 +131,8 @@ export default function BotFloatingButton() {
             alt=""
             width={BUTTON_SIZE}
             height={BUTTON_SIZE}
+            fetchPriority="high"
+            decoding="async"
             className="w-full h-full object-contain object-center"
             onError={handleImageError}
           />
@@ -125,5 +141,5 @@ export default function BotFloatingButton() {
     </>
   );
 
-  return createPortal(floating, document.body);
+  return floating;
 }

@@ -105,7 +105,8 @@ export default function ProfileIcon({ className = '' }: ProfileIconProps) {
     activeIsBusiness ||
     roles.includes('contractor') ||
     accounts.some((account) => account.type === 'business');
-  const showMyPlaces = !activeIsBusiness;
+  // The admin has the Hub Portal on the bars, not My Places.
+  const showMyPlaces = !activeIsBusiness && !isAdmin;
   const showProbot = !isPro;
 
   // Close dropdown when clicking outside
