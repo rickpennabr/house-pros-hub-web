@@ -20,6 +20,7 @@ export type TimelineStepKind =
   | 'document'
   | 'pro'
   | 'appointment'
+  | 'request'
   | 'place';
 
 export interface TimelineStep {
@@ -89,6 +90,7 @@ const CUSTOMER_PLACE_EVENTS = new Set([
   'appointment_booked',
   'appointment_cancelled',
   'appointment_rescheduled',
+  'repair_requested',
 ]);
 export function placeEventBy(kind: string): 'pro' | 'customer' {
   return CUSTOMER_PLACE_EVENTS.has(kind) ? 'customer' : 'pro';
@@ -146,6 +148,7 @@ const PLACE_EVENT_STEP: Record<string, TimelineStepKind> = {
   payment_received: 'payment',
   project_completed: 'project_done',
   visit_completed: 'visit',
+  repair_requested: 'request',
 };
 
 export function placeEventStepKind(kind: string): TimelineStepKind {

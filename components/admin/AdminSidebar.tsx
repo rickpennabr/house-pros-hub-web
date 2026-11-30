@@ -4,7 +4,8 @@ import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { 
-  LayoutDashboard, 
+  LayoutDashboard,
+  History,
   User,
   Users, 
   Building2, 
@@ -43,6 +44,7 @@ interface NavItem {
 
 export const navItems: NavItem[] = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/admin/timeline', label: 'Hub Portal', icon: History },
   { href: '/admin/presentation', label: 'Hub presentation', icon: Presentation },
   { href: '/admin/qrcodes', label: 'QR code', icon: QrCode },
   { href: '/admin/users', label: 'Users', icon: Users },

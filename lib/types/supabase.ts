@@ -1801,7 +1801,8 @@ export interface Database {
             | 'invoice_reminder'
             | 'payment_received'
             | 'project_completed'
-            | 'visit_completed';
+            | 'visit_completed'
+            | 'repair_requested';
           occurred_at: string;
           title: string;
           detail: string | null;
@@ -1841,7 +1842,8 @@ export interface Database {
             | 'invoice_reminder'
             | 'payment_received'
             | 'project_completed'
-            | 'visit_completed';
+            | 'visit_completed'
+            | 'repair_requested';
           occurred_at?: string;
           title: string;
           detail?: string | null;
@@ -1881,7 +1883,8 @@ export interface Database {
             | 'invoice_reminder'
             | 'payment_received'
             | 'project_completed'
-            | 'visit_completed';
+            | 'visit_completed'
+            | 'repair_requested';
           occurred_at?: string;
           title?: string;
           detail?: string | null;

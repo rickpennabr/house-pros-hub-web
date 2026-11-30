@@ -1,4 +1,4 @@
-import { mailStreetKey } from '@/lib/address/unit';
+import { joinMailLine, mailStreetKey, splitUnit } from '@/lib/address/unit';
 import { createServiceRoleClient } from '@/lib/supabase/server';
 import {
   contactHasPlace,
@@ -29,6 +29,7 @@ export const PLACE_EVENT_KINDS = [
   'payment_received',
   'project_completed',
   'visit_completed',
+  'repair_requested',
 ] as const;
 
 export type PlaceEventKind = (typeof PLACE_EVENT_KINDS)[number];
@@ -69,6 +70,8 @@ export interface RecordPlaceEventInput {
   taskId?: string | null;
   jobArea?: string | null;
   amountCents?: number | null;
+  /** Used when the database does not allow `kind` yet (its migration has not run). */
+  fallbackKind?: PlaceEventKind;
 }
 
 export interface PlaceAppointmentTimelineRow {
@@ -112,9 +115,9 @@ export async function recordPlaceEvent(input: RecordPlaceEventInput): Promise<vo
   if (!placeId || !title) return;
 
   const admin = createServiceRoleClient();
-  const { error } = await admin.from('customer_place_events').insert({
+  const insertAs = (kind: PlaceEventKind) => admin.from('customer_place_events').insert({
     place_id: placeId,
-    kind: input.kind,
+    kind,
     title: title.slice(0, 200),
     detail: input.detail?.trim()?.slice(0, 500) || null,
     occurred_at: input.occurredAt || new Date().toISOString(),
@@ -131,6 +134,9 @@ export async function recordPlaceEvent(input: RecordPlaceEventInput): Promise<vo
     amount_cents: typeof input.amountCents === 'number' ? input.amountCents : null,
   });
 
+  let { error } = await insertAs(input.kind);
+  // 23514: the kind check does not list this kind yet. Keep the step on the timeline anyway.
+  if (error?.code === '23514' && input.fallbackKind) ({ error } = await insertAs(input.fallbackKind));
   if (error && error.code !== '23505') {
     console.error('[recordPlaceEvent]', input.kind, error.message);
   }
@@ -284,6 +290,75 @@ export async function recordBookingPlaceEvent(params: {
       ownerId: params.ownerId,
       bookingId: params.bookingId,
     });
+  }
+}
+
+/**
+ * Quick FIX (or any repair request sent to the Hub): put "Repair requested" on the customer's
+ * timeline for that address. A signed-in customer with no saved place there gets one made from the
+ * request's address, so the request always has a timeline to show on. Never throws.
+ */
+export async function recordRepairRequestedPlaceEvent(params: {
+  estimateId: string;
+  userId?: string | null;
+  email?: string | null;
+  street?: string | null;
+  apartment?: string | null;
+  city?: string | null;
+  state?: string | null;
+  zip?: string | null;
+  description?: string | null;
+  photoCount?: number;
+  occurredAt?: string | null;
+}): Promise<string[]> {
+  try {
+    const split = splitUnit((params.street ?? '').trim());
+    const street = joinMailLine(split.street, (params.apartment ?? '').trim() || split.unit).slice(0, 160);
+    const zip = (params.zip ?? '').trim();
+    let placeIds = await findPlaceIdsForVisit({
+      customerUserId: params.userId,
+      // Guests only: a signed-in customer's own places are the ones to use.
+      guestEmail: params.userId ? null : params.email,
+      street,
+      zip,
+    });
+
+    const city = (params.city ?? '').trim().slice(0, 80);
+    const state = (params.state ?? '').trim().toUpperCase();
+    if (placeIds.length === 0 && params.userId && street && city && state.length === 2 && /^\d{5}(-\d{4})?$/.test(zip)) {
+      const admin = createServiceRoleClient();
+      const name = split.street || street;
+      const { data, error } = await admin
+        .from('customer_places')
+        .insert({ user_id: params.userId, kind: 'house', name: name.slice(0, 120), street, city, state, zip_code: zip })
+        .select('id')
+        .single();
+      if (error || !data) {
+        console.error('[recordRepairRequestedPlaceEvent] place', error?.message);
+      } else {
+        await recordPlaceEntered(data.id, name, params.occurredAt);
+        placeIds = [data.id];
+      }
+    }
+
+    const words = (params.description ?? '').replace(/\s+/g, ' ').trim();
+    const photos = params.photoCount ? `${params.photoCount} photo${params.photoCount === 1 ? '' : 's'}` : null;
+    const detail = [words.length > 160 ? `${words.slice(0, 157)}…` : words, photos].filter(Boolean).join(' · ') || null;
+    for (const placeId of placeIds) {
+      await recordPlaceEvent({
+        placeId,
+        kind: 'repair_requested',
+        fallbackKind: 'place_updated',
+        title: 'Repair requested',
+        detail,
+        occurredAt: params.occurredAt,
+        proName: 'House Pros Hub',
+      });
+    }
+    return placeIds;
+  } catch (err) {
+    console.error('[recordRepairRequestedPlaceEvent]', err);
+    return [];
   }
 }
 

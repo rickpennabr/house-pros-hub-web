@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import {
   BadgeCheck,
+  Camera,
   CalendarClock,
   CalendarDays,
   CheckCircle2,
@@ -39,6 +40,7 @@ const STEP_ICON: Record<TimelineStepKind, LucideIcon> = {
   document: Paperclip,
   pro: UserCheck,
   appointment: CalendarDays,
+  request: Camera,
   place: Home,
 };
 

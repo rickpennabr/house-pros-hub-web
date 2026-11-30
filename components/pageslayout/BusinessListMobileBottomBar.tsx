@@ -14,6 +14,10 @@ import { HouseMark } from '@/components/icons/HouseMark';
 import { NotificationCount } from '@/components/ui/NotificationCount';
 import { useChatOptional } from '@/contexts/ChatContext';
 import { createSignUpUrl } from '@/lib/redirect';
+import { useOptionalAuth } from '@/contexts/AuthContext';
+
+/** Admin pages are not under a locale. */
+const ADMIN_HUB_PORTAL = '/admin/timeline';
 
 const PHONE_NUMBER = '702-232-0411';
 const PROBOT_BLACKOUT_MS = 500;
@@ -93,6 +97,7 @@ export default function BusinessListMobileBottomBar({
   const { setTransitioningToProbot } = useProBotTransition();
   const home = useHomeShortcut();
   const probotUnread = useChatOptional()?.chatUnreadCount ?? 0;
+  const isAdmin = useOptionalAuth()?.isAdmin ?? false;
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -110,7 +115,7 @@ export default function BusinessListMobileBottomBar({
   useEffect(() => {
     if (!mounted) return;
     const targets = signedIn
-      ? [home.href, '/' + locale + '/account-management', '/' + locale + '/probot']
+      ? [isAdmin ? ADMIN_HUB_PORTAL : home.href, '/' + locale + '/account-management', '/' + locale + '/probot']
       : ['/' + locale + '/signin', '/' + locale + '/probot', estimateUrl];
     const run = () => targets.forEach((url) => url && router.prefetch(url));
     const w = window as Window & { requestIdleCallback?: (cb: () => void) => number; cancelIdleCallback?: (id: number) => void };
@@ -120,7 +125,7 @@ export default function BusinessListMobileBottomBar({
     }
     const id = window.setTimeout(run, 1500);
     return () => window.clearTimeout(id);
-  }, [mounted, signedIn, home.href, locale, router, estimateUrl]);
+  }, [mounted, signedIn, isAdmin, home.href, locale, router, estimateUrl]);
 
   const item =
     'relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold leading-none text-white outline-none transition-[transform,opacity] active:scale-95 hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black rounded-lg';
@@ -172,16 +177,23 @@ export default function BusinessListMobileBottomBar({
   );
 
   // Center: the house follows the active profile. Guests are sent to sign up, then land on My Places.
-  const homeLabel = !signedIn ? tAccount('myPlaces') : home.business ? tAccount('clientPortal') : home.label;
+  // The admin's house opens the Hub Portal: every important event on the site.
+  const adminHome = signedIn && Boolean(isAdmin);
+  const homeLabel = adminHome ? 'Hub Portal' : !signedIn ? tAccount('myPlaces') : home.business ? tAccount('clientPortal') : home.label;
   const homeTarget = signedIn
     ? home.href
     : `/signup?role=customer&returnUrl=${encodeURIComponent(`/${locale}/myplaces`)}`;
   const center = (
-    <button type="button" onClick={() => go(homeTarget)} className={item.replace('relative ', '')} aria-label={homeLabel}>
+    <button
+      type="button"
+      onClick={() => (adminHome ? router.push(ADMIN_HUB_PORTAL) : go(homeTarget))}
+      className={item.replace('relative ', '')}
+      aria-label={homeLabel}
+    >
       {/* Raised above the other icons' line, on the black tab. */}
       <span className="relative z-10 -mt-[46px] -translate-y-3 flex h-[53px] w-[53px] items-center justify-center rounded-lg bg-black">
         <HouseMark variant="plain" tone="light" className="h-10 w-10" />
-        {signedIn ? <NotificationCount count={home.count} className="pointer-events-none absolute -right-3 -top-3 z-10" /> : null}
+        {signedIn && !adminHome ? <NotificationCount count={home.count} className="pointer-events-none absolute -right-3 -top-3 z-10" /> : null}
       </span>
       <span className="max-w-full -translate-y-1 truncate">{homeLabel}</span>
     </button>

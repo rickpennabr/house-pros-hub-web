@@ -1,3 +1,4 @@
+import { recordRepairRequestedPlaceEvent } from '@/lib/places/timeline';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { estimateSchema } from '@/lib/schemas/estimate';
@@ -255,6 +256,20 @@ export async function POST(request: NextRequest) {
     });
 
     if (isQuickRepair) {
+      // The customer's My Places timeline for that address shows the request.
+      await recordRepairRequestedPlaceEvent({
+        estimateId: savedEstimate.id,
+        userId,
+        email: estimateData.email,
+        street: estimateData.streetAddress,
+        apartment: estimateData.apartment,
+        city: estimateData.city,
+        state: estimateData.state,
+        zip: estimateData.zipCode,
+        description: estimateData.projectDescription,
+        photoCount: driveFileIds.length,
+        occurredAt: savedEstimate.created_at,
+      });
       try {
         await sendAdminPushNotification(
           'New Quick Repair',

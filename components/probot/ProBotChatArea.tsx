@@ -6,7 +6,7 @@ import { useAccountSwitch } from '@/contexts/AccountSwitchContext';
 import { ensureProbotChat, loadProbotChats, touchProbotChat, useProbotChats } from '@/lib/chat/probot-chats-store';
 import { ProBotStart } from '@/components/probot/ProBotStart';
 import { autoPlayVoiceUrls } from '@/components/chat/VoiceNotePlayer';
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations, useLocale } from 'next-intl';
@@ -31,7 +31,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import ChatInputBar from '@/components/chat/ChatInputBar';
 import ChatCrmDocPicker, { type ChatCrmDocKind } from '@/components/chat/ChatCrmDocPicker';
 import ChatQuickDocComposer, { type QuickDocKind } from '@/components/chat/ChatQuickDocComposer';
-import { createEstimateShare, createInvoiceShare, type SharedCrmDoc } from '@/lib/chat/crm-doc-share';
+import { useChatCrmDocs } from '@/components/probot/useChatCrmDocs';
+import { useProThreadActions } from '@/components/probot/useProThreadActions';
 import { ChatCamFrame } from '@/components/chat/ChatCamFrame';
 import { PROBOT_ASSETS, PROBOT_CHAT_BG } from '@/lib/constants/probot';
 import ProBotMessageList from './ProBotMessageList';
@@ -1090,76 +1091,18 @@ export default function ProBotChatArea({
     [adminViewingConversation, visitorId, t]
   );
 
-  const deleteConversationForPro = useCallback(async () => {
-    const conversationIdToDelete = adminViewingConversation?.id;
-    if (!conversationIdToDelete) return;
-    setDeletingChat(true);
-    try {
-      const res = await fetch(`/api/chat/contractor/conversations/delete?conversationId=${encodeURIComponent(conversationIdToDelete)}`, {
-        method: 'DELETE',
-        credentials: 'include',
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(typeof data.error === 'string' ? data.error : t('deleteChatFailed'));
-      setMessages([]);
-      onConversationDeleted?.(conversationIdToDelete);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('deleteChatFailed'));
-    } finally {
-      setDeletingChat(false);
-      setConfirmDeleteChat(false);
-    }
-  }, [adminViewingConversation?.id, onConversationDeleted, t]);
-
-  const addConversationToCrm = useCallback(async () => {
-    const conversationIdToAdd = adminViewingConversation?.id;
-    if (!conversationIdToAdd) return;
-    setCrmAdd({ status: 'adding', conversationId: conversationIdToAdd });
-    try {
-      const res = await fetch('/api/chat/place-share', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ conversationId: conversationIdToAdd }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || typeof data.customerId !== 'string') throw new Error(typeof data.error === 'string' ? data.error : t('placeShareFailed'));
-      setCrmAdd({ status: 'done', conversationId: conversationIdToAdd });
-      setCrmCustomerId(data.customerId);
-      void refreshOpenThread();
-      if (typeof data.messageId === 'string') {
-        setMessages((current) =>
-          current.map((item) =>
-            item.id === data.messageId && item.payload?.placeShare
-              ? { ...item, payload: { ...item.payload, placeShare: { ...item.payload.placeShare, crmCustomerId: data.customerId } } }
-              : item
-          )
-        );
-      }
-    } catch (err) {
-      setCrmAdd({ status: 'error', conversationId: conversationIdToAdd, error: err instanceof Error ? err.message : t('placeShareFailed') });
-    }
-  }, [adminViewingConversation?.id, t, refreshOpenThread]);
-
-  const addPlaceToCrm = useCallback(async (msg: ChatMessage) => {
-    const res = await fetch('/api/chat/place-share', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messageId: msg.id }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || typeof data.customerId !== 'string') throw new Error(typeof data.error === 'string' ? data.error : t('placeShareFailed'));
-    setMessages((current) =>
-      current.map((item) =>
-        item.id === msg.id && item.payload?.placeShare
-          ? { ...item, payload: { ...item.payload, placeShare: { ...item.payload.placeShare, crmCustomerId: data.customerId } } }
-          : item
-      )
-    );
-    setCrmCustomerId(data.customerId);
-    void refreshOpenThread();
-  }, [t, refreshOpenThread]);
+  const { deleteConversationForPro, addConversationToCrm, addPlaceToCrm } = useProThreadActions({
+    adminViewingConversation,
+    onConversationDeleted,
+    t,
+    refreshOpenThread,
+    setMessages,
+    setError,
+    setDeletingChat,
+    setConfirmDeleteChat,
+    setCrmAdd,
+    setCrmCustomerId,
+  });
 
   const sendAdminReply = useCallback(
     async (
@@ -1674,131 +1617,26 @@ export default function ProBotChatArea({
           ]
         : undefined;
 
-  const handleCrmEstimateApproved = useCallback(
-    (messageId: string, next: import('@/lib/types/chat').ChatCrmEstimateShare) => {
-      setMessages((prev) =>
-        prev.map((msg) => {
-          if (msg.id !== messageId) return msg;
-          return {
-            ...msg,
-            payload: {
-              ...(msg.payload ?? {}),
-              crmEstimate: next,
-            },
-          };
-        })
-      );
-    },
-    []
-  );
-
-  /** Post a CRM document as a card: estimates get Approve, invoices and payment requests get Pay. */
-  const sendCrmDocLink = useCallback(
-    async (kind: ChatCrmDocKind, doc: SharedCrmDoc) => {
-      const amount = new Intl.NumberFormat(undefined, {
-        style: 'currency',
-        currency: 'USD',
-      }).format(doc.amountCents / 100);
-      let sent: boolean;
-      if (kind === 'estimate' && doc.estimateShare) {
-        sent = await sendAdminReply(t('crmEstimateCardIntro', { label: doc.label, amount }), undefined, {
-          crmEstimate: doc.estimateShare,
-        });
-      } else if (doc.invoiceShare) {
-        sent = await sendAdminReply(
-          t(kind === 'payment' ? 'crmPaymentCardIntro' : 'crmInvoiceCardIntro', { label: doc.label, amount }),
-          undefined,
-          { crmInvoice: doc.invoiceShare }
-        );
-      } else {
-        const body =
-          kind === 'payment'
-            ? t('crmPaymentMessage', { label: doc.label, amount, url: doc.url })
-            : t('crmInvoiceMessage', { label: doc.label, amount, url: doc.url });
-        sent = await sendAdminReply(body);
-      }
-      if (!sent) throw new Error(t('crmDocShareFailed'));
-    },
-    [sendAdminReply, t]
-  );
-
-  /** The open chat's CRM customer. Documents need one, so the customer is added to the CRM first when missing. */
-  const ensureCrmCustomerId = useCallback(async (): Promise<string> => {
-    if (crmCustomerId) {
-      const res = await fetch(`/api/crm/customers/${encodeURIComponent(crmCustomerId)}/billable`, {
-        method: 'POST',
-        credentials: 'include',
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(typeof data.error === 'string' ? data.error : t('crmComposerFailed'));
-      }
-      return crmCustomerId;
-    }
-    const conversationIdToAdd = adminViewingConversation?.id;
-    if (!conversationIdToAdd) throw new Error(t('crmDocShareFailed'));
-    const res = await fetch('/api/chat/place-share', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ conversationId: conversationIdToAdd }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || typeof data.customerId !== 'string') {
-      throw new Error(typeof data.error === 'string' ? data.error : t('placeShareFailed'));
-    }
-    setCrmCustomerId(data.customerId);
-    setCrmAdd({ status: 'done', conversationId: conversationIdToAdd });
-    void refreshOpenThread();
-    return data.customerId;
-  }, [crmCustomerId, adminViewingConversation?.id, t, refreshOpenThread]);
-
-  const shareCrmDocById = useCallback(
-    async (kind: QuickDocKind, id: string) => {
-      const shared =
-        kind === 'estimate'
-          ? await createEstimateShare(id)
-          : await createInvoiceShare(id, kind === 'payment' ? 'payment' : 'invoice');
-      await sendCrmDocLink(kind, shared);
-    },
-    [sendCrmDocLink]
-  );
-
-  /** Full CRM editor; it brings the pro back to this chat, which then posts the saved document. */
-  /** The house the customer shared most recently in this chat; new estimates and invoices start on it. */
-  const sharedPlaceId = useMemo(() => {
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-      const message = messages[index];
-      if (message.sender === 'visitor' && message.payload?.placeShare?.placeId) return message.payload.placeShare.placeId;
-    }
-    return null;
-  }, [messages]);
-
-  const openCrmEditor = useCallback(
-    async (kind: QuickDocKind) => {
-      const customerId = await ensureCrmCustomerId();
-      const contactKey = selectedContact?.slug ?? selectedContact?.id ?? '';
-      const returnTo = `/${locale}/probot?contact=${encodeURIComponent(contactKey)}${kind === 'payment' ? '&docKind=payment' : ''}`;
-      router.push(
-        kind === 'estimate'
-          ? `/${locale}/crm/estimates?new=1&customerId=${encodeURIComponent(customerId)}&returnTo=${encodeURIComponent(returnTo)}`
-          : `/${locale}/crm/invoices/new?customerId=${encodeURIComponent(customerId)}&returnTo=${encodeURIComponent(returnTo)}`
-      );
-    },
-    [ensureCrmCustomerId, selectedContact?.slug, selectedContact?.id, locale, router]
-  );
-
-  // Back from the CRM editor: post the document that was just saved, once, as a card.
-  const autoSharedDocRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!autoShareDoc || !isProReplying || !isContractor || !adminViewingConversation?.id || sending) return;
-    const key = `${autoShareDoc.kind}:${autoShareDoc.id}`;
-    if (autoSharedDocRef.current === key) return;
-    autoSharedDocRef.current = key;
-    shareCrmDocById(autoShareDoc.kind, autoShareDoc.id)
-      .catch((err) => setError(err instanceof Error ? err.message : t('crmDocShareFailed')))
-      .finally(() => onAutoShareDone?.());
-  }, [autoShareDoc, isProReplying, isContractor, adminViewingConversation?.id, sending, shareCrmDocById, onAutoShareDone, t]);
+  const { handleCrmEstimateApproved, sendCrmDocLink, ensureCrmCustomerId, shareCrmDocById, sharedPlaceId, openCrmEditor } = useChatCrmDocs({
+    messages,
+    setMessages,
+    sendAdminReply,
+    t,
+    crmCustomerId,
+    setCrmCustomerId,
+    setCrmAdd,
+    adminViewingConversation,
+    refreshOpenThread,
+    selectedContact,
+    locale,
+    router,
+    autoShareDoc,
+    isProReplying,
+    isContractor,
+    sending,
+    onAutoShareDone,
+    setError,
+  });
 
   if (!selectedContact) {
     return (
