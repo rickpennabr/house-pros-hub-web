@@ -10,7 +10,8 @@ import { resolveInvoiceDueDate } from '@/lib/invoices/invoiceDueOnReceipt';
 import { getOwnedBusinessId } from '@/lib/auth/ownedBusiness';
 import { postCrmDocToCustomerChat, type ChatDocResult } from '@/lib/chat/post-crm-doc';
 import { NO_EMAIL, parseSendChannels, sendOutcomeError } from '@/lib/crm/send-channels';
-import { loadHubInvite, withHubInvite } from '@/lib/email/hub-invite';
+import { loadHubInvite } from '@/lib/email/hub-invite';
+import { withHubInviteForPreview } from '@/lib/email/hub-invite-send';
 import { generateInvoiceEmail } from '@/lib/utils/emailTemplates';
 
 /**
@@ -197,7 +198,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const baseUrl = getPublicSiteUrlForEmail(request);
     const locale = request.headers.get('x-next-intl-locale') || 'en';
     const balanceCents = row.status === 'paid' ? 0 : Math.max(0, row.amount_cents - (row.payment_applied_cents ?? 0));
-    const html = withHubInvite(
+    const html = await withHubInviteForPreview(
       generateInvoiceEmail({
         ...branding,
         invoiceNumber: row.invoice_number,
@@ -206,7 +207,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         viewUrl: `${baseUrl}/${locale}/invoices/view?token=preview`,
         message,
       }),
-      // Preview: the QR picture loads from this app (a sent email carries it inside).
+      // Preview: the QR picture sits inside the HTML (a sent email carries it as an attachment).
       await loadHubInvite(createServiceRoleClient(), row.customer_id, { businessName: branding.businessName, baseUrl: request.nextUrl.origin, locale, businessId: row.business_id ?? null })
     );
     return NextResponse.json({ to, subject: `Invoice #${row.invoice_number} from ${branding.businessName}`, html });

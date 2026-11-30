@@ -6,7 +6,8 @@ import { getPublicSiteUrlForEmail } from '@/lib/utils/publicSiteUrl';
 import { buildInvoiceReminder } from '@/lib/invoices/reminder';
 import { generateInvoiceReminderEmail, invoiceReminderSubject } from '@/lib/utils/emailTemplates';
 import { sendInvoiceReminderEmail } from '@/lib/services/emailService';
-import { loadHubInvite, withHubInvite } from '@/lib/email/hub-invite';
+import { loadHubInvite } from '@/lib/email/hub-invite';
+import { withHubInviteForPreview } from '@/lib/email/hub-invite-send';
 
 /** House Pros Hub block for the reminder's customer (open it in the Hub, or join free). */
 function reminderInvite(request: NextRequest, customerId: string, businessName: string) {
@@ -46,7 +47,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({
       to: built.to,
       subject: invoiceReminderSubject(built.email),
-      html: withHubInvite(generateInvoiceReminderEmail(built.email), await reminderInvite(request, built.customerId, built.email.businessName)),
+      html: await withHubInviteForPreview(generateInvoiceReminderEmail(built.email), await reminderInvite(request, built.customerId, built.email.businessName)),
       defaultMessage: built.defaultMessage,
       daysOverdue: built.state.daysOverdue,
       dueKind: built.state.kind,

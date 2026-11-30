@@ -9,7 +9,8 @@ import { recordEstimateReceived } from '@/lib/places/timeline';
 import { getOwnedBusinessId } from '@/lib/auth/ownedBusiness';
 import { estimateLinesPreview, postCrmDocToCustomerChat, type ChatDocResult } from '@/lib/chat/post-crm-doc';
 import { NO_EMAIL, parseSendChannels, sendOutcomeError } from '@/lib/crm/send-channels';
-import { loadHubInvite, withHubInvite } from '@/lib/email/hub-invite';
+import { loadHubInvite } from '@/lib/email/hub-invite';
+import { withHubInviteForPreview } from '@/lib/email/hub-invite-send';
 import { generateEstimateReviewEmail } from '@/lib/utils/emailTemplates';
 
 /**
@@ -226,7 +227,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const baseUrl = getPublicSiteUrlForEmail(request);
     const locale = request.headers.get('x-next-intl-locale') || 'en';
     const estimateNumber = String(row.display_id ?? row.id.slice(0, 8));
-    const html = withHubInvite(
+    const html = await withHubInviteForPreview(
       generateEstimateReviewEmail({
         businessName,
         brand,
@@ -236,7 +237,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         reviewUrl: `${baseUrl}/${locale}/estimates/view?token=preview`,
         message,
       }),
-      // Preview: the QR picture loads from this app (a sent email carries it inside).
+      // Preview: the QR picture sits inside the HTML (a sent email carries it as an attachment).
       await loadHubInvite(createServiceRoleClient(), row.customer_id, { businessName, baseUrl: request.nextUrl.origin, locale })
     );
     return NextResponse.json({ to, subject: `Estimate #${estimateNumber} from ${businessName}`, html });

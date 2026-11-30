@@ -28,3 +28,17 @@ export async function withHubInviteForSending(html: string, invite: HubInvite | 
     return { html: withHubInvite(html, { ...invite, qrImageUrl: null }) };
   }
 }
+
+/**
+ * The email HTML with the House Pros Hub block for the in-app preview. The QR picture is put
+ * inside the HTML (a data: image): the preview frame is sandboxed, so it cannot load it from a link.
+ */
+export async function withHubInviteForPreview(html: string, invite: HubInvite | null | undefined): Promise<string> {
+  if (!invite) return html;
+  try {
+    const dataUrl = await QRCode.toDataURL(invite.url, { margin: 1, width: 264, errorCorrectionLevel: 'M' });
+    return withHubInvite(html, { ...invite, qrImageUrl: dataUrl });
+  } catch {
+    return withHubInvite(html, { ...invite, qrImageUrl: null });
+  }
+}
