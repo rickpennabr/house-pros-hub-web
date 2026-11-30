@@ -1,5 +1,7 @@
 import { getResendClient, getResendFromEmail } from '@/lib/utils/resend';
 import { brandedEmail, hubEmailBrand } from '@/lib/email/branded-layout';
+import type { HubInvite } from '@/lib/email/hub-invite';
+import { withHubInviteForSending } from '@/lib/email/hub-invite-send';
 import { generateEstimateConfirmationEmail, type EmailTranslations, type EstimateEmailData, generateWelcomeEmail, type WelcomeEmailTranslations, type WelcomeEmailData, generateSetPasswordEmail, type SetPasswordEmailTranslations, generatePasswordResetEmail, type PasswordResetEmailData, generatePasswordChangedEmail, generateIncomingEmailNotification, type IncomingEmailNotificationData, generateNewSignupAdminNotification, type NewSignupAdminNotificationData, generateProEstimateBookingEmail, type ProEstimateBookingEmailData, type ProEstimateBookingEmailTranslations, generateInvoiceEmail, type InvoiceEmailData, generateInvoiceReminderEmail, invoiceReminderSubject, type InvoiceReminderEmailData, generatePaymentReceiptEmail, type PaymentReceiptEmailData, generateStatementEmail, type StatementEmailData, generateEstimateReviewEmail, type EstimateReviewEmailData, generateEstimateApprovedCustomerEmail, generateEstimateApprovedContractorEmail, generateEstimateApprovedAdminEmail, type EstimateApprovedEmailCommon } from '@/lib/utils/emailTemplates';
 import { logger } from '@/lib/utils/logger';
 import { buildVisitIcs } from '@/lib/booking/visitIcs';
@@ -598,18 +600,22 @@ export async function sendInvoiceEmail(
   data: InvoiceEmailData,
   toEmail: string,
   /** A copy (a company's main email when the invoice goes to accounts payable). */
-  ccEmail?: string | null
+  ccEmail?: string | null,
+  /** House Pros Hub block under the email (open it in the Hub, or join). */
+  invite?: HubInvite | null
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const resend = getResendClient();
     const fromEmail = getResendFromEmail();
-    const html = generateInvoiceEmail(data);
+    // House Pros Hub block, its QR code attached inside the email.
+    const { html, attachments } = await withHubInviteForSending(generateInvoiceEmail(data), invite);
     const { data: res, error } = await resend.emails.send({
       from: fromEmail,
       to: toEmail,
       ...(ccEmail ? { cc: ccEmail } : {}),
       subject: `Invoice #${data.invoiceNumber} from ${data.businessName}`,
       html,
+      ...(attachments?.length ? { attachments } : {}),
     });
     if (error) {
       logger.error('Failed to send invoice email', { toEmail, error: error.message }, error as Error);
@@ -629,7 +635,8 @@ export async function sendInvoiceEmail(
 export async function sendInvoiceReminderEmail(
   data: InvoiceReminderEmailData,
   toEmail: string,
-  replyTo?: string | null
+  replyTo?: string | null,
+  invite?: HubInvite | null
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const resend = getResendClient();
@@ -639,7 +646,7 @@ export async function sendInvoiceReminderEmail(
       to: toEmail,
       ...(replyTo ? { replyTo } : {}),
       subject: invoiceReminderSubject(data),
-      html: generateInvoiceReminderEmail(data),
+      ...(await withHubInviteForSending(generateInvoiceReminderEmail(data), invite)),
     });
     if (error) {
       logger.error('Failed to send invoice reminder', { toEmail, error: error.message }, error as Error);
@@ -658,7 +665,8 @@ export async function sendInvoiceReminderEmail(
 export async function sendPaymentReceiptEmail(
   data: PaymentReceiptEmailData,
   toEmail: string,
-  replyTo?: string | null
+  replyTo?: string | null,
+  invite?: HubInvite | null
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const resend = getResendClient();
@@ -668,7 +676,7 @@ export async function sendPaymentReceiptEmail(
       to: toEmail,
       ...(replyTo ? { replyTo } : {}),
       subject: `Payment received for invoice #${data.invoiceNumber} from ${data.businessName}`,
-      html: generatePaymentReceiptEmail(data),
+      ...(await withHubInviteForSending(generatePaymentReceiptEmail(data), invite)),
     });
     if (error) {
       logger.error('Failed to send payment receipt', { toEmail, error: error.message }, error as Error);
@@ -686,7 +694,8 @@ export async function sendPaymentReceiptEmail(
  */
 export async function sendStatementEmail(
   data: StatementEmailData,
-  toEmail: string
+  toEmail: string,
+  invite?: HubInvite | null
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const resend = getResendClient();
@@ -695,7 +704,7 @@ export async function sendStatementEmail(
       from: fromEmail,
       to: toEmail,
       subject: `Statement from ${data.businessName}`,
-      html: generateStatementEmail(data),
+      ...(await withHubInviteForSending(generateStatementEmail(data), invite)),
     });
     if (error) {
       logger.error('Failed to send statement', { toEmail, error: error.message }, error as Error);
@@ -713,17 +722,20 @@ export async function sendStatementEmail(
  */
 export async function sendEstimateReviewEmail(
   data: EstimateReviewEmailData,
-  toEmail: string
+  toEmail: string,
+  invite?: HubInvite | null
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const resend = getResendClient();
     const fromEmail = getResendFromEmail();
-    const html = generateEstimateReviewEmail(data);
+    // House Pros Hub block, its QR code attached inside the email.
+    const { html, attachments } = await withHubInviteForSending(generateEstimateReviewEmail(data), invite);
     const { data: res, error } = await resend.emails.send({
       from: fromEmail,
       to: toEmail,
       subject: `Estimate #${data.estimateNumber} from ${data.businessName}`,
       html,
+      ...(attachments?.length ? { attachments } : {}),
     });
     if (error) {
       logger.error('Failed to send estimate review email', { toEmail, error: error.message }, error as Error);

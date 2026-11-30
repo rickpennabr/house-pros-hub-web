@@ -14,6 +14,7 @@ import { validateCustomerEmail, validateCustomerPhone } from '@/lib/schemas/crm'
 import { Select } from '@/components/ui/Select';
 import { PAYMENT_TERM_OPTIONS } from '@/lib/invoices/invoice-brand';
 import { ContactRolesField } from '@/components/crm/ContactRolesField';
+import { DOCUMENT_FORM_LAYOUT } from '@/lib/constants/documentFormLayout';
 import { ContactAttachments, uploadContactAttachments } from '@/components/crm/ContactAttachments';
 import { ContactPropertiesEditor, PropertyKindPicker, saveDraftProperties, type PropertyDraft } from '@/components/crm/ContactPropertiesEditor';
 import { CONTACT_ADDRESS_NAME } from '@/lib/places/contact-address';
@@ -120,6 +121,7 @@ export function CustomerForm({
   onCancel,
   onSuccess,
   lockedRoleSlug,
+  inModal = false,
 }: {
   mode: 'add' | 'edit';
   initial: Partial<CRMCustomerFormData>;
@@ -127,6 +129,8 @@ export function CustomerForm({
   onSuccess: (created?: { id: string; name: string; phone?: string | null; email?: string | null }) => void;
   /** Fix the contact role (e.g. "customer") so the user cannot pick another. */
   lockedRoleSlug?: string;
+  /** Inside a wide window (like the chat's New estimate): full width, Cancel / Create bar pinned to the bottom. */
+  inModal?: boolean;
 }) {
   const [form, setForm] = useState<CRMCustomerFormData>({ ...emptyForm, ...initial });
   const [roleIds, setRoleIds] = useState<string[]>(initial.roleIds ?? []);
@@ -454,7 +458,7 @@ export function CustomerForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="md:p-0 space-y-4 max-w-4xl md:mx-auto">
+    <form onSubmit={handleSubmit} className={inModal ? 'space-y-4' : 'md:p-0 space-y-4 max-w-4xl md:mx-auto'}>
       {error && (
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-800 text-sm">{error}</div>
       )}
@@ -787,7 +791,7 @@ export function CustomerForm({
         </div>
       </Accordion>
 
-      <div className="flex gap-2 pt-2">
+      <div className={inModal ? `${DOCUMENT_FORM_LAYOUT.actionBar} -mx-2 -mb-2 md:-mx-4 md:-mb-4` : 'flex gap-2 pt-2'}>
         <Button type="button" variant="secondary" size="sm" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>

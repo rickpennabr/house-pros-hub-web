@@ -31,16 +31,26 @@ export async function GET(request: NextRequest) {
         category: params.get('category') || undefined,
         q: params.get('q') || undefined,
         page: Number(params.get('page') || 1),
+        // ProQuote's material picker loads a kind's whole list (brands -> types); searchCatalog caps it at 100.
+        pageSize: Number(params.get('pageSize') || 48),
       },
       createServiceRoleClient()
     );
     const ids = result.items.map((item) => item.id);
     const { data: owned } = ids.length
-      ? await supabase.from('pro_crm_products').select('catalog_item_id').eq('owner_id', user.id).in('catalog_item_id', ids)
+      ? await supabase.from('pro_crm_products').select('catalog_item_id, price_cents').eq('owner_id', user.id).in('catalog_item_id', ids)
       : { data: [] };
     const added = new Set((owned ?? []).map((row) => row.catalog_item_id).filter(Boolean));
+    // The pro's own price for an item they added to their products (Hardscape > Products); ProQuote uses it first.
+    const myPrice = new Map(
+      (owned ?? []).filter((row) => row.catalog_item_id && (row.price_cents ?? 0) > 0).map((row) => [row.catalog_item_id as string, row.price_cents as number])
+    );
     const mine = params.get('mine') === '1' ? await searchOwnProducts(supabase, user.id, params.get('q')) : undefined;
-    return NextResponse.json({ ...result, items: result.items.map((item) => ({ ...item, added: added.has(item.id) })), mine });
+    return NextResponse.json({
+      ...result,
+      items: result.items.map((item) => ({ ...item, added: added.has(item.id), my_price_cents: myPrice.get(item.id) ?? null })),
+      mine,
+    });
   } catch (err) {
     if (err instanceof ProTradesError) return NextResponse.json({ error: err.message }, { status: err.status });
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Could not load the catalog' }, { status: 500 });

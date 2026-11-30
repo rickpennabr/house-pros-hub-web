@@ -50,19 +50,18 @@ function isProductionDeploy(env: SiteEnv): boolean {
 /**
  * Base URL for links sent to customers (invoice and estimate links, reminders, receipts).
  * Order: NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_SITE_URL, then the request's own address.
- * On production a localhost, home-network or *.vercel.app value is skipped, and the last
- * fallback is houseproshub.com, so an email never carries a link the customer can't open.
- * Elsewhere (local dev, previews) the first value found is used, so links point at that copy.
+ * A localhost, home-network or *.vercel.app value is skipped and the last fallback is
+ * houseproshub.com, so an email never carries a link the person can't open on their phone,
+ * even when it is sent from local dev (local and the live site share one database).
+ * To test the links on this computer instead, set EMAIL_LINKS_LOCAL=1 (local dev only).
  */
 export function resolvePublicSiteUrl(requestOrigin?: string | null, env: SiteEnv = process.env): string {
   const candidates = [env.NEXT_PUBLIC_APP_URL, env.NEXT_PUBLIC_SITE_URL, requestOrigin]
     .map((value) => value?.trim())
     .filter((value): value is string => Boolean(value))
     .map(normalizeOriginForEmailLinks);
-  if (isProductionDeploy(env)) {
-    return candidates.find((origin) => !isNonPublicOrigin(origin)) ?? PRODUCTION_SITE_URL;
-  }
-  return candidates[0] ?? PRODUCTION_SITE_URL;
+  if (!isProductionDeploy(env) && env.EMAIL_LINKS_LOCAL === '1') return candidates[0] ?? PRODUCTION_SITE_URL;
+  return candidates.find((origin) => !isNonPublicOrigin(origin)) ?? PRODUCTION_SITE_URL;
 }
 
 /** Public site base URL for links emailed to customers, from an API route. */

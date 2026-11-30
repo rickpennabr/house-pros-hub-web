@@ -38,7 +38,7 @@ export async function GET(
 
     const { data: customer } = await supabase
       .from('pro_crm_customers')
-      .select('first_name, last_name, display_name, company_name, email')
+      .select('first_name, last_name, display_name, company_name, email, portal_user_id')
       .eq('id', row.customer_id)
       .single();
 
@@ -58,6 +58,9 @@ export async function GET(
       maintenanceFrequency: row.maintenance_frequency ?? null,
       signedAt: row.signed_at ?? null,
       signerName: row.signer_name ?? null,
+      customerId: row.customer_id ?? null,
+      /** On the Hub: sending also posts an Approve card in their chat. */
+      chatReady: Boolean(customer?.portal_user_id),
       customer: customer
         ? {
             first_name: customer.first_name,

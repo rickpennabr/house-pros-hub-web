@@ -3,7 +3,9 @@
  * sub-area + services + materials turns into one estimate line.
  */
 
-export type HardscapeKind = 'service' | 'material';
+/** Equipment (dumpster, bobcat, stump grinder…) is billed on its own lines, not inside an area's price. */
+export type HardscapeKind = 'service' | 'material' | 'equipment';
+export const HARDSCAPE_KINDS: readonly HardscapeKind[] = ['service', 'material', 'equipment'];
 
 export interface HardscapeCatalogItem {
   /** Saved row id, or a stable starter key before the pro saves the list. */
@@ -12,6 +14,8 @@ export interface HardscapeCatalogItem {
   name: string;
   unit: string;
   rateCents: number;
+  /** Services only: the ProQuote group it was added to. Empty groups it by its name. */
+  group?: HardscapeServiceGroup | null;
 }
 
 export interface HardscapeArea {
@@ -22,7 +26,7 @@ export interface HardscapeArea {
 }
 
 export const HARDSCAPE_AREAS: HardscapeArea[] = [
-  { key: 'front', label: 'House Front', subareas: ['Driveway', 'Courtyard', 'Walkway', 'Front yard area'] },
+  { key: 'front', label: 'House Front', subareas: ['Driveway', 'Courtyard', 'Walkway', 'Steps', 'Porch', 'RV pad', 'Front yard area'] },
   { key: 'left', label: 'House Left Side', subareas: [] },
   { key: 'right', label: 'House Right Side', subareas: [] },
   { key: 'back', label: 'Backyard', subareas: ['Pool deck', 'Back patio', 'Backyard area'] },
@@ -31,12 +35,15 @@ export const HARDSCAPE_AREAS: HardscapeArea[] = [
 const service = (name: string, dollars: number, unit = 'sq ft'): Omit<HardscapeCatalogItem, 'id'> => ({
   kind: 'service', name, unit, rateCents: Math.round(dollars * 100),
 });
+const equipment = (name: string, dollars: number, unit = 'day'): Omit<HardscapeCatalogItem, 'id'> => ({
+  kind: 'equipment', name, unit, rateCents: Math.round(dollars * 100),
+});
 const material = (name: string, dollars: number, unit = 'sq ft'): Omit<HardscapeCatalogItem, 'id'> => ({
   kind: 'material', name, unit, rateCents: Math.round(dollars * 100),
 });
 
 /**
- * Order services show in ProQuote: installations first, then sealing, prep and removals.
+ * Order services show in ProQuote, within their group (base preparation, installation).
  * Services a pro added themselves come after these, in their own order.
  */
 export const HARDSCAPE_SERVICE_ORDER = [
@@ -44,11 +51,31 @@ export const HARDSCAPE_SERVICE_ORDER = [
   'artificial turf installation',
   'retaining wall installation',
   'pavers sealing',
-  'excavation and grading',
-  'base material',
+  // Base preparation, in job order: tear out, dig and grade, then base.
   'concrete removal',
   'pavers removal',
+  'excavation and grading',
+  'base material',
+  'extra base material',
 ];
+
+export type HardscapeServiceGroup = 'prep' | 'install';
+
+/** ProQuote shows services in two groups, in job order: base preparation, then installation. */
+export const HARDSCAPE_SERVICE_GROUPS: { key: HardscapeServiceGroup; label: string }[] = [
+  { key: 'prep', label: 'Base preparation services' },
+  { key: 'install', label: 'Installation services' },
+];
+
+/**
+ * Base preparation is the ground work before anything goes in: tear-out, digging, grading and base.
+ * Everything else (installs, sealing) is installation. A service the pro added keeps the group it was added to.
+ */
+export function hardscapeServiceGroup(item: { name: string; group?: HardscapeServiceGroup | null }): HardscapeServiceGroup {
+  if (item.group === 'prep' || item.group === 'install') return item.group;
+  const name = item.name;
+  return /remov|demo|tear|excavat|grading|grade|base|compact|clear|haul|dig/i.test(name) ? 'prep' : 'install';
+}
 
 export function sortHardscapeServices<T extends { name: string }>(items: T[]): T[] {
   const rank = (name: string) => {
@@ -79,6 +106,32 @@ export const HARDSCAPE_STARTER: HardscapeCatalogItem[] = [
   material('Edge restraint', 2, 'LF'),
   material('Sealer', 0.4),
 ].map((item, index) => ({ ...item, id: `starter-${index}` }));
+
+/** Common rental equipment, added to every list that has none yet. Placeholder prices the pro edits. */
+export const HARDSCAPE_EQUIPMENT_STARTER: HardscapeCatalogItem[] = [
+  equipment('Dumpster (20 yd)', 450, 'each'),
+  equipment('Bobcat (skid steer)', 350),
+  equipment('Mini excavator', 400),
+  equipment('Stump grinder', 250),
+  equipment('Plate compactor', 90),
+  equipment('Jackhammer', 80),
+  equipment('Concrete saw', 100),
+  equipment('Sod cutter', 100),
+  equipment('Dump trailer haul-off', 250, 'load'),
+].map((item, index) => ({ ...item, id: `starter-eq-${index}` }));
+
+/** Equipment's estimate line: its own name, quantity in its unit (days, loads…) and price. */
+export function equipmentLineItem(item: HardscapeCatalogItem, qty: number, rateCents = item.rateCents) {
+  const count = Math.max(0, qty);
+  return {
+    product_or_service: item.name,
+    description: `Equipment: ${item.name}, ${count} ${item.unit}`,
+    unit: item.unit,
+    qty: count,
+    rate_cents: rateCents,
+    amount_cents: Math.round(count * rateCents),
+  };
+}
 
 /** Services that name the line ("Pavers installation on Driveway"). */
 function isMain(name: string) {

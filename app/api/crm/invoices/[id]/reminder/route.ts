@@ -6,6 +6,17 @@ import { getPublicSiteUrlForEmail } from '@/lib/utils/publicSiteUrl';
 import { buildInvoiceReminder } from '@/lib/invoices/reminder';
 import { generateInvoiceReminderEmail, invoiceReminderSubject } from '@/lib/utils/emailTemplates';
 import { sendInvoiceReminderEmail } from '@/lib/services/emailService';
+import { loadHubInvite, withHubInvite } from '@/lib/email/hub-invite';
+
+/** House Pros Hub block for the reminder's customer (open it in the Hub, or join free). */
+function reminderInvite(request: NextRequest, customerId: string, businessName: string) {
+  return loadHubInvite(createServiceRoleClient(), customerId, {
+    businessName,
+    // Only the preview's QR picture uses it (a sent email carries the picture inside).
+    baseUrl: request.nextUrl.origin,
+    locale: request.headers.get('x-next-intl-locale') || 'en',
+  });
+}
 
 async function build(request: NextRequest, id: string, userId: string, message?: string | null) {
   return buildInvoiceReminder({
@@ -35,7 +46,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({
       to: built.to,
       subject: invoiceReminderSubject(built.email),
-      html: generateInvoiceReminderEmail(built.email),
+      html: withHubInvite(generateInvoiceReminderEmail(built.email), await reminderInvite(request, built.customerId, built.email.businessName)),
       defaultMessage: built.defaultMessage,
       daysOverdue: built.state.daysOverdue,
       dueKind: built.state.kind,
@@ -61,7 +72,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const built = await build(request, id, user.id, message);
     if (!built.ok) return NextResponse.json({ error: built.error }, { status: built.status });
 
-    const sent = await sendInvoiceReminderEmail(built.email, built.to, built.replyTo);
+    const sent = await sendInvoiceReminderEmail(
+      built.email,
+      built.to,
+      built.replyTo,
+      await reminderInvite(request, built.customerId, built.email.businessName)
+    );
     if (!sent.success) return NextResponse.json({ error: sent.error ?? 'Failed to send email' }, { status: 500 });
 
     const supabase = await createClient();

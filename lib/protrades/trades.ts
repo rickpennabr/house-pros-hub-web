@@ -43,6 +43,8 @@ export interface TradeDefinition {
   icon: 'Leaf' | 'BrickWall';
   kinds: TradeKind[];
   tools: TradeTool[];
+  /** The trade's ProQuote page under /[locale]/crm, offered when a pro starts a new estimate. */
+  quotePath?: string;
 }
 
 export const TRADES: Record<TradeSlug, TradeDefinition> = {
@@ -87,6 +89,7 @@ export const TRADES: Record<TradeSlug, TradeDefinition> = {
       { path: '/protrades/hardscape', labelKey: 'tool_hardscapeProducts' },
       { path: '/protrades/hardscape/quote', labelKey: 'tool_hardscapeQuote' },
     ],
+    quotePath: '/protrades/hardscape/quote',
   },
 };
 

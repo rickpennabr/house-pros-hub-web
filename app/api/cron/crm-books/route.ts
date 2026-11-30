@@ -5,6 +5,7 @@ import { sendInvoiceEmail } from '@/lib/services/emailService';
 import { loadInvoiceEmailBranding } from '@/lib/invoices/reminder';
 import { getNextInvoiceNumber } from '@/lib/crm/invoice-number';
 import { dueSoonThrough, nextRecurringDate, statusFromPayments, todayDateKey, type RecurringFrequency } from '@/lib/crm/invoice-books';
+import { loadHubInvite } from '@/lib/email/hub-invite';
 
 const REMINDER_GAP_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -254,7 +255,9 @@ async function emailInvoice(
       viewUrl,
       message: input.message,
     },
-    toEmail
+    toEmail,
+    null,
+    await loadHubInvite(supabase, input.customerId, { businessName: branding.businessName, baseUrl: input.baseUrl, locale: 'en' })
   );
   return emailResult.success;
 }

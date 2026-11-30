@@ -26,8 +26,18 @@ test('production with nothing configured (cron) falls back to the live site', ()
   assert.equal(resolvePublicSiteUrl(null, prod()), PRODUCTION_SITE_URL);
 });
 
-test('local dev keeps localhost links so you can click them', () => {
+test('local dev emails live-site links, so they open on a phone', () => {
   const env = { NEXT_PUBLIC_APP_URL: 'http://localhost:3000' };
+  assert.equal(resolvePublicSiteUrl('http://localhost:3000', env), PRODUCTION_SITE_URL);
+  assert.equal(resolvePublicSiteUrl('http://192.168.1.20:3000', {}), PRODUCTION_SITE_URL);
+});
+
+test('local dev keeps localhost links when EMAIL_LINKS_LOCAL=1', () => {
+  const env = { NEXT_PUBLIC_APP_URL: 'http://localhost:3000', EMAIL_LINKS_LOCAL: '1' };
   assert.equal(resolvePublicSiteUrl('http://localhost:3000', env), 'http://localhost:3000');
-  assert.equal(resolvePublicSiteUrl('http://0.0.0.0:3000', {}), 'http://localhost:3000');
+  assert.equal(resolvePublicSiteUrl('http://0.0.0.0:3000', { EMAIL_LINKS_LOCAL: '1' }), 'http://localhost:3000');
+});
+
+test('production ignores EMAIL_LINKS_LOCAL', () => {
+  assert.equal(resolvePublicSiteUrl('http://localhost:3000', prod({ EMAIL_LINKS_LOCAL: '1' })), PRODUCTION_SITE_URL);
 });

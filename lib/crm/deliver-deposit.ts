@@ -3,6 +3,7 @@ import type { Database } from '@/lib/types/supabase';
 import { sendInvoiceEmail } from '@/lib/services/emailService';
 import { recordInvoiceReceived } from '@/lib/places/timeline';
 import { loadInvoiceEmailBranding } from '@/lib/invoices/reminder';
+import { loadHubInvite } from '@/lib/email/hub-invite';
 
 type Client = SupabaseClient<Database>;
 
@@ -94,7 +95,9 @@ export async function deliverDepositInvoice(
       viewUrl,
       message: DEPOSIT_MESSAGE,
     },
-    toEmail
+    toEmail,
+    null,
+    await loadHubInvite(supabase, invoice.customer_id, { businessName: invoice.business_id ? branding.businessName : businessName, baseUrl: options.baseUrl, locale: options.locale })
   );
   if (!email.success) return { emailed: false, viewUrl, error: email.error };
   return { emailed: true, viewUrl };

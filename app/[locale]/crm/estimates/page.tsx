@@ -50,6 +50,10 @@ import {
 } from '@/lib/crm/estimate-form';
 import { chatReturnWithDoc, safeChatReturnTo } from '@/lib/chat/crm-doc-share';
 import { TitleCount } from '@/components/crm/TitleCount';
+import { SendChannelsSummary } from '@/components/crm/SendChannelsSummary';
+import { EstimateProjectCosts } from '@/components/estimates/EstimateProjectCosts';
+import { DocumentEmailPreview } from '@/components/crm/DocumentEmailPreview';
+import { sentSummary } from '@/lib/crm/send-channels';
 
 const PAGE_SIZE = 25;
 type SortKey = 'created_at' | 'updated_at' | 'status' | 'due_date' | 'amount_cents';
@@ -81,6 +85,8 @@ interface EstimateRow {
   status: string;
   due_date: string | null;
   created_at: string;
+  /** Where it was made: 'proquote_hardscape' for a Hardscape ProQuote, null for the Estimate form. */
+  source?: string | null;
 }
 
 function formatDate(iso: string | null) {
@@ -213,9 +219,14 @@ export default function CRMEstimatesPage() {
   const [sendPreviewLoading, setSendPreviewLoading] = useState(false);
   const [sendPreviewError, setSendPreviewError] = useState<string | null>(null);
   const [sendDialogCustomerEmail, setSendDialogCustomerEmail] = useState<string | null>(null);
+  /** The customer is on the Hub: sending also posts an Approve card in their chat. */
+  const [sendDialogChatReady, setSendDialogChatReady] = useState(false);
+  const sendDialogCanSend = Boolean(sendDialogCustomerEmail) || sendDialogChatReady;
   const [sendMessage, setSendMessage] = useState('');
   const [sendingEstimateId, setSendingEstimateId] = useState<string | null>(null);
   const [sendSuccessMessage, setSendSuccessMessage] = useState<string | null>(null);
+  /** Just created (here or in ProQuote): ask the pro whether to send it now. */
+  const [sendPrompt, setSendPrompt] = useState<{ id: string; customerId: string | null } | null>(null);
 
   const fetchEstimates = useCallback(async () => {
     const isFirst = !hasLoadedOnceRef.current;
@@ -262,12 +273,19 @@ export default function CRMEstimatesPage() {
     if (id) {
       setEditingId(id);
       setViewMode('edit');
+      if (searchParams.get('created') === '1') {
+        setSendPrompt({ id, customerId: null });
+        // Drop the flag so a refresh does not ask again.
+        const params = new URLSearchParams(searchParams.toString());
+        params.delete('created');
+        router.replace(`/${locale}/crm/estimates?${params}`, { scroll: false });
+      }
       return;
     }
     if (searchParams.get('customerId') || searchParams.get('new') === '1') {
       setViewMode('add');
     }
-  }, [searchParams]);
+  }, [searchParams, router, locale]);
 
   useEffect(() => {
     if (viewMode === 'add' || viewMode === 'edit') {
@@ -545,10 +563,12 @@ export default function CRMEstimatesPage() {
         const email =
           typeof d.customer?.email === 'string' && d.customer.email.trim() ? d.customer.email.trim() : null;
         setSendDialogCustomerEmail(email);
+        setSendDialogChatReady(d.chatReady === true);
       })
       .catch((err) => {
         setSendPreviewData(null);
         setSendDialogCustomerEmail(null);
+        setSendDialogChatReady(false);
         setSendPreviewError(err instanceof Error ? err.message : 'Could not load preview.');
       })
       .finally(() => setSendPreviewLoading(false));
@@ -571,11 +591,17 @@ export default function CRMEstimatesPage() {
         const extra = typeof data.details === 'string' ? ` ${data.details}` : '';
         throw new Error(`${base}${extra}`);
       }
+      // The server marks a draft as sent; match the open editor so saving it later keeps "sent".
+      if (editingId === sendDialogEstimateId) {
+        setFormStatus((current) => (current === 'draft' ? 'sent' : current));
+        setEditingData((current) => (current && current.status === 'draft' ? { ...current, status: 'sent' } : current));
+      }
+      fetchEstimates();
       setSendDialogEstimateId(null);
       setSendMessage('');
       setSendDialogStep('preview');
       setSendPreviewData(null);
-      setSendSuccessMessage(`Estimate sent to ${typeof data.sentTo === 'string' ? data.sentTo : 'your customer'}.`);
+      setSendSuccessMessage(sentSummary('Estimate', data));
       fetchEstimates();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send estimate');
@@ -676,6 +702,7 @@ export default function CRMEstimatesPage() {
         router.push(chatReturnWithDoc(chatReturnTo, 'estimate', data.id));
         return;
       }
+      if (typeof data.id === 'string') setSendPrompt({ id: data.id, customerId: formCustomerId || null });
       setViewMode('table');
       setFormCustomerId('');
       setFormPlaceId('');
@@ -1027,7 +1054,20 @@ export default function CRMEstimatesPage() {
               error={null}
               getRowId={(row) => row.id}
               getCellText={estimateCellText}
-              renderCell={(row, columnId) => estimateCellText(row, columnId) || '—'}
+              renderCell={(row, columnId) =>
+                // ProQuote estimates: a red ProQuote tag before the customer, on a light red row.
+                columnId === 'customer' && row.source?.startsWith('proquote') ? (
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="shrink-0 rounded-md border border-red-600 bg-white px-1.5 py-0.5 text-[11px] font-semibold leading-none text-red-700">
+                      ProQuote
+                    </span>
+                    <span className="truncate">{estimateCellText(row, columnId) || '—'}</span>
+                  </span>
+                ) : (
+                  estimateCellText(row, columnId) || '—'
+                )
+              }
+              getRowBackground={(row) => (row.source?.startsWith('proquote') ? '#fef2f2' : null)}
               onRowClick={(row) => { setEditingId(row.id); setViewMode('edit'); }}
               renderActions={(row) => (
                 <button
@@ -1051,6 +1091,39 @@ export default function CRMEstimatesPage() {
                 onDelete: (ids) => setBulkDeleteIds(ids),
                 onCopyAsJson: (rows) => { void navigator.clipboard.writeText(JSON.stringify(rows, null, 2)); },
                 onEdit: (row) => { setEditingId(row.id); setViewMode('edit'); },
+                // The row's ⋮ menu actions, for one selected estimate. Invoice and project only once it is accepted.
+                extra: [
+                  {
+                    id: 'send',
+                    label: (rows) => (rows.length === 1 ? 'Review & Send' : null),
+                    onClick: (rows) => openSendDialog(rows[0].id),
+                    icon: <Send className="h-3.5 w-3.5" />,
+                  },
+                  {
+                    id: 'present',
+                    label: (rows) => (rows.length === 1 ? 'Present on device' : null),
+                    onClick: (rows) => void presentEstimateOnDevice(rows[0].id),
+                    icon: <Tablet className="h-3.5 w-3.5" />,
+                  },
+                  {
+                    id: 'duplicate',
+                    label: (rows) => (rows.length === 1 ? (loadingDuplicateId === rows[0].id ? 'Duplicating…' : 'Duplicate') : null),
+                    onClick: (rows) => { if (loadingDuplicateId !== rows[0].id) void handleDuplicateEstimate(rows[0].id); },
+                    icon: <Copy className="h-3.5 w-3.5" />,
+                  },
+                  {
+                    id: 'invoice',
+                    label: (rows) => (rows.length === 1 && rows[0].status === 'accepted' ? 'Create invoice' : null),
+                    onClick: (rows) => openProgressInvoice(rows[0].id),
+                    icon: <FileCheck className="h-3.5 w-3.5" />,
+                  },
+                  {
+                    id: 'project',
+                    label: (rows) => (rows.length === 1 && rows[0].status === 'accepted' ? 'Convert to project' : null),
+                    onClick: (rows) => handleConvertToProject(rows[0].id),
+                    icon: <FolderPlus className="h-3.5 w-3.5" />,
+                  },
+                ],
               }}
               emptyMessage="No estimates found."
               itemLabel="estimates"
@@ -1259,6 +1332,13 @@ export default function CRMEstimatesPage() {
               }}
             />
           )}
+          {/* ProQuote estimates: the pro's materials, delivery and equipment costs (never on the customer's estimate). */}
+          {viewMode === 'edit' && editingId && editingData !== null && activeEditorView === 'edit' ? (
+            <EstimateProjectCosts
+              estimateId={editingId}
+              estimateCents={formLineItems.reduce((sum, item) => sum + (Number(item.amount_cents) || 0), 0)}
+            />
+          ) : null}
           {viewMode === 'edit' && editingData === null && activeEditorView === 'edit' && <div className="p-12 text-center text-gray-500 text-sm">Loading…</div>}
         </div>
       )}
@@ -1386,6 +1466,42 @@ export default function CRMEstimatesPage() {
         onCreated={(invoiceId) => router.push(`/${locale}/crm/invoices/${invoiceId}`)}
       />
 
+      {sendPrompt && (() => {
+        const promptCustomerId = sendPrompt.customerId ?? (editingId === sendPrompt.id ? editingData?.customerId : null);
+        const promptCustomer = promptCustomerId ? customers.find((c) => c.id === promptCustomerId) : null;
+        const who = promptCustomer ? contactDisplayName(promptCustomer) : 'your customer';
+        return (
+          <Modal isOpen onClose={() => setSendPrompt(null)} showHeader={false} showCloseButton maxWidth="sm">
+            <div className="p-6">
+              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-green-50">
+                <FileCheck className="h-5 w-5 text-green-700" aria-hidden />
+              </div>
+              <h2 className="mb-2 text-xl font-bold text-gray-900">Estimate created</h2>
+              <p className="mb-5 text-sm text-gray-700">
+                It is saved as a draft. Do you want to send it to <strong>{who}</strong> now? It goes by email and to their Hub chat, so they can approve it anywhere. You will see what they get first.
+              </p>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="secondary" size="sm" onClick={() => setSendPrompt(null)}>
+                  Not now
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    const id = sendPrompt.id;
+                    setSendPrompt(null);
+                    openSendDialog(id);
+                  }}
+                >
+                  <Send className="mr-1 h-4 w-4" aria-hidden />
+                  Review & send
+                </Button>
+              </div>
+            </div>
+          </Modal>
+        );
+      })()}
+
       {sendDialogEstimateId && (
         <Modal
           isOpen
@@ -1412,7 +1528,7 @@ export default function CRMEstimatesPage() {
             {sendingEstimateId && (
               <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white/90 rounded-lg min-h-[120px]">
                 <Loader2 className="w-10 h-10 text-gray-900 animate-spin" aria-hidden />
-                <p className="text-sm font-medium text-gray-900">Sending email…</p>
+                <p className="text-sm font-medium text-gray-900">Sending…</p>
                 <p className="text-xs text-gray-500 text-center px-4">Please keep this tab open.</p>
               </div>
             )}
@@ -1420,7 +1536,7 @@ export default function CRMEstimatesPage() {
               <>
                 <h2 className="text-xl font-bold text-gray-900 mb-1">Review & Send</h2>
                 <p className="text-sm text-gray-600 mb-4">
-                  This matches what your customer will see (except they get an Approve button on the live link). When you are ready, continue to add an optional note and send the email.
+                  This matches what your customer will see (except they get an Approve button on the live link). When you are ready, continue to add an optional note and send it by email and Hub chat.
                 </p>
                 {sendPreviewLoading && (
                   <div className="flex flex-col items-center justify-center py-16 gap-3 text-gray-600">
@@ -1432,8 +1548,12 @@ export default function CRMEstimatesPage() {
                   <p className="text-sm text-red-600 mb-4">{sendPreviewError}</p>
                 )}
                 {!sendPreviewLoading && sendPreviewData && (
-                  <div className="mb-4 border border-gray-200 rounded-lg overflow-hidden bg-gray-50">
-                    <CustomerEstimatePreview data={sendPreviewData} variant="preview" />
+                  // The estimate and the email the customer gets, side by side on PC (stacked on phones).
+                  <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,36rem)]">
+                    <div className="border border-gray-200 rounded-lg overflow-hidden bg-gray-50">
+                      <CustomerEstimatePreview data={sendPreviewData} variant="preview" />
+                    </div>
+                    <DocumentEmailPreview previewUrl={`/api/crm/estimates/${sendDialogEstimateId}/send`} />
                   </div>
                 )}
                 <div className="flex flex-wrap justify-end gap-2 pt-2">
@@ -1458,31 +1578,31 @@ export default function CRMEstimatesPage() {
                       Boolean(sendingEstimateId) || sendPreviewLoading || !sendPreviewData || Boolean(sendPreviewError)
                     }
                   >
-                    Continue to email
+                    Continue
                   </Button>
                 </div>
               </>
             )}
             {sendDialogStep === 'compose' && (
               <>
-                <h2 className="text-xl font-bold text-gray-900 mb-2">Email to customer</h2>
-                <p className="text-sm text-gray-600 mb-4">Add an optional message, then confirm to send the secure link.</p>
-                <div className="mb-4 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
-                  <span className="text-gray-500">To </span>
-                  <span className="font-medium text-gray-900 break-all">{sendDialogCustomerEmail || '—'}</span>
-                </div>
-                {!sendDialogCustomerEmail && (
-                  <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 mb-4">
-                    Add an email address on this customer before sending.
-                  </p>
-                )}
+                <h2 className="text-xl font-bold text-gray-900 mb-2">Send to customer</h2>
+                <p className="text-sm text-gray-600 mb-4">It goes out everywhere they can open it, so they can review and approve from email or the Hub app.</p>
+                <SendChannelsSummary
+                  doc="estimate"
+                  email={sendDialogCustomerEmail}
+                  chatReady={sendDialogChatReady}
+                  customerHref={(() => {
+                    const cid = (sendPreviewData as { customerId?: string | null } | null)?.customerId;
+                    return cid ? `/${locale}/crm/customers?open=${cid}` : null;
+                  })()}
+                />
                 <label className="block text-sm font-medium text-gray-700 mb-1">Message (optional)</label>
                 <textarea
                   value={sendMessage}
                   onChange={(e) => setSendMessage(e.target.value)}
                   rows={4}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-black"
-                  placeholder="Add a short message to include in the email."
+                  className="w-full px-3 py-2 border-2 border-black rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-black"
+                  placeholder="Add a short message for the email and the chat."
                   disabled={Boolean(sendingEstimateId)}
                 />
                 <div className="mt-4 flex flex-wrap justify-end gap-2">
@@ -1511,7 +1631,7 @@ export default function CRMEstimatesPage() {
                     variant="primary"
                     size="sm"
                     onClick={() => setSendDialogStep('confirm')}
-                    disabled={Boolean(sendingEstimateId) || !sendDialogCustomerEmail}
+                    disabled={Boolean(sendingEstimateId) || !sendDialogCanSend}
                   >
                     Continue
                   </Button>
@@ -1522,8 +1642,16 @@ export default function CRMEstimatesPage() {
               <>
                 <h2 className="text-xl font-bold text-gray-900 mb-2">Send estimate</h2>
                 <p className="text-sm text-gray-700 mb-4">
-                  Send this estimate now to{' '}
-                  <strong className="break-all">{sendDialogCustomerEmail}</strong>? The customer will receive an email with a link that matches the preview you saw.
+                  Send this estimate now{' '}
+                  {sendDialogCustomerEmail ? (
+                    <>
+                      by email to <strong className="break-all">{sendDialogCustomerEmail}</strong>
+                      {sendDialogChatReady ? ' and in their Hub chat' : ''}
+                    </>
+                  ) : (
+                    'in their Hub chat'
+                  )}
+                  ? They get a link that matches the preview you saw, with an Approve button.
                 </p>
                 <div className="flex flex-wrap justify-end gap-2">
                   <Button
@@ -1538,9 +1666,9 @@ export default function CRMEstimatesPage() {
                     variant="primary"
                     size="sm"
                     onClick={handleSendEstimate}
-                    disabled={Boolean(sendingEstimateId) || !sendDialogCustomerEmail}
+                    disabled={Boolean(sendingEstimateId) || !sendDialogCanSend}
                   >
-                    Send email
+                    Send
                   </Button>
                 </div>
               </>

@@ -9,6 +9,7 @@ import { createServiceRoleClient } from '@/lib/supabase/server';
 import { loadInvoiceEmailBranding } from '@/lib/invoices/reminder';
 import { getOrCreateInvoicePayLink } from '@/lib/invoices/payLink';
 import { getPublicSiteUrlForEmail } from '@/lib/utils/publicSiteUrl';
+import { loadHubInvite } from '@/lib/email/hub-invite';
 
 type Client = SupabaseClient<Database>;
 
@@ -124,7 +125,8 @@ export async function POST(
           viewUrl: links[index]?.url ?? null,
         })),
       },
-      statement.email
+      statement.email,
+      await loadHubInvite(service, id, { businessName: branding?.businessName || statement.businessName, baseUrl, locale })
     );
     if (!result.success) return NextResponse.json({ error: result.error || 'Could not send the statement' }, { status: 500 });
     await logCrmActivity({ ownerId: user.id, customerId: id, kind: 'statement_sent', detail: statement.email });

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { UnitSelect } from '@/components/protrades/UnitSelect';
 
 /** A material from the Hardscape database, with the options and quantity the pro picked. */
 export interface PickedMaterial {
@@ -21,6 +22,10 @@ export interface PickedMaterial {
   options: string;
   qty: number;
   unit: string;
+  /** Price per unit, charged on the estimate as quantity x price. */
+  rateCents?: number;
+  /** Delivery charge for this material, its own estimate line (0 or missing = no delivery). */
+  deliveryCents?: number;
 }
 
 interface CatalogHit {
@@ -31,11 +36,15 @@ interface CatalogHit {
   category: string | null;
   unit: string;
   typical_price_cents: number | null;
+  /** The pro's own price, when they added this item to their products. */
+  my_price_cents?: number | null;
   image_url: string | null;
   specs: { name: string; value: string }[] | null;
   /** "mine" = one of the pro's own CRM products, not in the Hub database. */
   source?: "mine";
 }
+
+const usd = (cents: number) => `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Specs with several values ("Sahara, Mirage, Tuscany") become a choice: color, thickness, size, shape. */
 function choiceSpecs(item: CatalogHit): { name: string; values: string[] }[] {
@@ -62,6 +71,11 @@ export function HardscapeMaterialPicker({
   const [chosen, setChosen] = useState<CatalogHit | null>(null);
   const [optionValues, setOptionValues] = useState<Record<string, string>>({});
   const [qty, setQty] = useState('');
+  /** Price per unit in dollars, from the database or the pro's product when it has one. */
+  const [price, setPrice] = useState('');
+  /** Delivery charge in dollars (optional): its own estimate line. */
+  const [delivery, setDelivery] = useState('');
+  const priceRef = useRef<HTMLInputElement>(null);
   const qtyRef = useRef<HTMLInputElement>(null);
   // "Add material": not in the database yet -> save it to My products and pick it, without leaving the quote.
   const [adding, setAdding] = useState<{ name: string; unit: string; brand: string } | null>(null);
@@ -125,6 +139,9 @@ export function HardscapeMaterialPicker({
     setQuery(item.brand ? `${item.name} · ${item.brand}` : item.name);
     setOptionValues(Object.fromEntries(choiceSpecs(item).map((spec) => [spec.name, spec.values[0]])));
     setQty('');
+    // The pro's own price (Hardscape > Products) first, then the Hub database price.
+    const startCents = (item.my_price_cents ?? 0) > 0 ? item.my_price_cents! : item.typical_price_cents ?? 0;
+    setPrice(startCents > 0 ? (startCents / 100).toFixed(2) : '');
     setTimeout(() => qtyRef.current?.focus(), 0);
   };
 
@@ -133,6 +150,8 @@ export function HardscapeMaterialPicker({
     setQuery('');
     setOptionValues({});
     setQty('');
+    setPrice('');
+    setDelivery('');
   };
 
   const add = () => {
@@ -140,6 +159,11 @@ export function HardscapeMaterialPicker({
     const amount = Number(qty.replace(',', '.'));
     if (!(amount > 0)) {
       qtyRef.current?.focus();
+      return;
+    }
+    const rate = Number(price.replace(',', '.'));
+    if (!(rate > 0)) {
+      priceRef.current?.focus();
       return;
     }
     const options = Object.entries(optionValues).map(([name, value]) => `${name}: ${value}`).join(' · ');
@@ -154,6 +178,8 @@ export function HardscapeMaterialPicker({
         options,
         qty: Math.round(amount * 100) / 100,
         unit: chosen.unit,
+        rateCents: Math.round(rate * 100),
+        deliveryCents: Math.max(0, Math.round((Number(delivery.replace(',', '.')) || 0) * 100)),
       },
     ]);
     reset();
@@ -163,7 +189,7 @@ export function HardscapeMaterialPicker({
 
   return (
     <div className="space-y-3 rounded-lg border border-gray-200 p-3">
-      <p className="text-sm font-semibold text-gray-900">Pick from the Hardscape database or your products</p>
+      <p className="text-sm font-semibold text-gray-900">Add another material</p>
       <div className="relative">
         <TypingSearchInput
           value={query}
@@ -236,7 +262,7 @@ export function HardscapeMaterialPicker({
               ))}
             </div>
           ) : null}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <FormField label={`Estimated quantity (${chosen.unit})`} required>
               <Input
                 ref={qtyRef}
@@ -254,10 +280,39 @@ export function HardscapeMaterialPicker({
                 placeholder="0"
               />
             </FormField>
+            <FormField label={`Price per ${chosen.unit} ($)`} required>
+              <Input
+                ref={priceRef}
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    add();
+                  }
+                }}
+                placeholder="0.00"
+              />
+            </FormField>
+            <FormField label="Delivery ($)">
+              <Input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={delivery}
+                onChange={(e) => setDelivery(e.target.value)}
+                placeholder="No delivery"
+              />
+            </FormField>
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={reset}>Cancel</Button>
-            <Button onClick={add} disabled={!(Number(qty.replace(',', '.')) > 0)}>
+            <Button onClick={add} disabled={!(Number(qty.replace(',', '.')) > 0) || !(Number(price.replace(',', '.')) > 0)}>
               <Plus className="mr-1 h-4 w-4" />
               Add material
             </Button>
@@ -273,7 +328,15 @@ export function HardscapeMaterialPicker({
                 <span className="block truncate font-medium text-gray-900">{item.name}{item.brand ? ` · ${item.brand}` : ''}</span>
                 {item.options ? <span className="block truncate text-xs text-gray-500">{item.options}</span> : null}
               </span>
-              <span className="shrink-0 text-gray-700">{item.qty} {item.unit}</span>
+              <span className="shrink-0 text-right text-gray-700">
+                {item.qty} {item.unit}
+                {item.rateCents ? (
+                  <span className="block text-xs text-gray-500">
+                    × {usd(item.rateCents)} = {usd(Math.round(item.qty * item.rateCents))}
+                  </span>
+                ) : null}
+                {item.deliveryCents ? <span className="block text-xs text-gray-500">+ delivery {usd(item.deliveryCents)}</span> : null}
+              </span>
               <button
                 type="button"
                 onClick={() => onChange(picked.filter((p) => p.key !== item.key))}
@@ -303,11 +366,11 @@ export function HardscapeMaterialPicker({
             <div className="grid grid-cols-2 gap-3">
               <label className="block text-sm font-medium">
                 Unit
-                <Select value={adding.unit} onChange={(e) => setAdding({ ...adding, unit: e.target.value })}>
-                  {['each', 'bag', 'ton', 'yd', 'sq ft', 'LF', 'pallet', 'gal'].map((unit) => (
-                    <option key={unit} value={unit}>{unit}</option>
-                  ))}
-                </Select>
+                <UnitSelect
+                  value={adding.unit}
+                  onChange={(unit) => setAdding({ ...adding, unit })}
+                  units={['each', 'bag', 'ton', 'yd', 'sq ft', 'LF', 'pallet', 'gal']}
+                />
               </label>
               <label className="block text-sm font-medium">
                 Brand (optional)

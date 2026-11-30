@@ -16,6 +16,9 @@ import { pickDocPlaceId } from '@/lib/places/contact-places';
 import { rememberLineDescriptions } from '@/lib/crm/line-descriptions';
 import type { CrmDb } from '@/lib/crm/crm-scope';
 
+/** Where an estimate was made (pro_crm_estimates.source); the Estimate form leaves it empty. */
+const ESTIMATE_SOURCES = ['proquote_hardscape', 'proquote_landscape'] as const;
+
 const VALID_SORT = ['created_at', 'updated_at', 'status', 'due_date', 'amount_cents'] as const;
 
 function getDefaultEstimateValidityDate(days = 30) {
@@ -39,6 +42,8 @@ export async function GET(request: NextRequest) {
     const customerIdFilter = searchParams.get('customerId')?.trim() || '';
     const includeChart = searchParams.get('chart') === '1';
     const timeZone = safeTimeZone(searchParams.get('timeZone'));
+    // ProQuote page, ProQuotes tab: only the estimates made there (migration 199).
+    const sourceFilter = ESTIMATE_SOURCES.find((value) => value === searchParams.get('source')) ?? null;
 
     const supabase = await createClient();
     const orderColumn = VALID_SORT.includes(sortBy) ? sortBy : 'created_at';
@@ -47,8 +52,14 @@ export async function GET(request: NextRequest) {
       .from('pro_crm_estimates')
       .select('status, amount_cents')
       .eq('owner_id', user.id)
+      .match(sourceFilter ? { source: sourceFilter } : {})
       .limit(2000);
-    if (statusError) return NextResponse.json({ error: statusError.message || 'Failed to fetch estimates' }, { status: 500 });
+    if (statusError) {
+      const message = sourceFilter && /source/i.test(statusError.message ?? '')
+        ? 'Run migration 199_estimate_source.sql to list ProQuote estimates.'
+        : statusError.message || 'Failed to fetch estimates';
+      return NextResponse.json({ error: message }, { status: 500 });
+    }
     const statusSummary = summarizeEstimateStatuses(
       (statusRows ?? []).map((row) => ({ status: row.status, amountCents: row.amount_cents }))
     );
@@ -59,6 +70,7 @@ export async function GET(request: NextRequest) {
         .from('pro_crm_estimates')
         .select('status, amount_cents, created_at')
         .eq('owner_id', user.id)
+        .match(sourceFilter ? { source: sourceFilter } : {})
         .limit(2000);
       if (customerIds) chartQuery = chartQuery.in('customer_id', customerIds);
       const { data: chartRows, error: chartError } = await chartQuery;
@@ -85,6 +97,7 @@ export async function GET(request: NextRequest) {
     if (customerIdFilter) {
       query = query.eq('customer_id', customerIdFilter);
     }
+    if (sourceFilter) query = query.eq('source', sourceFilter);
 
     let matchingCustomerIds: string[] | null = null;
     if (search) {
@@ -248,6 +261,7 @@ export async function POST(request: NextRequest) {
     const dueDate = body.validityDate ?? body.dueDate ?? getDefaultEstimateValidityDate();
     const note = body.note?.trim() || null;
     const jobArea = body.jobArea?.trim() || null;
+    const source = ESTIMATE_SOURCES.find((value) => value === rawBody.source) ?? null;
     const agreementKind = body.agreementKind ?? 'project';
     const maintenanceFrequency = agreementKind === 'maintenance' ? body.maintenanceFrequency ?? null : null;
 
@@ -264,6 +278,8 @@ export async function POST(request: NextRequest) {
         due_date: dueDate,
         note,
         job_area: jobArea,
+        // Only for ProQuote estimates, so the Estimate form still saves before migration 199.
+        ...(source ? { source } : {}),
         agreement_kind: agreementKind,
         maintenance_frequency: maintenanceFrequency,
         // Only with a discount, so estimates still save before 159_document_discounts is applied.
@@ -274,6 +290,9 @@ export async function POST(request: NextRequest) {
 
     if (!error) await rememberLineDescriptions(supabase as unknown as CrmDb, user.id, lineItems).catch(() => undefined);
     if (error) {
+      if (source && /source/i.test(error.message ?? '')) {
+        return NextResponse.json({ error: 'Run migration 199_estimate_source.sql to save ProQuote estimates.' }, { status: 500 });
+      }
       const message = isMissingDiscountColumn(error) ? DISCOUNT_MIGRATION_ERROR : error.message || 'Failed to create estimate';
       return NextResponse.json({ error: message }, { status: 500 });
     }

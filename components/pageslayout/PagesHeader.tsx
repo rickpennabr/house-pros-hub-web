@@ -1,6 +1,7 @@
 'use client';
 
 import { ReactNode, useEffect, useRef } from 'react';
+import { useHydrated } from '@/hooks/useHydrated';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
@@ -72,13 +73,17 @@ export default function PageHeader({ children }: PageHeaderProps) {
   const locale = useLocale();
   const headerRef = useRef<HTMLElement>(null);
   const { isAdmin, isAuthenticated, roles } = useAuth();
+  // Ignore the saved session until hydration finishes, so the guest header matches the server.
+  const hydrated = useHydrated();
 
   const isLegalPage = pathname?.includes('/legal');
   const isHomePage = pathname?.includes('/businesslist') || pathname === `/${locale}` || pathname === `/${locale}/`;
   const isSuppliersPage = pathname?.includes('/prosuppliers');
-  const isContractor = roles.includes('contractor');
-  const isPro = isAuthenticated && isHubPro(roles as readonly string[]);
-  const showFreeEstimate = (isHomePage || isSuppliersPage) && !isAdmin && !isContractor;
+  const isContractor = hydrated && roles.includes('contractor');
+  const isPro = hydrated && isAuthenticated && isHubPro(roles as readonly string[]);
+  const signedIn = hydrated && isAuthenticated;
+  const admin = hydrated && isAdmin;
+  const showFreeEstimate = (isHomePage || isSuppliersPage) && !admin && !isContractor;
   /** One logo on every screen. Dark mode does not swap it. */
   const mobileLogoSrc = '/hph-logo-with-pro-bot-mobile.png';
 
@@ -175,7 +180,7 @@ export default function PageHeader({ children }: PageHeaderProps) {
         {/* Right: Actions — fixed h-10 row so all buttons align evenly */}
         <div className="flex items-center justify-end flex-shrink-0 gap-2 h-10 z-[100]">
           {showFreeEstimate && <span className="flex items-center h-10 shrink-0"><FreeEstimateButton /></span>}
-          {!isLegalPage && !isAdmin && (
+          {!isLegalPage && !admin && (
             <>
               {/* Pros don't need the hub phone number in the header. */}
               {!isPro ? <span className="hidden md:flex items-center h-10 shrink-0"><PhoneButton /></span> : null}
@@ -187,7 +192,7 @@ export default function PageHeader({ children }: PageHeaderProps) {
               <QuickRepairCameraLink />
             </span>
           )}
-          {isAuthenticated && !isLegalPage && (
+          {signedIn && !isLegalPage && (
             <span className="flex items-center h-10 shrink-0">
               <HeaderNotificationBell />
             </span>

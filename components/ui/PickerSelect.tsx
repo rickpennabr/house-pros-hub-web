@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown, Plus, Search } from 'lucide-react';
 
 export interface PickerOption {
   value: string;
@@ -24,6 +24,10 @@ interface PickerSelectProps {
   /** Picks an option right away on change (e.g. to scroll to the next step). */
   className?: string;
   'aria-label'?: string;
+  /** Last row of the open list ("Add new customer") for when the one you need is not there. */
+  addNewLabel?: string;
+  /** Called from the add-new row with what was typed in the search, to prefill the new one. */
+  onAddNew?: (typed: string) => void;
 }
 
 const SEARCH_FROM = 7;
@@ -45,6 +49,8 @@ export function PickerSelect({
   searchPlaceholder: _searchPlaceholder,
   className = '',
   'aria-label': ariaLabel,
+  addNewLabel,
+  onAddNew,
 }: PickerSelectProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -174,6 +180,22 @@ export function PickerSelect({
               })
             )}
           </ul>
+          {onAddNew && addNewLabel ? (
+            <button
+              type="button"
+              onClick={() => {
+                const typed = query.trim();
+                setOpen(false);
+                setQuery('');
+                searchRef.current?.blur();
+                onAddNew(typed);
+              }}
+              className="flex w-full items-center gap-2 border-t-2 border-black bg-white px-3 py-2.5 text-left text-sm font-semibold text-gray-900 hover:bg-gray-50"
+            >
+              <Plus className="h-4 w-4 shrink-0 text-red-600" aria-hidden />
+              {addNewLabel}
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

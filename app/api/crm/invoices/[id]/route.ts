@@ -46,7 +46,7 @@ export async function GET(
 
     const { data: customer } = await supabase
       .from('pro_crm_customers')
-      .select('id, first_name, last_name, display_name, company_name, email, billing_address_street_1, billing_address_street_2, billing_address_city, billing_address_state, billing_address_zip_code, billing_address_country, street_address, city, state, zip_code')
+      .select('id, first_name, last_name, display_name, company_name, email, billing_address_street_1, billing_address_street_2, billing_address_city, billing_address_state, billing_address_zip_code, billing_address_country, street_address, city, state, zip_code, portal_user_id')
       .eq('id', row.customer_id)
       .single();
 
@@ -175,6 +175,8 @@ export async function GET(
       updatedAt: row.updated_at,
       themeColorHex,
       customerEmail: (customer as { email?: string | null } | null)?.email ?? null,
+      /** On the Hub: sending also posts a Pay card in their chat. */
+      chatReady: Boolean((customer as { portal_user_id?: string | null } | null)?.portal_user_id),
       customer: customer
         ? {
             first_name: customer.first_name,

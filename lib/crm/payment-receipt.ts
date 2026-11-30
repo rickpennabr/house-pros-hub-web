@@ -1,6 +1,7 @@
 import { createServiceRoleClient } from '@/lib/supabase/server';
 import { sendPaymentReceiptEmail } from '@/lib/services/emailService';
 import { loadInvoiceEmailBranding } from '@/lib/invoices/reminder';
+import { loadHubInvite } from '@/lib/email/hub-invite';
 
 export type ReceiptResult = 'sent' | 'skipped' | 'failed';
 
@@ -63,7 +64,8 @@ export async function emailPaymentReceipt(input: {
         viewUrl,
       },
       toEmail,
-      branding.businessEmail
+      branding.businessEmail,
+      await loadHubInvite(supabase, input.customerId, { businessName: branding.businessName, baseUrl: input.baseUrl, locale: input.locale })
     );
     return result.success ? 'sent' : 'failed';
   } catch {

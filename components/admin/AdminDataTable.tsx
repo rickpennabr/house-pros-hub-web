@@ -134,6 +134,8 @@ export interface AdminDataTableProps<T> {
   tableLayoutMinWidth?: number;
   /** Shorter rows: 2px of vertical padding. Long text still ends in an ellipsis. */
   compactRows?: boolean;
+  /** Background color for a row's cells (e.g. ProQuote estimates); selection colors still win. */
+  getRowBackground?: (row: T) => string | null | undefined;
 }
 
 function downloadTextFile(filename: string, contents: string, type: string) {
@@ -187,6 +189,7 @@ export function AdminDataTable<T>({
   minColumnWidth = MIN_COLUMN_WIDTH,
   tableLayoutMinWidth = 600,
   compactRows = true,
+  getRowBackground,
 }: AdminDataTableProps<T>) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const searchFormRef = useRef<HTMLFormElement>(null);
@@ -1197,7 +1200,7 @@ export function AdminDataTable<T>({
                       <tr
                         key={rowId}
                         data-row-id={rowId}
-                        className={`h-9 border-b border-gray-200 ${rowChecked ? 'bg-neutral-100' : ''} ${rowDragging ? 'outline outline-2 outline-black' : ''}`}
+                        className={`h-9 border-b border-gray-300 ${rowChecked ? 'bg-neutral-100' : ''} ${rowDragging ? 'outline outline-2 outline-black' : ''}`}
                         style={{ height: 36 }}
                       >
                         {displayColumns.map((col) => {
@@ -1353,7 +1356,7 @@ export function AdminDataTable<T>({
                           const isActive = activeCell?.rowIndex === rowIndex && activeCell.columnId === col.id;
                           const inRange = isHubCellInRange(rowIndex, col.id, selectionRange);
                           const columnSelected = selectedColumnId === col.id;
-                          const bg = isActive ? '#e5e5e5' : inRange || rowChecked ? '#f5f5f5' : columnSelected ? '#fafafa' : '#fff';
+                          const bg = isActive ? '#e5e5e5' : inRange || rowChecked ? '#f5f5f5' : columnSelected ? '#fafafa' : getRowBackground?.(row) || '#fff';
                           return (
                             <td
                               key={col.id}

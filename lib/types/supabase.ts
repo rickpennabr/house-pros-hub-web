@@ -2144,6 +2144,7 @@ export interface Database {
           due_date: string | null;
           note: string | null;
           job_area: string | null;
+          source: string | null;
           agreement_kind:
             | 'project'
             | 'maintenance'
@@ -2181,6 +2182,7 @@ export interface Database {
           due_date?: string | null;
           note?: string | null;
           job_area?: string | null;
+          source?: string | null;
           agreement_kind?:
             | 'project'
             | 'maintenance'
@@ -2218,6 +2220,7 @@ export interface Database {
           due_date?: string | null;
           note?: string | null;
           job_area?: string | null;
+          source?: string | null;
           agreement_kind?:
             | 'project'
             | 'maintenance'

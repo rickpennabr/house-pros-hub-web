@@ -27,3 +27,7 @@ The mobile bottom menu is `BusinessListMobileBottomBar` (`components/pageslayout
 ## Pickers
 
 Lists of people, places or things (customers, suppliers, properties, projects, estimates, vehicles, crew, tools) use `PickerSelect` (`components/ui/PickerSelect.tsx`): the Hub's own list with a search bar when long, a second line per row, always inside the screen. A customer's properties use `ContactPropertySelect`. Short fixed choices (unit, status, terms, days) use `Select` (`components/ui/Select.tsx`). Never a bare `<select>`, and never `Select` over a data list. Full rule: `.cursor/rules/component-styling/pickers.md`.
+
+## Step flows
+
+In a step-by-step builder (numbered step cards, like ProQuote), a step that takes one choice folds as soon as the choice is made: its title stays with a check and the pick beside it, the next step opens, and tapping the title opens it again. Steps that take several choices (services, materials) stay open until the user moves on. A step that also asks a follow-up (a customer's property when they have several) folds after that follow-up. Starting a new item opens its steps again. Reference: `goToStep(next, done)` in `components/protrades/HardscapeProQuote.tsx`.

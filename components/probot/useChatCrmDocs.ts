@@ -104,6 +104,21 @@ export function useChatCrmDocs({
         sent = await sendAdminReply(body);
       }
       if (!sent) throw new Error(t('crmDocShareFailed'));
+      // The chat card is out; an email copy follows so the customer can also approve or pay from their inbox.
+      // A customer with no email just gets the chat card.
+      const emailPath = doc.estimateShare
+        ? `estimates/${encodeURIComponent(doc.estimateShare.estimateId)}`
+        : doc.invoiceShare
+          ? `invoices/${encodeURIComponent(doc.invoiceShare.invoiceId)}`
+          : null;
+      if (emailPath) {
+        void fetch(`/api/crm/${emailPath}/send`, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ channels: ['email'] }),
+        }).catch(() => undefined);
+      }
     },
     [sendAdminReply, t]
   );

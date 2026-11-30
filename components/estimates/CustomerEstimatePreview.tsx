@@ -239,8 +239,9 @@ export function CustomerEstimatePreview({
                 <span>Subtotal</span>
                 <span>{formatAmount(discountShown.subtotalCents)}</span>
               </div>
-              <div className="flex justify-between text-gray-600">
-                <span>Discount</span>
+              <div className="flex justify-between font-semibold text-green-700">
+                {/* The percent off the subtotal: "(5%)"; a dollar discount shows its percent too. */}
+                <span>New customer discount ({Number(((discountShown.discountCents / discountShown.subtotalCents) * 100).toFixed(2))}%)</span>
                 <span>-{formatAmount(discountShown.discountCents)}</span>
               </div>
               <div className="flex justify-between border-t-2 border-black pt-1 font-bold">

@@ -12,6 +12,8 @@ import { CRMSearchField } from '@/components/crm/CRMSearchField';
 import { PlantIdentifierModal } from '@/components/ai/PlantIdentifierModal';
 import { KindIcon } from '@/components/protrades/KindIcon';
 import { TRADES, type TradeSlug } from '@/lib/protrades/trades';
+import { loadKind, MaterialPickerModal } from '@/components/protrades/HardscapeMainMaterial';
+import { matchMaterialVariants, variantLabel } from '@/lib/protrades/material-search';
 
 interface CatalogItem {
   id: string;
@@ -27,6 +29,14 @@ interface CatalogItem {
   typical_price_cents: number | null;
   specs: { name: string; value: string }[] | null;
   added: boolean;
+  collection?: string | null;
+}
+
+/** A search result on the hardscape list: the product and the variation the typed words picked. */
+interface VariantHit {
+  item: CatalogItem;
+  thickness: string | null;
+  color: string | null;
 }
 
 const PAGE_SIZE = 48;
@@ -54,6 +64,12 @@ export function TradeCatalogBrowser({ trade }: { trade: TradeSlug }) {
   const [addError, setAddError] = useState<string | null>(null);
   const [identifyOpen, setIdentifyOpen] = useState(false);
   const request = useRef(0);
+  // Hardscape: typing searches word by word with variations ("holland 45mm"), like ProQuote.
+  const variantSearch = trade === 'hardscape' && debounced.trim().length >= 2;
+  const [hits, setHits] = useState<VariantHit[]>([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  /** The variation picked from the search or Pick material, shown on the item window. */
+  const [openVariant, setOpenVariant] = useState('');
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(query), 300);
@@ -64,6 +80,22 @@ export function TradeCatalogBrowser({ trade }: { trade: TradeSlug }) {
     const id = ++request.current;
     setLoading(true);
     setError(null);
+    if (variantSearch) {
+      // The whole hardscape list (loaded once), filtered like the chips, then matched word by word.
+      try {
+        const all = (await loadKind(kind || undefined)) as unknown as CatalogItem[];
+        if (id !== request.current) return;
+        const filtered = all.filter(
+          (item) => (!collection || item.collection === collection) && (!category || item.category === category)
+        );
+        setHits(matchMaterialVariants(filtered, debounced, 60));
+      } catch (err) {
+        if (id === request.current) setError(err instanceof Error ? err.message : t('loadFailed'));
+      } finally {
+        if (id === request.current) setLoading(false);
+      }
+      return;
+    }
     const params = new URLSearchParams({ trade, page: String(page) });
     if (kind) params.set('kind', kind);
     if (trade === 'hardscape' && collection) params.set('collection', collection);
@@ -82,14 +114,15 @@ export function TradeCatalogBrowser({ trade }: { trade: TradeSlug }) {
     } finally {
       if (id === request.current) setLoading(false);
     }
-  }, [trade, kind, collection, category, debounced, page, t]);
+  }, [trade, kind, collection, category, debounced, page, t, variantSearch]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
   }, [load]);
 
-  const openItem = (item: CatalogItem) => {
+  const openItem = (item: CatalogItem, variant = '') => {
+    setOpenVariant(variant);
     setOpen(item);
     setPrice(item.typical_price_cents ? (item.typical_price_cents / 100).toFixed(2) : '');
     setAddError(null);
@@ -110,6 +143,7 @@ export function TradeCatalogBrowser({ trade }: { trade: TradeSlug }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || t('addFailed'));
       setItems((current) => current.map((item) => (item.id === open.id ? { ...item, added: true } : item)));
+      setHits((current) => current.map((hit) => (hit.item.id === open.id ? { ...hit, item: { ...hit.item, added: true } } : hit)));
       setOpen((current) => (current ? { ...current, added: true } : current));
     } catch (err) {
       setAddError(err instanceof Error ? err.message : t('addFailed'));
@@ -159,6 +193,11 @@ export function TradeCatalogBrowser({ trade }: { trade: TradeSlug }) {
               </span>
               <span className="text-[10px] font-bold leading-none text-black">PlantCam</span>
             </button>
+          ) : trade === 'hardscape' ? (
+            // Beside the search: Brand -> Type -> Thickness -> Color, like ProQuote.
+            <Button type="button" className="h-11 shrink-0" onClick={() => setPickerOpen(true)}>
+              Pick material
+            </Button>
           ) : undefined
         }
       />
@@ -210,15 +249,15 @@ export function TradeCatalogBrowser({ trade }: { trade: TradeSlug }) {
       {error ? <p className="rounded-lg border-2 border-red-600 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
       {loading ? (
         <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
-      ) : items.length === 0 && !error ? (
+      ) : (variantSearch ? hits.length === 0 : items.length === 0) && !error ? (
         <p className="py-8 text-center text-sm text-gray-500">{t('noResults')}</p>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {items.map((item) => (
+          {(variantSearch ? hits : items.map((item) => ({ item, thickness: null, color: null }))).map(({ item, thickness, color: paint }) => (
             <button
-              key={item.id}
+              key={`${item.id}-${thickness ?? ''}-${paint ?? ''}`}
               type="button"
-              onClick={() => openItem(item)}
+              onClick={() => openItem(item, variantLabel({ thickness, color: paint }))}
               className="group flex cursor-pointer gap-3 rounded-lg border-2 border-black bg-white p-3 text-left hover:bg-gray-50"
             >
               <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-black/15 bg-gray-50">
@@ -234,6 +273,9 @@ export function TradeCatalogBrowser({ trade }: { trade: TradeSlug }) {
                 <span className="block truncate text-xs text-gray-600">
                   {item.scientific_name ? <i>{item.scientific_name}</i> : item.brand || t(`kind_${item.kind}`)}
                 </span>
+                {thickness || paint ? (
+                  <span className="block truncate text-xs font-semibold text-gray-900">{variantLabel({ thickness, color: paint })}</span>
+                ) : null}
                 <span className="mt-1 flex flex-wrap items-center gap-1">
                   {item.category ? <span className="rounded-md border border-gray-300 px-1.5 py-0.5 text-[11px] text-gray-700">{item.category}</span> : null}
                   {item.added ? (
@@ -249,7 +291,7 @@ export function TradeCatalogBrowser({ trade }: { trade: TradeSlug }) {
         </div>
       )}
 
-      {pages > 1 ? (
+      {pages > 1 && !variantSearch ? (
         <div className="flex items-center justify-center gap-3 text-sm">
           <Button type="button" variant="secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
             {t('prev')}
@@ -276,6 +318,7 @@ export function TradeCatalogBrowser({ trade }: { trade: TradeSlug }) {
               <div className="min-w-0 space-y-1">
                 {open.scientific_name ? <p className="italic text-gray-700">{open.scientific_name}</p> : null}
                 {open.brand ? <p className="text-sm font-semibold">{open.brand}</p> : null}
+                {openVariant ? <p className="text-sm text-gray-900">Picked: {openVariant}</p> : null}
                 <p className="text-xs text-gray-600">
                   {[t(`kind_${open.kind}`), open.category, t('soldBy', { unit: open.unit })].filter(Boolean).join(' · ')}
                 </p>
@@ -323,6 +366,17 @@ export function TradeCatalogBrowser({ trade }: { trade: TradeSlug }) {
             {addError ? <p className="text-sm text-red-600">{addError}</p> : null}
           </div>
         </Modal>
+      ) : null}
+
+      {pickerOpen ? (
+        <MaterialPickerModal
+          kind={kind || undefined}
+          onClose={() => setPickerOpen(false)}
+          onPickVariant={(item, thickness, color) => {
+            setPickerOpen(false);
+            openItem(item as unknown as CatalogItem, variantLabel({ thickness: thickness || null, color: color || null }));
+          }}
+        />
       ) : null}
 
       {trade === 'landscape' ? (

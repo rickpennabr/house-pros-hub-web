@@ -19,8 +19,11 @@ import { InvoiceEditPanel } from '@/components/invoices/InvoiceEditPanel';
 import { InvoiceCompanyEditor } from '@/components/invoices/InvoiceCompanyEditor';
 import { InvoiceLedger, type LedgerEvent, type LedgerPayment } from '@/components/crm/InvoiceLedger';
 import type { ProInvoiceStatus } from '@/lib/crm/invoice-books';
+import { SendChannelsSummary } from '@/components/crm/SendChannelsSummary';
+import { sentSummary } from '@/lib/crm/send-channels';
 import type { InvoiceTemplateInvoice, InvoiceTemplateCustomer, InvoiceTemplateBusiness } from '@/components/invoices/InvoiceTemplate';
 import type { CompanyDisplayOverride } from '@/lib/invoices/companyDisplay';
+import { DocumentEmailPreview } from '@/components/crm/DocumentEmailPreview';
 
 export default function CRMInvoiceDetailPage() {
   const params = useParams();
@@ -33,6 +36,7 @@ export default function CRMInvoiceDetailPage() {
   const [sendMessage, setSendMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [sentNotice, setSentNotice] = useState<string | null>(null);
   const [linkNote, setLinkNote] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
   const [presenting, setPresenting] = useState(false);
@@ -53,6 +57,9 @@ export default function CRMInvoiceDetailPage() {
     business: InvoiceTemplateBusiness | null;
     themeColorHex: string;
     customerEmail: string | null;
+    /** On the Hub: sending also posts a Pay card in their chat. */
+    chatReady: boolean;
+    customerId: string | null;
     attachments: { id: string; fileName: string; url: string; fileSizeBytes: number; contentType: string }[];
     payments: LedgerPayment[];
     events: LedgerEvent[];
@@ -87,6 +94,8 @@ export default function CRMInvoiceDetailPage() {
           business: res.business,
           themeColorHex: themeColor,
           customerEmail: typeof res.customerEmail === 'string' ? res.customerEmail : null,
+          chatReady: res.chatReady === true,
+          customerId: typeof res.customerId === 'string' ? res.customerId : null,
           attachments: res.attachments ?? [],
           payments: res.payments ?? [],
           events: res.events ?? [],
@@ -183,6 +192,7 @@ export default function CRMInvoiceDetailPage() {
         amount_cents: resData.amountCents ?? data.invoice.amount_cents,
       },
       customerEmail: typeof resData.customerEmail === 'string' ? resData.customerEmail : data.customerEmail,
+      chatReady: typeof resData.chatReady === 'boolean' ? resData.chatReady : data.chatReady,
       attachments: resData.attachments ?? data.attachments,
       payments: resData.payments ?? data.payments,
       events: resData.events ?? data.events,
@@ -245,6 +255,7 @@ export default function CRMInvoiceDetailPage() {
       const result = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(result.error || 'Failed to send');
       setSendOpen(false);
+      setSentNotice(sentSummary('Invoice', result));
       setSendMessage('');
       setSendDialogStep('preview');
       if (data && data.invoice.status === 'draft') {
@@ -291,7 +302,8 @@ export default function CRMInvoiceDetailPage() {
     );
   }
 
-  const { invoice, customer, business, themeColorHex, attachments, customerEmail, payments, events } = data;
+  const { invoice, customer, business, themeColorHex, attachments, customerEmail, chatReady, payments, events } = data;
+  const canSend = Boolean(customerEmail) || chatReady;
   const dueState = invoiceDueState(invoice);
   const displayCustomer: InvoiceTemplateCustomer = customer ?? {
     first_name: '',
@@ -487,48 +499,49 @@ export default function CRMInvoiceDetailPage() {
             <>
               <h2 className="text-xl font-bold text-gray-900 mb-1">Review & Send</h2>
               <p className="text-sm text-gray-600 mb-4">
-                This matches what your customer sees on the public invoice link. Continue to add an optional message and send the email.
+                This matches what your customer sees on the public invoice link. Continue to add an optional message and send it by email and Hub chat.
               </p>
               <div className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 <strong>Customer preview</strong> — Same layout as the link they receive by email.
               </div>
-              <div className="mb-4 border border-gray-200 rounded-lg overflow-hidden bg-white">
-                <InvoiceTemplate
-                  invoice={invoice}
-                  customer={displayCustomer}
-                  business={displayBusiness}
-                  themeColor={themeColorHex}
-                  forPrint={false}
-                />
+              {/* The invoice and the email the customer gets, side by side on PC (stacked on phones). */}
+              <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,36rem)]">
+                <div className="border border-gray-200 rounded-lg overflow-hidden bg-white">
+                  <InvoiceTemplate
+                    invoice={invoice}
+                    customer={displayCustomer}
+                    business={displayBusiness}
+                    themeColor={themeColorHex}
+                    forPrint={false}
+                  />
+                </div>
+                <DocumentEmailPreview previewUrl={`/api/crm/invoices/${id}/send`} />
               </div>
               <div className="flex flex-wrap justify-end gap-2">
                 <Button variant="secondary" size="sm" onClick={() => setSendOpen(false)} disabled={sending}>
                   Cancel
                 </Button>
                 <Button variant="primary" size="sm" onClick={() => setSendDialogStep('compose')} disabled={sending}>
-                  Continue to email
+                  Continue
                 </Button>
               </div>
             </>
           )}
           {sendDialogStep === 'compose' && (
             <>
-              <h2 className="text-xl font-bold text-gray-900 mb-2">Email to customer</h2>
-              <p className="text-sm text-gray-600 mb-4">Optional note included in the email with the view link.</p>
-              <div className="mb-4 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
-                <span className="text-gray-500">To </span>
-                <span className="font-medium text-gray-900 break-all">{customerEmail || '—'}</span>
-              </div>
-              {!customerEmail && (
-                <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 mb-4">
-                  Add an email address on this customer before sending.
-                </p>
-              )}
+              <h2 className="text-xl font-bold text-gray-900 mb-2">Send to customer</h2>
+              <p className="text-sm text-gray-600 mb-4">It goes out everywhere they can open it, so they can check and pay from email or the Hub app.</p>
+              <SendChannelsSummary
+                doc="invoice"
+                email={customerEmail}
+                chatReady={chatReady}
+                customerHref={data.customerId ? `/${locale}/crm/customers?open=${data.customerId}` : null}
+              />
               <label className="block text-sm font-medium text-gray-700 mb-1">Optional message</label>
               <Input
                 value={sendMessage}
                 onChange={(e) => setSendMessage(e.target.value)}
-                placeholder="Add a short message to the email..."
+                placeholder="Add a short message for the email and the chat..."
                 className="mb-4"
                 disabled={sending}
               />
@@ -544,7 +557,7 @@ export default function CRMInvoiceDetailPage() {
                   variant="primary"
                   size="sm"
                   onClick={() => setSendDialogStep('confirm')}
-                  disabled={sending || !customerEmail}
+                  disabled={sending || !canSend}
                 >
                   Continue
                 </Button>
@@ -555,21 +568,39 @@ export default function CRMInvoiceDetailPage() {
             <>
               <h2 className="text-xl font-bold text-gray-900 mb-2">Send invoice</h2>
               <p className="text-sm text-gray-700 mb-4">
-                Send this invoice now to <strong className="break-all">{customerEmail}</strong>? The customer will receive an email with a link that matches the preview you saw.
+                Send this invoice now{' '}
+                {customerEmail ? (
+                  <>
+                    by email to <strong className="break-all">{customerEmail}</strong>
+                    {chatReady ? ' and in their Hub chat' : ''}
+                  </>
+                ) : (
+                  'in their Hub chat'
+                )}
+                ? They get a link that matches the preview you saw, with a Pay button.
               </p>
               {sendError && <p className="text-red-600 text-sm mb-4">{sendError}</p>}
               <div className="flex flex-wrap justify-end gap-2">
                 <Button variant="secondary" size="sm" onClick={() => setSendDialogStep('compose')} disabled={sending}>
                   Back
                 </Button>
-                <Button variant="primary" size="sm" onClick={handleSendInvoice} disabled={sending || !customerEmail}>
-                  {sending ? 'Sending…' : 'Send email'}
+                <Button variant="primary" size="sm" onClick={handleSendInvoice} disabled={sending || !canSend}>
+                  {sending ? 'Sending…' : 'Send'}
                 </Button>
               </div>
             </>
           )}
         </div>
       </Modal>
+
+      {sentNotice ? (
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-2 rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-900">
+          <span>{sentNotice}</span>
+          <button type="button" className="shrink-0 cursor-pointer font-medium text-green-800 underline" onClick={() => setSentNotice(null)}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
 
       <div className="w-full">
         <InvoiceViewTabs
