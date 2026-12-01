@@ -11,6 +11,7 @@ const DONE_TEXT: Record<ChatProAction['kind'], string> = {
   mark_invoice_paid: 'Payment recorded',
   schedule_visit: 'Added to your calendar',
   log_hours: 'Hours logged',
+  add_plant: 'Plant added',
 };
 
 /**

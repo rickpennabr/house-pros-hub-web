@@ -310,6 +310,8 @@ export async function recordRepairRequestedPlaceEvent(params: {
   description?: string | null;
   photoCount?: number;
   occurredAt?: string | null;
+  /** Timeline title. Default "Repair requested" (Quick FIX); ProBot uses "Estimate requested" for other work. */
+  title?: string;
 }): Promise<string[]> {
   try {
     const split = splitUnit((params.street ?? '').trim());
@@ -349,7 +351,7 @@ export async function recordRepairRequestedPlaceEvent(params: {
         placeId,
         kind: 'repair_requested',
         fallbackKind: 'place_updated',
-        title: 'Repair requested',
+        title: params.title ?? 'Repair requested',
         detail,
         occurredAt: params.occurredAt,
         proName: 'House Pros Hub',

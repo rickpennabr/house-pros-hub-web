@@ -61,6 +61,16 @@ export default function ProAgentCards({ payload, canConfirm, confirming, onConfi
               .filter(Boolean)
               .join(' · ')}
           </p>
+          {summary.description ? <p className="mt-1 text-sm text-gray-700">{summary.description}</p> : null}
+          {summary.photos && summary.photos.length > 0 ? (
+            // The chat photos that go with the request, like Quick FIX.
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {summary.photos.map((url) => (
+                // eslint-disable-next-line @next/next/no-img-element -- chat attachment links, any size
+                <img key={url} src={url} alt="" className="h-14 w-14 rounded-lg border-2 border-black object-cover" />
+              ))}
+            </div>
+          ) : null}
           {payload.confirmed ? (
             <p className="mt-2 text-xs font-medium text-gray-600">{t('estimateSent')}</p>
           ) : canConfirm ? (

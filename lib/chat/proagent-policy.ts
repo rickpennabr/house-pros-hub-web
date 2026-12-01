@@ -39,6 +39,8 @@ export function estimateSummary(data: Record<string, unknown>): ProAgentEstimate
     budgetRange: typeof data.budgetRange === 'string' ? data.budgetRange : '',
     timeline: typeof data.timeline === 'string' ? data.timeline : '',
     projectType: typeof data.projectType === 'string' ? data.projectType : '',
+    description: typeof data.projectDescription === 'string' ? data.projectDescription : '',
+    photos: asStringArray(data.projectImages),
   };
 }
 
@@ -87,6 +89,9 @@ function asSummary(value: unknown): ProAgentEstimateSummary | null {
     budgetRange: typeof row.budgetRange === 'string' ? row.budgetRange : '',
     timeline: typeof row.timeline === 'string' ? row.timeline : '',
     projectType: typeof row.projectType === 'string' ? row.projectType : '',
+    description: typeof row.description === 'string' ? row.description : '',
+    // Shown as pictures: secure links only.
+    photos: asStringArray(row.photos).filter((url) => url.startsWith('https://')).slice(0, 5),
   };
 }
 
@@ -230,7 +235,7 @@ export function parseAgentPayload(value: unknown): ProAgentPayload | null {
   if (row.feedback === 'up' || row.feedback === 'down') payload.feedback = row.feedback;
   if (row.proAction && typeof row.proAction === 'object') {
     const action = row.proAction as Record<string, unknown>;
-    const kinds = ['remind_invoice', 'mark_invoice_paid', 'schedule_visit', 'log_hours'] as const;
+    const kinds = ['remind_invoice', 'mark_invoice_paid', 'schedule_visit', 'log_hours', 'add_plant'] as const;
     const kind = kinds.find((value) => value === action.kind);
     if (kind && typeof action.url === 'string' && action.url.startsWith('/api/crm/')) {
       payload.proAction = {
@@ -247,7 +252,7 @@ export function parseAgentPayload(value: unknown): ProAgentPayload | null {
   if (Array.isArray(row.links)) {
     const links = row.links
       .filter((item): item is { label: string; href: string } =>
-        Boolean(item) && typeof item.label === 'string' && typeof item.href === 'string' && /^\/crm\/[\w/-]+$/.test(item.href))
+        Boolean(item) && typeof item.label === 'string' && typeof item.href === 'string' && /^\/crm\/[\w/-]+(\?q=[\w%.~*!()+-]{1,240})?$/.test(item.href))
       .slice(0, 3);
     if (links.length) payload.links = links.map((item) => ({ label: item.label.slice(0, 80), href: item.href }));
   }

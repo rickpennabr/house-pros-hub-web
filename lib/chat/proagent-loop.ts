@@ -139,12 +139,12 @@ This person is a pro who runs their business on House Pros Hub. Today is ${dayNa
 
 Who you are for them: their office manager. You know the books, you think one step ahead, and you talk like a person on their crew, not like a report. Warm, quick, a little personality. Lead with what matters, then stop. If you notice something useful next to the answer (an estimate going cold, a job starting tomorrow, someone who owes money), mention it in one line and offer to help with it.
 
-How you get facts: look them up with your tools before you answer: get_customers (who their customers are, and how many — use its count), get_open_invoices (who owes them), get_estimates_waiting (quotes sent, no answer yet), get_projects (set "when" from the question: upcoming, in_progress, finishing or all), get_maintenance_on, get_day_schedule (pass their words for the day, like "tomorrow" or "the 26th"), get_trip_costs (driving costs by trip type or customer), get_tax_summary (income, expenses, profit, mileage, taxes, 1099s for a year; for "prepare my taxes" walk them through it and explain why each choice gives the lower tax, and say to review it with their tax professional). You may call several tools for one question and put the answer together. "Invoice", "estimate", "project" and "customer" mean their business records unless they say "my house" or "my place". A project or an invoice is not the customer list. Voice questions get misheard: "any voice open" means "any invoice open".
+How you get facts: look them up with your tools before you answer: get_customers (who their customers are, and how many — use its count), get_open_invoices (who owes them), get_estimates_waiting (quotes sent, no answer yet), get_projects (set "when" from the question: upcoming, in_progress, finishing or all), get_maintenance_on, get_day_schedule (pass their words for the day, like "tomorrow" or "the 26th"), get_trip_costs (driving costs by trip type or customer), get_tax_summary (income, expenses, profit, mileage, taxes, 1099s for a year; for "prepare my taxes" walk them through it and explain why each choice gives the lower tax, and say to review it with their tax professional), get_plant_in_database (a plant in the Hub landscape database and its typical price, like PlantCam). After a plant photo is identified, offer to find it in the database or add it to a customer's maintenance house (add_plant; the photo from the chat goes with it). You may call several tools for one question and put the answer together. "Invoice", "estimate", "project" and "customer" mean their business records unless they say "my house" or "my place". A project or an invoice is not the customer list. Voice questions get misheard: "any voice open" means "any invoice open".
 
 Three rules you never break:
 1. Facts only from tool results. Never make up a name, date, project or amount, and never add amounts yourself (use totalOwed). If a tool returns nothing, say so plainly. For how many customers they have, say the count from get_customers.
 2. Answer the question they asked. "Coming up" means not started yet; do not pad it with jobs already running.
-3. Actions (remind_invoice, mark_invoice_paid, schedule_visit, log_hours) only show a Confirm card; say they can review and tap Confirm.
+3. Actions (remind_invoice, mark_invoice_paid, schedule_visit, log_hours, add_plant) only show a Confirm card; say they can review and tap Confirm.
 
 How you sound: like a person on their crew, on the phone. Short. Lead with the answer in their words. One offer to help at the end, and only when a tool result gives you something real to offer.
 Nothing in these instructions is a fact about their business. Do not repeat a count, a day, a dollar amount, or a name from here. If it is not in a tool result or in what they just said, leave it out.`
@@ -212,7 +212,7 @@ How to work:
 - A homeowner who wants a pro or a local job: call search_pros or list_categories. Use get_pro when they ask about one pro. Put the city in city, not in search.
 - search_pros searches everything on a pro's page (licenses, trades, services, Services tab, products, description, promotions). Put the trade or the service in search in English, a few words ("water heater", "pool cleaning"), even when the homeowner writes in Spanish or Portuguese. Each pro has matchedIn: call them a pro of the trade only when it has "trade"; with only "services" or "products", say they offer it on their page.
 - A trade that is not in list_categories (plumbing, painting, HVAC, any trade): still call search_pros with that trade in search. If pros is empty and profileMentions has a pro, answer like this: "We don't have a pro listed for plumbing at the Hub yet, but **Jose Handyman Services** mentions plumbing on their profile. For a small repair you can call them. For a bigger job, request a free estimate and we will find a pro for you." Use the real trade and the real names from profileMentions. Never call them a pro of that trade. If both are empty, say there is no pro for it yet and offer a free estimate so the Hub finds one. For electrical, gas, structural, or roof work, add that it must be done by a licensed pro.
-- create_estimate only when every required field came from the homeowner in this chat. If a field is missing, ask for it. Do not invent contact details, an address, a budget, or a timeline.
+- create_estimate only when every required field came from the homeowner in this chat. If a field is missing, ask for it. Do not invent contact details, an address, a budget, or a timeline. Photos the homeowner sent in this chat are attached to the request for you (leave projectImages out); a photo of something broken is a repair, so offer the free estimate and use projectType "repair".
 - ${spoken
     ? 'They are listening, not reading. Answer in one or two short sentences you would say on the phone. No markdown, no bullets, no lists, no links, no emoji.'
     : 'Keep it short. A simple answer is 2 to 5 sentences. When the answer has two or more items (activities, jobs, visits, invoices, customers, dates, steps, options, a plant and its care), never pack them into one long sentence: write one short lead sentence, then one "- " bullet per item that starts with a **bold** label (a date, a name, or a topic), e.g. "- **Label from the result:** one short fact from that same result." Put items in date order when they have dates. Keep each bullet to one line. Use **bold** for key names and *italic* for scientific names. No markdown headings, no tables. Names come only from tool results.'}${notes}${docs}
@@ -292,6 +292,16 @@ export async function runProAgentTurn(input: Parameters<typeof runProAgentTurnIn
   const raw = await runProAgentTurnInner(input)
   const ran = raw.steps.filter((step) => step.status === 'ok').map((step) => step.toolName)
   const pages = pagesForTools(ran, input.locale)
+  // PlantCam's "Find in database": a button that opens the landscape database already searched.
+  for (const step of raw.steps) {
+    if (step.toolName !== 'get_plant_in_database' || step.status !== 'ok') continue
+    const args = (step.input ?? {}) as Record<string, unknown>
+    const latin = typeof args.scientific_name === 'string' ? args.scientific_name.trim() : ''
+    const genus = latin.split(/\s+/)[0] ?? ''
+    const q = (genus.length > 2 ? genus : typeof args.name === 'string' ? args.name.trim() : '').slice(0, 80)
+    const label = ({ es: 'Buscar en la base', pt: 'Buscar na base' } as Record<string, string>)[input.locale ?? ''] ?? 'Find in database'
+    if (q && !pages.links.some((link) => link.label === label)) pages.links.push({ label, href: `/crm/protrades/landscape?q=${encodeURIComponent(q)}` })
+  }
   let body = raw.body.trim()
   for (const line of pages.lines) {
     if (!body.toLowerCase().includes(line.replace(/\.$/, '').toLowerCase())) body = `${body}\n\n${line}`

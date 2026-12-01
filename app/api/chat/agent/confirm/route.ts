@@ -8,6 +8,7 @@ import { createAgentEstimate } from '@/lib/agent/estimates';
 import { requestLocale } from '@/lib/agent/constants';
 import type { Json } from '@/lib/types/supabase';
 import { isMissingColumnError } from '@/lib/chat/probot-reply';
+import { recordRepairRequestedPlaceEvent } from '@/lib/places/timeline';
 
 /**
  * POST /api/chat/agent/confirm
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
     const supabase = createServiceRoleClient();
     const { data: conversation } = await supabase
       .from('probot_conversations')
-      .select('id')
+      .select('id, user_id')
       .eq('id', parsed.data.conversationId)
       .eq('visitor_id', parsed.data.visitorId)
       .maybeSingle();
@@ -68,9 +69,29 @@ export async function POST(request: NextRequest) {
       body: step.input,
       locale,
       idempotencyKey: step.id,
+      userId: conversation.user_id ?? null,
     });
     if (!result.ok) {
       return NextResponse.json(result.body, { status: result.status });
+    }
+
+    // Like Quick FIX: the request shows on the homeowner's My Places timeline for that address.
+    if (!result.body.idempotent) {
+      const draft = step.input as Record<string, unknown>;
+      const text = (key: string) => (typeof draft[key] === 'string' ? (draft[key] as string) : null);
+      await recordRepairRequestedPlaceEvent({
+        estimateId: result.body.estimateId,
+        userId: conversation.user_id ?? null,
+        email: text('email'),
+        street: text('streetAddress'),
+        apartment: text('apartment'),
+        city: text('city'),
+        state: text('state'),
+        zip: text('zipCode'),
+        description: text('projectDescription'),
+        photoCount: Array.isArray(draft.projectImages) ? draft.projectImages.length : 0,
+        title: draft.projectType === 'repair' ? 'Repair requested' : 'Estimate requested',
+      });
     }
 
     await supabase

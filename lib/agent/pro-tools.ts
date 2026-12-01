@@ -3,6 +3,7 @@ import { contactDisplayName } from '@/lib/crm/contact-name';
 import { loadTaxYearSummary } from '@/lib/tax/year-summary';
 import type { OpenAiTool } from '@/lib/agent/tools';
 import type { CrmDb } from '@/lib/crm/crm-scope';
+import { activeTrades, searchCatalog, tradesOwnerFor } from '@/lib/protrades/server';
 
 /**
  * Read-only CRM tools for a signed-in pro (the CRM owner) chatting with ProBot.
@@ -19,6 +20,7 @@ export const PRO_TOOL_NAMES = [
   'get_day_schedule',
   'get_trip_costs',
   'get_tax_summary',
+  'get_plant_in_database',
 ] as const;
 
 export type ProToolName = (typeof PRO_TOOL_NAMES)[number];
@@ -129,6 +131,23 @@ export function proOpenAiTools(): OpenAiTool[] {
           type: 'object',
           additionalProperties: false,
           properties: { year: { type: 'integer', description: 'Tax year, e.g. 2026. Default: this year.' } },
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'get_plant_in_database',
+        description:
+          'Look a plant up in the Hub landscape database (ProTrades), like PlantCam\x27s "Find in database": matching items with their typical price and a link that opens the database searched. Use after a plant photo was identified, or when the pro asks if a plant is in the database or what it costs.',
+        parameters: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['name'],
+          properties: {
+            name: { type: 'string', description: 'Common name, e.g. "Texas Ranger".' },
+            scientific_name: { type: 'string', description: 'Latin name if known, e.g. "Leucophyllum frutescens".' },
+          },
         },
       },
     },
@@ -471,6 +490,51 @@ function localTime(isoTime: string, timeZone: string): string {
 
 /* ---------- tools ---------- */
 
+/**
+ * PlantCam's "Find in database" for ProBot: the genus finds more of the database than a full species
+ * name, then the common name. The link opens the landscape database already searched.
+ */
+async function findPlantInDatabase(args: Record<string, unknown>, ownerId: string, db: Db): Promise<ProToolResult> {
+  const name = typeof args.name === 'string' ? args.name.trim().slice(0, 80) : '';
+  const latin = typeof args.scientific_name === 'string' ? args.scientific_name.trim().slice(0, 80) : '';
+  if (!name && !latin) return { data: { error: 'Ask which plant.' }, isError: true };
+  const { ownerId: tradesOwner } = await tradesOwnerFor(ownerId, db);
+  if (!(await activeTrades(tradesOwner, db)).includes('landscape')) {
+    return {
+      data: { error: 'The landscape database is part of ProTrades. Tell the pro to turn on Landscape in ProTrades to use it.', link: '/crm/protrades' },
+      isError: true,
+    };
+  }
+  const genus = latin.split(/s+/)[0] ?? '';
+  const tries = [...new Set([latin, genus.length > 2 ? genus : '', name].filter(Boolean))];
+  let query = '';
+  let items: Awaited<ReturnType<typeof searchCatalog>>['items'] = [];
+  for (const q of tries) {
+    const result = await searchCatalog({ trade: 'landscape', q, page: 1, pageSize: 8 }, db);
+    if (result.items.length > 0) {
+      query = q;
+      items = result.items;
+      break;
+    }
+  }
+  const searched = query || genus || name;
+  return {
+    data: {
+      found: items.length,
+      link: `/crm/protrades/landscape?q=${encodeURIComponent(searched)}`,
+      items: items.map((item) => ({
+        name: item.name,
+        scientificName: item.scientific_name,
+        category: item.category,
+        unit: item.unit,
+        typicalPrice: item.typical_price_cents != null ? usd(item.typical_price_cents) : null,
+      })),
+      note: items.length === 0 ? 'Not in the database yet. The pro can still add it as their own product.' : undefined,
+    },
+    isError: false,
+  };
+}
+
 export interface ProToolContext {
   userId: string;
   timeZone: string;
@@ -482,6 +546,8 @@ export async function runProTool(name: ProToolName, args: Record<string, unknown
   const today = todayIn(context.timeZone);
 
   try {
+    if (name === 'get_plant_in_database') return await findPlantInDatabase(args, ownerId, db);
+
     if (name === 'get_trip_costs') {
       const isDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
       const from = isDay(args.from) ? String(args.from) : `${today.slice(0, 4)}-01-01`;

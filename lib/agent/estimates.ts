@@ -106,6 +106,8 @@ export async function createAgentEstimate(input: {
   body: unknown;
   locale: AgentLocale;
   idempotencyKey: string | null;
+  /** The signed-in homeowner (ProBot chat), so the request shows under their account. Never from a request body. */
+  userId?: string | null;
 }): Promise<AgentEstimateResult | AgentEstimateFailure> {
   const parsed = estimateSchema.safeParse(input.body);
   if (!parsed.success) {
@@ -166,7 +168,7 @@ export async function createAgentEstimate(input: {
       timeline: estimate.timeline!,
       preferred_contact_method: estimate.preferredContactMethod!,
       additional_notes: estimate.additionalNotes || null,
-      user_id: null,
+      user_id: input.userId ?? null,
       source: 'agent',
       agent_app_id: input.app.id,
       idempotency_key: input.idempotencyKey,
@@ -202,7 +204,7 @@ export async function createAgentEstimate(input: {
     submittedAt: new Date(saved.created_at).toLocaleString(
       input.locale === 'es' ? 'es-US' : input.locale === 'pt' ? 'pt-BR' : 'en-US'
     ),
-    userId: null,
+    userId: input.userId ?? null,
     agentAppName: input.app.name,
   };
 

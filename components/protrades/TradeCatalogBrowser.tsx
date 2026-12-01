@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { Check, Loader2, Plus, ScanSearch } from 'lucide-react';
 import { RepairCameraMark } from '@/components/pageslayout/PagesMenu';
@@ -50,8 +51,10 @@ export function TradeCatalogBrowser({ trade }: { trade: TradeSlug }) {
   const [kind, setKind] = useState<string>(kinds.length === 1 ? kinds[0].slug : '');
   const [category, setCategory] = useState('');
   const [collection, setCollection] = useState('');
-  const [query, setQuery] = useState('');
-  const [debounced, setDebounced] = useState('');
+  // ?q= opens the database already searched (ProBot's "Find in database" link).
+  const startQuery = (useSearchParams().get('q') ?? '').slice(0, 80);
+  const [query, setQuery] = useState(startQuery);
+  const [debounced, setDebounced] = useState(startQuery);
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [categories, setCategories] = useState<string[]>([]);

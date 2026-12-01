@@ -1,5 +1,15 @@
 import type { CrmDb, CrmScope } from '@/lib/crm/crm-scope';
-import { PRO_DRIVE_BUCKET, PRO_DRIVE_SIGNED_URL_SECONDS } from '@/lib/drive/constants';
+import { randomUUID } from 'crypto';
+import {
+  buildProDriveStoragePath,
+  isProDriveMime,
+  PRO_DRIVE_BUCKET,
+  PRO_DRIVE_MAX_BYTES,
+  PRO_DRIVE_SIGNED_URL_SECONDS,
+} from '@/lib/drive/constants';
+import { ensureFolderPath, registerProDriveFile } from '@/lib/drive/server';
+import { isOwnChatAttachmentUrl } from '@/lib/ai/read-attachment';
+import { createServiceRoleClient } from '@/lib/supabase/server';
 
 export const PLANT_IMAGE_LIMIT = 8;
 
@@ -150,4 +160,49 @@ export async function planBelongsToCustomer(
     .eq('customer_id', customerId)
     .maybeSingle();
   return Boolean(data);
+}
+
+/**
+ * Put a photo from the ProBot chat on a plant (PlantCam's "Add identified plant" from a chat): the
+ * picture is copied into the business ProDrive (Maintenance / Plants / customer), like a photo added
+ * on the plant screen. Only our own chat-attachments links. Returns false when it could not (the plant stays).
+ */
+export async function copyChatPhotoToPlant(scope: CrmScope, plantId: string, customerId: string, photoUrl: string): Promise<boolean> {
+  if (!scope.businessId || !isOwnChatAttachmentUrl(photoUrl)) return false;
+  try {
+    const response = await fetch(photoUrl, { signal: AbortSignal.timeout(15000), redirect: 'error' });
+    if (!response.ok) return false;
+    const mimeType = (response.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+    if (!mimeType.startsWith('image/') || !isProDriveMime(mimeType)) return false;
+    const data = Buffer.from(await response.arrayBuffer());
+    if (data.byteLength === 0 || data.byteLength > PRO_DRIVE_MAX_BYTES) return false;
+
+    const id = randomUUID();
+    const storagePath = buildProDriveStoragePath('business', scope.businessId, id, mimeType);
+    const service = createServiceRoleClient();
+    const uploaded = await service.storage.from(PRO_DRIVE_BUCKET).upload(storagePath, data, { contentType: mimeType, upsert: false });
+    if (uploaded.error) return false;
+    // A failed register removes the stored file itself.
+    const folderId = await ensureFolderPath(scope.supabase, scope.actorId, 'business', scope.businessId, ['Maintenance', 'Plants', customerId.slice(0, 8)]);
+    const file = await registerProDriveFile(scope.supabase, scope.actorId, {
+      id,
+      ownerType: 'business',
+      ownerId: scope.businessId,
+      folderId,
+      name: `Plant photo ${new Date().toISOString().slice(0, 10)}`,
+      mimeType,
+      sizeBytes: data.byteLength,
+      storagePath,
+    });
+    const { error } = await scope.supabase.from('pro_crm_maintenance_plant_images').insert({
+      plant_id: plantId,
+      owner_id: scope.ownerId,
+      drive_file_id: file.id,
+      sort_order: 0,
+    });
+    return !error;
+  } catch (error) {
+    console.error('copyChatPhotoToPlant', error instanceof Error ? error.message : error);
+    return false;
+  }
 }

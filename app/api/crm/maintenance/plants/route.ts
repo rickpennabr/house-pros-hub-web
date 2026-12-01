@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { requireCrmScope } from '@/lib/crm/crm-scope';
-import { customerBelongsToOwner, listPlants, planBelongsToCustomer } from '@/lib/crm/maintenance-plants-db';
+import { copyChatPhotoToPlant, customerBelongsToOwner, listPlants, planBelongsToCustomer } from '@/lib/crm/maintenance-plants-db';
 
 const createSchema = z.object({
   customerId: z.string().uuid(),
@@ -11,6 +11,8 @@ const createSchema = z.object({
   quantity: z.number().int().min(1).max(9999).optional().default(1),
   area: z.string().trim().max(80).nullable().optional(),
   notes: z.string().trim().max(1000).nullable().optional(),
+  /** A photo from the ProBot chat (our chat-attachments link), copied onto the plant. */
+  photoUrl: z.string().url().max(1000).nullable().optional(),
 });
 
 /**
@@ -52,7 +54,7 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Invalid plant' }, { status: 400 });
     }
-    const { customerId, planId, name, quantity, area, notes } = parsed.data;
+    const { customerId, planId, name, quantity, area, notes, photoUrl } = parsed.data;
     if (!(await customerBelongsToOwner(scope.supabase, scope.ownerId, customerId))) {
       return NextResponse.json({ error: 'Customer not found' }, { status: 404 });
     }
@@ -87,6 +89,9 @@ export async function POST(request: NextRequest) {
     if (insertError || !row) {
       return NextResponse.json({ error: insertError?.message ?? 'Could not add plant' }, { status: 500 });
     }
+
+    // The plant is saved either way; a photo that cannot be copied is left off.
+    if (photoUrl) await copyChatPhotoToPlant(scope, row.id, customerId, photoUrl);
 
     const plant = (await listPlants(scope.supabase, scope.ownerId, customerId)).find((item) => item.id === row.id);
     return NextResponse.json({ plant }, { status: 201 });

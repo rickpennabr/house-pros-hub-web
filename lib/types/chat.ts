@@ -61,6 +61,10 @@ export interface ProAgentEstimateSummary {
   budgetRange: string;
   timeline: string;
   projectType: string;
+  /** What needs doing, as it will be sent. */
+  description?: string;
+  /** Photos from the chat that go with the request (our chat-attachments links). */
+  photos?: string[];
 }
 
 /** CRM estimate shared in chat for in-thread review and approval. */
@@ -111,7 +115,7 @@ export interface ChatCrmInvoiceShare {
 /** Cards attached to a ProAgent chat message. Plain text stays in body. */
 /** A CRM action ProBot prepared; the pro taps Confirm and the card calls url with body. */
 export interface ChatProAction {
-  kind: 'remind_invoice' | 'mark_invoice_paid' | 'schedule_visit' | 'log_hours';
+  kind: 'remind_invoice' | 'mark_invoice_paid' | 'schedule_visit' | 'log_hours' | 'add_plant';
   title: string;
   lines: string[];
   /** Always a /api/crm/ path, called with the pro's own session. */

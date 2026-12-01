@@ -9,6 +9,8 @@ import { runProAgentTurn, type AgentStepDraft, type ProAgentProgress } from '@/l
 import type { ProbotTurn } from '@/lib/chat/probot-ai'
 import type { ChatPlantId, ProAgentPayload } from '@/lib/types/chat'
 import { portalBriefForUser } from '@/lib/places/portal'
+import { estimateSummary } from '@/lib/chat/proagent-policy'
+import { recentChatPhotos, repairDescriptionFromPhotos } from '@/lib/chat/estimate-photos'
 
 export interface HubBotMessage {
   id: string
@@ -42,6 +44,50 @@ async function supersedePendingDrafts(conversationId: string): Promise<void> {
     .eq('status', 'needs_confirm')
   if (error && error.code !== '42P01' && error.code !== '42703') {
     console.error('ProAgent supersede failed:', error.message)
+  }
+}
+
+/**
+ * An estimate request waiting for Confirm gets what Quick FIX sends: the photos from the chat, and for
+ * a repair, the description written from them. The Confirm card shows both, so nothing changes after the tap.
+ */
+async function withChatPhotos(
+  turn: Awaited<ReturnType<typeof runProAgentTurn>>,
+  input: { conversationId: string; chatId?: string; locale?: string }
+): Promise<void> {
+  // PlantCam's "Add identified plant": the latest photo from the chat goes on the plant.
+  const action = turn.payload?.proAction
+  if (action?.kind === 'add_plant') {
+    try {
+      const last = (await recentChatPhotos(input.conversationId, input.chatId)).at(-1)
+      if (last) {
+        action.body = { ...action.body, photoUrl: last.url }
+        action.lines = [...action.lines, 'With the photo from this chat']
+      }
+    } catch (error) {
+      console.error('ProBot plant photo failed:', error instanceof Error ? error.message : error)
+    }
+    return
+  }
+  const confirm = turn.payload?.confirm
+  if (!confirm) return
+  const step = turn.steps.find((item) => item.id === confirm.stepId)
+  if (!step || !step.input || typeof step.input !== 'object') return
+  try {
+    const photos = await recentChatPhotos(input.conversationId, input.chatId)
+    if (photos.length === 0) return
+    const draft = { ...(step.input as Record<string, unknown>) }
+    draft.projectImages = photos.map((photo) => photo.url)
+    if (draft.projectType === 'repair') {
+      const said = typeof draft.projectDescription === 'string' ? draft.projectDescription : ''
+      const written = await repairDescriptionFromPhotos(photos, said, input.locale)
+      if (written) draft.projectDescription = written
+    }
+    step.input = draft
+    confirm.summary = estimateSummary(draft)
+  } catch (error) {
+    // The request still goes, without photos.
+    console.error('ProBot request photos failed:', error instanceof Error ? error.message : error)
   }
 }
 
@@ -114,6 +160,7 @@ export async function answerHubThread(input: {
     smartModel: input.smartModel,
     upgradeHint: input.upgradeHint,
   })
+  await withChatPhotos(turn, { conversationId: input.conversationId, chatId: input.chatId, locale: input.locale })
 
   const supabase = createServiceRoleClient()
   const withPayload = {

@@ -1,6 +1,6 @@
 /**
  * ProBot actions for a signed-in pro: send an invoice reminder, mark an invoice paid, schedule a
- * visit, log hours. ProBot only PREPARES them (read-only lookups here); the pro sees a Confirm card
+ * visit, log hours, add a plant to a maintenance house (PlantCam's "Add identified plant"). ProBot only PREPARES them (read-only lookups here); the pro sees a Confirm card
  * and the card calls the normal CRM API with the pro's own session, so the same auth and checks run.
  */
 import { createServiceRoleClient } from '@/lib/supabase/server';
@@ -10,7 +10,7 @@ import type { OpenAiTool } from '@/lib/agent/tools';
 import { customersNamed, resolveDay, todayIn, usd } from '@/lib/agent/pro-tools';
 import type { ChatProAction } from '@/lib/types/chat';
 
-export const PRO_ACTION_NAMES = ['remind_invoice', 'mark_invoice_paid', 'schedule_visit', 'log_hours'] as const;
+export const PRO_ACTION_NAMES = ['remind_invoice', 'mark_invoice_paid', 'schedule_visit', 'log_hours', 'add_plant'] as const;
 export type ProActionName = (typeof PRO_ACTION_NAMES)[number];
 
 export function isProActionTool(name: string): name is ProActionName {
@@ -85,6 +85,28 @@ export function proActionOpenAiTools(): OpenAiTool[] {
             person: { type: 'string', description: 'Who worked, if not the pro.' },
             day: { type: 'string', description: 'Default today.' },
             note: { type: 'string' },
+          },
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
+        name: 'add_plant',
+        description:
+          'Prepare adding a plant to a customer\x27s maintenance plant list, like PlantCam\x27s "Add identified plant". The latest photo from this chat goes with it. The pro must tap Confirm.',
+        parameters: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['plant', 'customer'],
+          properties: {
+            plant: { type: 'string', description: 'Common name, e.g. "Texas Ranger".' },
+            scientific_name: { type: 'string', description: 'Latin name if known.' },
+            customer: invoiceParams.customer,
+            house: { type: 'string', description: 'Part of the maintenance house name, when the customer has several.' },
+            quantity: { type: 'integer', description: 'How many. Default 1.' },
+            area: { type: 'string', description: 'Where on the property, e.g. "Front yard".' },
+            care: { type: 'string', description: 'Short care notes from the identification (water, pruning).' },
           },
         },
       },
@@ -239,6 +261,47 @@ export async function prepareProAction(
         url: '/api/crm/tasks',
         body: { task_type: kind, startAt: start, endAt: end, customer_id: customerId, note: note || null, other_label: kind === 'other' ? note.slice(0, 80) || 'Event' : null },
         openUrl: '/crm/calendar',
+      },
+    };
+  }
+
+  if (name === 'add_plant') {
+    const plant = text(args.plant, 120);
+    if (!plant) return { error: 'Ask which plant.' };
+    const customer = text(args.customer, 80);
+    if (!customer) return { error: 'Ask which customer the plant is for.' };
+    const rows = await customersNamed(db, context.userId, customer);
+    if (rows.length === 0) return { error: `No customer matches "${customer}".` };
+    if (rows.length > 1) return { error: `Several customers match (${rows.slice(0, 5).map(contactDisplayName).join(', ')}). Ask which one.` };
+    const contact = rows[0];
+    const { data: plans } = await db
+      .from('pro_crm_maintenance_plans')
+      .select('id, name')
+      .eq('owner_id', context.userId)
+      .eq('customer_id', contact.id)
+      .eq('is_active', true)
+      .limit(20);
+    const houses = (plans ?? []) as { id: string; name: string }[];
+    const houseWord = text(args.house, 80).toLowerCase();
+    const picked = houseWord ? houses.filter((row) => row.name.toLowerCase().includes(houseWord)) : houses;
+    if (houseWord && picked.length === 0) return { error: `No maintenance house of ${contactDisplayName(contact)} matches "${text(args.house, 80)}".` };
+    if (picked.length > 1) return { error: `${contactDisplayName(contact)} has several maintenance houses (${picked.map((row) => row.name).join(', ')}). Ask which one.` };
+    const house = picked[0] ?? null;
+    const quantity = typeof args.quantity === 'number' && args.quantity >= 1 && args.quantity <= 9999 ? Math.round(args.quantity) : 1;
+    const area = text(args.area, 80);
+    const latin = text(args.scientific_name, 120);
+    const notes = [latin && latin.toLowerCase() !== plant.toLowerCase() ? latin : '', text(args.care, 600)].filter(Boolean).join('. ').slice(0, 1000);
+    return {
+      action: {
+        kind: name,
+        title: 'Add plant?',
+        lines: [
+          `${quantity > 1 ? `${quantity} × ` : ''}${plant}${latin ? ` (${latin})` : ''}`,
+          `${contactDisplayName(contact)}${house ? ` · ${house.name}` : ''}${area ? ` · ${area}` : ''}`,
+        ],
+        url: '/api/crm/maintenance/plants',
+        body: { customerId: contact.id, planId: house?.id ?? null, name: plant, quantity, area: area || null, notes: notes || null },
+        openUrl: house ? `/crm/maintenance/houses/${house.id}` : `/crm/maintenance`,
       },
     };
   }
