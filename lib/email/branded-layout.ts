@@ -33,6 +33,10 @@ export interface BrandedEmailOptions {
   /** Label/value rows (plain text, escaped here). */
   details?: Array<{ label: string; value: string; strong?: boolean }>;
   button?: { label: string; url: string } | null;
+  /** More actions under the main button, as outlined buttons (e.g. Convert to project, Bill a deposit). */
+  extraButtons?: Array<{ label: string; url: string }>;
+  /** "What happens next" numbered list under the button (plain text, escaped here). */
+  nextSteps?: { title: string; steps: string[] } | null;
   /** Small grey line at the very bottom (plain text). */
   finePrint?: string | null;
   /** Hidden preview text shown by inboxes next to the subject. */
@@ -105,6 +109,27 @@ export function brandedEmail(options: BrandedEmailOptions): string {
   const button = options.button
     ? '<tr><td align="center" style="padding:20px 24px 8px 24px;"><a href="' + url + '" style="display:inline-block;padding:14px 40px;background-color:' + color + ';color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none;border-radius:8px;">' + escapeEmail(options.button.label) + '</a></td></tr>'
     : '';
+  const extraButtons = (options.extraButtons ?? []).length
+    ? '<tr><td align="center" style="padding:8px 24px 0 24px;">' +
+      (options.extraButtons ?? [])
+        .map(
+          (extra) =>
+            '<a href="' + escapeEmail(extra.url) + '" style="display:inline-block;margin:6px 4px 0 4px;padding:11px 22px;border:2px solid ' + color + ';color:' + color + ';background-color:#ffffff;font-size:14px;font-weight:bold;text-decoration:none;border-radius:8px;">' + escapeEmail(extra.label) + '</a>'
+        )
+        .join('') +
+      '</td></tr>'
+    : '';
+  const nextSteps = options.nextSteps?.steps.length
+    ? '<tr><td style="padding:24px 24px 0 24px;"><table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:8px;"><tr><td style="padding:16px 18px;">' +
+      '<p style="margin:0 0 10px 0;font-size:15px;font-weight:bold;color:#111827;">' + escapeEmail(options.nextSteps.title) + '</p>' +
+      options.nextSteps.steps
+        .map(
+          (step, index) =>
+            '<p style="margin:0 0 8px 0;font-size:14px;line-height:1.5;color:#374151;"><span style="display:inline-block;width:22px;height:22px;line-height:22px;margin-right:8px;text-align:center;border-radius:6px;background-color:' + color + ';color:#ffffff;font-size:12px;font-weight:bold;">' + (index + 1) + '</span>' + escapeEmail(step) + '</p>'
+        )
+        .join('') +
+      '</td></tr></table></td></tr>'
+    : '';
   const address = brand.businessAddress?.trim()
     ? '<p style="margin:4px 0 0 0;font-size:14px;line-height:1.5;color:#111827;white-space:pre-line;">' + escapeEmail(brand.businessAddress.trim()) + '</p>'
     : '';
@@ -136,6 +161,8 @@ export function brandedEmail(options: BrandedEmailOptions): string {
     '</td></tr>',
     paragraphs || details || options.bodyHtml ? '<tr><td style="padding:28px 24px 0 24px;">' + paragraphs + (options.bodyHtml ?? '') + details + '</td></tr>' : '',
     button,
+    extraButtons,
+    nextSteps,
     '<tr><td align="center" style="padding:24px 24px 28px 24px;">',
     '<table cellpadding="0" cellspacing="0" style="margin:0 auto 16px auto;"><tr><td style="width:160px;border-top:1px solid #d1d5db;font-size:0;line-height:0;">&nbsp;</td></tr></table>',
     '<p style="margin:0;font-size:14px;font-weight:bold;color:#111827;">' + name + '</p>',

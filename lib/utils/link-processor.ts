@@ -146,6 +146,14 @@ export function processLinkValue(linkName: string, value: string): { processedUr
       }
       return { processedUrl: value, displayValue: value };
 
+    case 'google':
+      // Google Business review short links (g.page/r/…/review) or maps URLs — keep as-is.
+      if (!value) return { processedUrl: '', displayValue: '' };
+      if (value.startsWith('http://') || value.startsWith('https://')) {
+        return { processedUrl: value, displayValue: value };
+      }
+      return { processedUrl: `https://${value}`, displayValue: value };
+
     case 'qrcode':
       return { processedUrl: '', displayValue: 'HPH QRcode' };
 

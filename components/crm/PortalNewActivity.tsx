@@ -3,16 +3,30 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
-import { Bell } from 'lucide-react';
+import { Bell, ChevronRight } from 'lucide-react';
 
-type RecentItem = { id: string; title: string; detail: string | null; at: string; href: string; who: 'pro' | 'customer' };
+export type PortalActivityTab = 'estimates' | 'invoices' | 'timeline';
+
+type RecentItem = {
+  id: string;
+  title: string;
+  detail: string | null;
+  at: string;
+  href: string;
+  who: 'pro' | 'customer';
+  customerId?: string | null;
+  customerName?: string | null;
+  tab?: PortalActivityTab;
+  isNew?: boolean;
+};
 
 /**
- * Top of the Customer portal: what customers did since the pro last looked (estimates or invoices
- * opened, estimates signed, online payments, bookings). This is the count on the house button;
- * opening the portal marks it seen, and the list stays on screen for this visit.
+ * Top of the Customer portal: everything customers did in the last 30 days (estimates or invoices
+ * opened, estimates signed, online payments, bookings), newest first, the new ones marked. Tapping
+ * one opens that customer in the portal on the tab it belongs to (Estimates, Invoices, Timeline).
+ * Opening the portal marks the count on the house button as seen.
  */
-export function PortalNewActivity() {
+export function PortalNewActivity({ onOpen }: { onOpen: (customerId: string, tab: PortalActivityTab) => void }) {
   const locale = useLocale();
   const [data, setData] = useState<{ total: number; recent: RecentItem[] } | null>(null);
 
@@ -42,40 +56,56 @@ export function PortalNewActivity() {
   }, []);
 
   if (!data) return null;
-  const others = Math.max(0, data.total - data.recent.length);
   const isNew = data.total > 0;
+
+  const row = (item: RecentItem) => (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="font-medium">{item.title}</span>
+          {item.isNew ? (
+            <span className="rounded-md bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase leading-none text-white">New</span>
+          ) : null}
+        </span>
+        <span className="block truncate text-xs text-gray-600">
+          {[item.customerName, item.detail].filter(Boolean).join(' · ')}
+        </span>
+      </span>
+      <time className="shrink-0 text-xs text-gray-500" dateTime={item.at}>
+        {new Date(item.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+      </time>
+      <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" aria-hidden />
+    </>
+  );
+  const rowClass = 'flex w-full items-center gap-3 px-1 py-2 text-left text-sm hover:bg-gray-50';
 
   return (
     <section className="rounded-lg border-2 border-black bg-white p-3">
       <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
         <Bell className="h-4 w-4 text-red-600" /> {isNew ? `New activity (${data.total})` : 'Recent activity'}
+        <span className="font-normal text-gray-500">· last 30 days</span>
       </h2>
       {data.recent.length === 0 ? (
         <p className="py-2 text-sm text-gray-500">Nothing from your customers in the last 30 days.</p>
-      ) : null}
-      <ul className="divide-y divide-gray-200">
-        {data.recent.map((item) => (
-          <li key={item.id}>
-            <Link
-              href={`/${locale}${item.href}`}
-              className="flex items-start justify-between gap-3 py-2 text-sm hover:bg-gray-50"
-            >
-              <span className="min-w-0">
-                <span className="block font-medium">{item.title}</span>
-                {item.detail ? <span className="block truncate text-xs text-gray-600">{item.detail}</span> : null}
-              </span>
-              <time className="shrink-0 text-xs text-gray-500" dateTime={item.at}>
-                {new Date(item.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-              </time>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {isNew && others > 0 ? (
-        <p className="mt-1 text-xs text-gray-600">
-          {data.recent.length > 0 ? `+ ${others} more: ` : ''}customers opened estimates or invoices you sent.
-        </p>
-      ) : null}
+      ) : (
+        <ul className="max-h-[60vh] divide-y divide-gray-200 overflow-y-auto">
+          {data.recent.map((item) => (
+            <li key={item.id}>
+              {item.customerId ? (
+                // Opens the customer in the portal, on the tab this activity belongs to.
+                <button type="button" onClick={() => onOpen(item.customerId!, item.tab ?? 'timeline')} className={rowClass}>
+                  {row(item)}
+                </button>
+              ) : (
+                // No CRM contact (a booking from a guest): its own page.
+                <Link href={`/${locale}${item.href}`} className={rowClass}>
+                  {row(item)}
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

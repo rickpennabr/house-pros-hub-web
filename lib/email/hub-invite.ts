@@ -81,14 +81,20 @@ export function hubInviteHtml(invite: HubInvite, site = PRODUCTION_SITE_URL): st
       '</table>' +
       button('Join the Hub free');
 
+  // Gmail folds text that repeats an earlier email in the thread behind "•••" (a resend, a reminder).
+  // A hidden code, new on every email, keeps the block from looking repeated, so it always shows.
+  const mark = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  const hidden = '<span style="display:none;font-size:0;line-height:0;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;color:transparent;">' + mark + '</span>';
+
   return [
     '<table width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:16px auto 0 auto;background-color:#ffffff;border-top:4px solid #dc2626;">',
+    '<tr><td style="padding:0;font-size:0;line-height:0;">' + hidden + '</td></tr>',
     '<tr><td style="padding:20px 24px 8px 24px;">' + logo + '</td></tr>',
     '<tr><td style="padding:8px 24px 24px 24px;"><table width="100%" cellpadding="0" cellspacing="0"><tr>',
     qr,
     '<td valign="top">' + body + '</td>',
     '</tr></table></td></tr>',
-    '<tr><td style="padding:0 24px 20px 24px;font-size:12px;color:#6b7280;">Find. Connect. Get it done. · <a href="' + escapeEmail(site) + '" style="color:#dc2626;text-decoration:none;">' + escapeEmail(site.replace(/^https?:\/\//, '')) + '</a></td></tr>',
+    '<tr><td style="padding:0 24px 20px 24px;font-size:12px;color:#6b7280;">Find. Connect. Get it done. · <a href="' + escapeEmail(site) + '" style="color:#dc2626;text-decoration:none;">' + escapeEmail(site.replace(/^https?:\/\//, '')) + '</a>' + hidden + '</td></tr>',
     '</table>',
   ].join('\n');
 }

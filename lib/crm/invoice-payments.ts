@@ -3,7 +3,7 @@ import type { Database, Json } from '@/lib/types/supabase';
 import {
   activePaidCents,
   canRecordPayment,
-  PAYMENT_METHODS,
+  cleanPaymentMethod,
   statusFromPayments,
   todayDateKey,
   type PaymentMethod,
@@ -159,8 +159,8 @@ export function parsePaidNow(body: {
   paidNowMethod?: unknown;
 }): { paidNow: false } | { paidNow: true; method: PaymentMethod } | { error: string } {
   if (body.paidNow !== true) return { paidNow: false };
-  const method = String(body.paidNowMethod ?? 'cash') as PaymentMethod;
-  if (!PAYMENT_METHODS.includes(method)) return { error: 'Choose a payment method' };
+  const method = cleanPaymentMethod(body.paidNowMethod ?? 'cash');
+  if (!method) return { error: 'Choose a payment method' };
   return { paidNow: true, method };
 }
 

@@ -1,4 +1,5 @@
 import { recordCustomerPlaceEvent } from '@/lib/places/timeline';
+import { postProjectCompletedCard } from '@/lib/probot/morning';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireContractor } from '@/lib/crm/require-contractor';
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
@@ -132,6 +133,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
         projectId: id,
         ownerId: user.id,
       }).catch(() => null);
+      // ProBot: final invoice, review request, maintenance plan.
+      await postProjectCompletedCard(user.id, id).catch((err) => console.error('[projects] ProBot job done card failed', err));
     }
     return NextResponse.json({ ok: true });
   } catch (err) {

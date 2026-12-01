@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireContractor } from '@/lib/crm/require-contractor';
-import { PAYMENT_METHODS, todayDateKey, type PaymentMethod } from '@/lib/crm/invoice-books';
+import { cleanPaymentMethod, todayDateKey } from '@/lib/crm/invoice-books';
 import { recordInvoicePayment } from '@/lib/crm/invoice-payments';
 import { getPublicSiteUrlForEmail } from '@/lib/utils/publicSiteUrl';
 
@@ -24,8 +24,8 @@ export async function POST(
       typeof body.amountCents === 'number'
         ? Math.round(body.amountCents)
         : Math.round(parseFloat(String(body.amount ?? body.amountCents ?? '')) * 100);
-    const method = String(body.method ?? 'other') as PaymentMethod;
-    if (!PAYMENT_METHODS.includes(method)) {
+    const method = cleanPaymentMethod(body.method ?? 'other');
+    if (!method) {
       return NextResponse.json({ error: 'Choose a payment method' }, { status: 400 });
     }
     const paymentDate =

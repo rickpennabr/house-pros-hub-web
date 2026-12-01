@@ -169,9 +169,20 @@ function RecordRow({
 }
 
 /** Everything done on one of the customer's properties, for the pro on the Customer portal page. */
-export function PortalPropertyHistory({ data, locale, customerId }: { data: PropertyHistory; locale: string; customerId?: string }) {
+export function PortalPropertyHistory({
+  data,
+  locale,
+  customerId,
+  initialTab,
+}: {
+  data: PropertyHistory;
+  locale: string;
+  customerId?: string;
+  /** Opens on this tab (from New activity); Timeline otherwise. */
+  initialTab?: PortalTab;
+}) {
   const { totals } = data;
-  const [tab, setTab] = useState<PortalTab>('timeline');
+  const [tab, setTab] = useState<PortalTab>(initialTab ?? 'timeline');
   const [tabMenuOpen, setTabMenuOpen] = useState(false);
   const invoiceNumber = new Map(data.invoices.map((row) => [row.id, row.invoice_number || row.display_id]));
   const planName = new Map(data.plans.map((row) => [row.id, row.name]));

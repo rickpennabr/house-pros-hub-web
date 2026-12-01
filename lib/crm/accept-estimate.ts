@@ -9,6 +9,7 @@ import { startMaintenanceFromEstimate } from '@/lib/crm/start-maintenance-from-e
 import { sendEstimateApprovalNotificationEmails } from '@/lib/services/emailService';
 import { recordAdminBellEvent } from '@/lib/services/adminNotifications';
 import { recordEstimateApproved } from '@/lib/places/timeline';
+import { postEstimateApprovedCard } from '@/lib/probot/morning';
 
 type Client = SupabaseClient<Database>;
 
@@ -45,7 +46,7 @@ export async function acceptSentEstimate(
   const { data: estimate, error: estimateErr } = await supabase
     .from('pro_crm_estimates')
     .select(
-      'id, status, display_id, amount_cents, owner_id, customer_id, job_area, agreement_kind, maintenance_frequency'
+      'id, status, display_id, amount_cents, owner_id, customer_id, job_area, agreement_kind, maintenance_frequency, deposit_cents'
     )
     .eq('id', estimateId)
     .single();
@@ -108,10 +109,18 @@ export async function acceptSentEstimate(
 
   // The customer's copy carries the pro's logo and colors, like their invoices.
   const brand = await loadInvoiceEmailBranding(supabase as never, estimate.owner_id, null, null).catch(() => null);
+  // The pro's next steps, one tap from the email: a project to schedule the work, and a 50% deposit
+  // invoice when the estimate did not already bill one on approval (a set deposit is sent automatically).
+  const estimateUrl = `${resolvePublicSiteUrl()}/en/crm/estimates?id=${estimate.id}`;
+  const depositBilledCents = Math.max(0, estimate.deposit_cents ?? 0);
+  const isJob = estimate.agreement_kind !== 'maintenance';
   void sendEstimateApprovalNotificationEmails({
     businessName: brand?.businessName || businessName,
     brand,
-    crmUrl: `${resolvePublicSiteUrl()}/en/crm/estimates`,
+    crmUrl: estimateUrl,
+    projectUrl: isJob ? `${estimateUrl}&next=project` : null,
+    depositUrl: isJob && !depositBilledCents ? `${estimateUrl}&next=deposit` : null,
+    depositBilledCents,
     estimateNumber,
     amountCents: estimate.amount_cents ?? 0,
     customerName,
@@ -150,6 +159,13 @@ export async function acceptSentEstimate(
   }
 
   const maintenance = await startMaintenanceFromEstimate(supabase, estimate.id);
+
+  // ProBot tells the pro right away (not only in the morning brief), with Create project and Invoice deposit.
+  if (isJob) {
+    await postEstimateApprovedCard(estimate.owner_id, estimate.id, { depositBilledCents: deposit.invoiceId ? depositBilledCents : 0 }).catch((error) =>
+      console.error('[acceptSentEstimate] ProBot card failed', error)
+    );
+  }
 
   return {
     ok: true,

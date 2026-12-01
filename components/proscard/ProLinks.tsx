@@ -23,6 +23,7 @@ import {
   SiWhatsapp,
   SiYelp,
   SiNextdoor,
+  SiGoogle,
 } from 'react-icons/si';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter, usePathname } from 'next/navigation';
@@ -85,6 +86,7 @@ const iconMap: Partial<Record<LinkItem['type'], IconComponent>> = {
   yelp: SiYelp,
   nextdoor: SiNextdoor,
   angi: AngiIcon,
+  google: SiGoogle,
 };
 
 export default function ProLinks({ links, maxLinks = 7, onSignInRequired, onQrCode, bare = false, desktopLarge = false }: ProLinksProps) {

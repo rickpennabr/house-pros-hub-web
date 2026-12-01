@@ -6,12 +6,14 @@ import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
+import { PaymentMethodSelect } from '@/components/crm/PaymentMethodSelect';
 import Modal from '@/components/ui/Modal';
 import {
   canCancelInvoice,
   canRecordPayment,
   invoiceStatusLabel,
-  PAYMENT_METHODS,
+  paymentMethodLabel,
+  type PaymentMethod,
   RECURRING_FREQUENCIES,
   todayDateKey,
   type ProInvoiceStatus,
@@ -74,7 +76,7 @@ export function InvoiceLedger({
   const [error, setError] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
   const [paymentDate, setPaymentDate] = useState(todayDateKey());
-  const [method, setMethod] = useState<(typeof PAYMENT_METHODS)[number]>('cash');
+  const [method, setMethod] = useState<PaymentMethod>('cash');
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
   const [frequency, setFrequency] = useState<(typeof RECURRING_FREQUENCIES)[number]>('monthly');
@@ -138,7 +140,7 @@ export function InvoiceLedger({
             <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
               <div>
                 <span className="font-medium text-gray-900">{money(payment.amount_cents)}</span>
-                <span className="text-gray-500"> · {payment.payment_date} · {payment.method}</span>
+                <span className="text-gray-500"> · {payment.payment_date} · {paymentMethodLabel(payment.method)}</span>
                 {payment.reference && <span className="text-gray-500"> · {payment.reference}</span>}
                 {payment.voided_at && <span className="ml-2 text-red-600">Voided</span>}
               </div>
@@ -188,11 +190,7 @@ export function InvoiceLedger({
             <Input type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} />
           </FormField>
           <FormField label="Method">
-            <Select value={method} onChange={(e) => setMethod(e.target.value as (typeof PAYMENT_METHODS)[number])}>
-              {PAYMENT_METHODS.map((item) => (
-                <option key={item} value={item}>{item}</option>
-              ))}
-            </Select>
+            <PaymentMethodSelect value={method} onChange={setMethod} />
           </FormField>
           <FormField label="Reference">
             <Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Check or confirmation number" />

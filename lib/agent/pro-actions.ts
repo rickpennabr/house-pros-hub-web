@@ -5,7 +5,7 @@
  */
 import { createServiceRoleClient } from '@/lib/supabase/server';
 import { contactDisplayName } from '@/lib/crm/contact-name';
-import { PAYMENT_METHODS } from '@/lib/crm/invoice-books';
+import { cleanPaymentMethod, PAYMENT_METHODS } from '@/lib/crm/invoice-books';
 import type { OpenAiTool } from '@/lib/agent/tools';
 import { customersNamed, resolveDay, todayIn, usd } from '@/lib/agent/pro-tools';
 import type { ChatProAction } from '@/lib/types/chat';
@@ -44,7 +44,7 @@ export function proActionOpenAiTools(): OpenAiTool[] {
           properties: {
             ...invoiceParams,
             amount: { type: 'number', description: 'Dollars received, only if the pro said an amount.' },
-            method: { type: 'string', enum: [...PAYMENT_METHODS] },
+            method: { type: 'string', description: `How they paid: ${PAYMENT_METHODS.join(', ')}, or the pro's own word (Venmo, Cash App…).` },
           },
         },
       },
@@ -185,7 +185,7 @@ export async function prepareProAction(
     }
     const asked = typeof args.amount === 'number' && args.amount > 0 ? Math.round(args.amount * 100) : found.balance;
     if (asked > found.balance) return { error: `That is more than the balance (${usd(found.balance)}). Ask again.` };
-    const method = (PAYMENT_METHODS as readonly string[]).includes(String(args.method)) ? String(args.method) : 'other';
+    const method = cleanPaymentMethod(args.method) ?? 'other';
     return {
       action: {
         kind: name,

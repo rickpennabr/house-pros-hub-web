@@ -176,7 +176,7 @@ export interface ProAgentPayload {
 
 export interface ChatProbotFollowup {
   followupId: string;
-  kind: 'invoice_unpaid' | 'estimate_waiting' | 'estimate_accepted' | 'project_finishing' | 'project_starting';
+  kind: 'invoice_unpaid' | 'estimate_waiting' | 'estimate_accepted' | 'project_finishing' | 'project_starting' | 'deposit_paid' | 'project_completed';
   /** Invoice, estimate or project id (by kind). */
   documentId: string;
   customerId?: string;
@@ -184,9 +184,24 @@ export interface ChatProbotFollowup {
   projectName?: string;
   date?: string;
   /** How the card was closed: shown as the done line. */
-  outcome?: 'paid' | 'dismissed' | 'project_created' | 'invoice_started' | 'opened';
+  outcome?: 'paid' | 'dismissed' | 'project_created' | 'invoice_started' | 'opened' | 'start_set' | 'review_asked';
   /** Language the card was written in. */
   locale?: 'en' | 'es' | 'pt';
+  /** Estimate accepted: the deposit invoice already sent to the customer on approval (no Invoice deposit button). */
+  depositBilledCents?: number;
+  /** Deposit paid: the estimate the job comes from (the start date goes on its project). */
+  estimateId?: string;
+  /** The start date the pro set (deposit paid). */
+  startDate?: string;
+  /** Job done: what is left to bill on the estimate (Send final invoice when above 0). */
+  leftToBillCents?: number;
+  /** Job done on a hardscape job: offer a maintenance plan (sealing). */
+  offerMaintenance?: boolean;
+  /** Deposit paid, after the start date was set: the job's project and whether the customer got the email. */
+  projectId?: string;
+  customerEmailed?: boolean;
+  /** Job done: when the review request went to the customer. */
+  reviewAsked?: string;
   documentNumber: string;
   customerName: string;
   customerPhone: string | null;

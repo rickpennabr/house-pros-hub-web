@@ -20,6 +20,7 @@ import {
   SiWhatsapp,
   SiYelp,
   SiNextdoor,
+  SiGoogle,
 } from 'react-icons/si';
 import { LinkItem } from '@/components/proscard/ProLinks';
 import { AngiIcon } from '@/components/ui/icons/AngiIcon';
@@ -61,6 +62,7 @@ const iconMap: Partial<Record<LinkItem['type'], IconComponent>> = {
   yelp: SiYelp,
   nextdoor: SiNextdoor,
   angi: AngiIcon,
+  google: SiGoogle,
 };
 
 const linkLabels: Record<string, string> = {
@@ -72,6 +74,7 @@ const linkLabels: Record<string, string> = {
   calendar: 'Schedule',
   email: 'Email',
   location: 'Location',
+  google: 'Google Reviews',
 };
 
 export default function BusinessLinksTab({ links, businessName, logoSrc, appointmentHref }: BusinessLinksTabProps) {

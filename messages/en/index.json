@@ -1640,6 +1640,10 @@
           "label": "Yelp",
           "placeholder": "Enter User Name"
         },
+        "google": {
+          "label": "Google Reviews",
+          "placeholder": "https://g.page/r/…/review"
+        },
         "nextdoor": {
           "label": "Nextdoor",
           "placeholder": "Enter User Name"
@@ -2030,14 +2034,14 @@
     "noBusinessesFoundMatching": "No businesses found matching \"{query}\"",
     "noBusinessesInCategory": "No businesses found in this category",
     "seoTitle": "Find Your House Pro",
-    "seoDescription": "Find the right pro for your home, from foundation to roof: contractors, cleaners, pool service, pest control, movers and more.",
-    "seoCategoryTitle": "{category} contractors",
-    "seoCityTitle": "Contractors in {city}",
-    "seoCategoryCityTitle": "{category} contractors in {city}",
-    "seoCategoryDescription": "Find {category} contractors on House Pros Hub and request a free estimate.",
-    "seoCityDescription": "Find local contractors in {city} on House Pros Hub and request a free estimate.",
-    "seoCategoryCityDescription": "Find {category} contractors in {city} on House Pros Hub and request a free estimate.",
-    "seoCityLink": "Contractors in {city}",
+    "seoDescription": "Find the right House Professional for your home, from foundation to roof: builders, cleaners, pool service, pest control, movers and more.",
+    "seoCategoryTitle": "{category} House Professionals",
+    "seoCityTitle": "House Professionals in {city}",
+    "seoCategoryCityTitle": "{category} House Professionals in {city}",
+    "seoCategoryDescription": "Find {category} House Professionals on House Pros Hub and request a free estimate.",
+    "seoCityDescription": "Find local House Professionals in {city} on House Pros Hub and request a free estimate.",
+    "seoCategoryCityDescription": "Find {category} House Professionals in {city} on House Pros Hub and request a free estimate.",
+    "seoCityLink": "House Professionals in {city}",
     "seoCategoryCityLink": "{category} in {city}",
     "seoCitiesLabel": "Cities"
   },

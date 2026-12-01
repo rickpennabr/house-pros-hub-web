@@ -361,7 +361,7 @@ export default function ViewToggle({
       aria-label="Main menu"
       // The bar hugs its buttons: views on the left, the house, actions on the right. The notch is
       // drawn on the house column so it stays under the house when the two sides differ in length.
-      className="relative hidden grid-cols-[auto_5.5rem_auto] items-end gap-0.5 rounded-lg px-2 pb-1 pt-1.5 shadow-lg md:grid"
+      className="relative grid grid-cols-[auto_5.5rem_auto] items-end gap-0.5 rounded-lg px-2 pb-1 pt-1.5 shadow-lg"
     >
       <NotchedBarBg rounded notch={false} />
       <div className="flex items-end justify-end gap-1">{deskLeft}</div>
@@ -379,80 +379,90 @@ export default function ViewToggle({
     </nav>
   );
 
-  /* Phones: the same notched bar with the raised house in the center. Narrower items; only the
-     buttons the page asks for on the right (CRM, Accounts, Add). The job camera stays PC-only. */
-  // 6+ buttons around the house (Contacts, Invoices: 5 views and Add) still fit a 375px phone.
-  const phoneCount = views.length + (showCrm ? 1 : 0) + (showAccount ? 1 : 0) + (onAdd ? 1 : 0);
-  const phoneTight = phoneCount > 5;
-  const phoneItem = `${deskItemBase} ${phoneTight ? 'w-[2.625rem]' : 'w-12'}`;
+  /* Phones: the same notched bar with the raised house in the center. Only the buttons the page
+     asks for on the right (CRM, Accounts, Add). When there are many views, the row scrolls
+     sideways instead of squeezing the labels. The job camera stays PC-only. */
+  const phoneItem = `${deskItemBase} w-12`;
   const phoneBar = (
-    <nav
-      aria-label="Main menu"
-      className={`relative grid ${phoneTight ? 'grid-cols-[auto_4rem_auto]' : 'grid-cols-[auto_4.5rem_auto]'} items-end gap-0.5 rounded-lg px-1.5 pb-1 pt-1.5 shadow-lg md:hidden`}
-    >
-      <NotchedBarBg rounded notch={false} />
-      <div className="flex items-end justify-end gap-0.5">
-        {views.map((view) => {
-          const Icon = view.icon;
-          const isActive = currentView === view.type;
-          return (
-            <button key={view.type} type="button" onClick={() => onViewChange(view.type)} className={phoneItem} aria-label={t(view.labelKey)} aria-pressed={isActive}>
-              {deskBox(<Icon className="h-5 w-5" />, isActive)}
-              {deskLabel(t(view.labelKey))}
+    <div className="fixed bottom-[35px] left-0 right-0 z-50 overflow-x-auto overscroll-x-contain px-2 md:hidden [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <nav
+        aria-label="Main menu"
+        className="relative mx-auto flex w-max min-w-full items-end justify-center gap-0.5 rounded-lg px-1.5 pb-1 pt-1.5 shadow-lg"
+      >
+        <NotchedBarBg rounded notch={false} />
+        <div className="flex shrink-0 items-end justify-end gap-0.5">
+          {views.map((view) => {
+            const Icon = view.icon;
+            const isActive = currentView === view.type;
+            return (
+              <button key={view.type} type="button" onClick={() => onViewChange(view.type)} className={phoneItem} aria-label={t(view.labelKey)} aria-pressed={isActive}>
+                {deskBox(<Icon className="h-5 w-5" />, isActive)}
+                {deskLabel(t(view.labelKey))}
+              </button>
+            );
+          })}
+        </div>
+        <div className="relative flex w-[4.5rem] shrink-0 items-end justify-center self-stretch">
+          <BarNotch className="absolute -top-1.5 left-1/2 -z-10 -translate-x-1/2" />
+          <button type="button" onClick={() => router.push(homeTarget)} className={`${deskItemBase} w-[4.5rem]`} aria-label={home.signedIn ? home.label : t('account.myPlaces')}>
+            <span className="relative z-10 -mt-[46px] -translate-y-[9px] flex h-[53px] w-[53px] items-center justify-center rounded-lg bg-black">
+              <HouseMark variant="plain" tone="light" className="h-10 w-10" />
+              {home.signedIn ? <NotificationCount count={home.count} className="pointer-events-none absolute -right-3 -top-3 z-10" /> : null}
+            </span>
+            <span className="max-w-full -translate-y-0.5 truncate whitespace-nowrap">{home.signedIn ? home.label : t('account.myPlaces')}</span>
+          </button>
+        </div>
+        <div className="flex shrink-0 items-end justify-start gap-0.5">
+          {showCrm && (
+            <button type="button" onClick={() => router.push(`/${locale}/crm`)} className={phoneItem} aria-label="CRM">
+              {deskBox(<HouseMark variant="business" tone="light" className="h-[26px] w-[26px]" />)}
+              {deskLabel('CRM')}
             </button>
-          );
-        })}
-      </div>
-      <div className="relative flex items-end justify-center self-stretch">
-        <BarNotch className="absolute -top-1.5 left-1/2 -z-10 -translate-x-1/2" />
-        <button type="button" onClick={() => router.push(homeTarget)} className={`${deskItemBase} ${phoneTight ? 'w-16' : 'w-[4.5rem]'}`} aria-label={home.signedIn ? home.label : t('account.myPlaces')}>
-          <span className="relative z-10 -mt-[46px] -translate-y-[9px] flex h-[53px] w-[53px] items-center justify-center rounded-lg bg-black">
-            <HouseMark variant="plain" tone="light" className="h-10 w-10" />
-            {home.signedIn ? <NotificationCount count={home.count} className="pointer-events-none absolute -right-3 -top-3 z-10" /> : null}
-          </span>
-          <span className="max-w-full -translate-y-0.5 truncate whitespace-nowrap">{home.signedIn ? home.label : t('account.myPlaces')}</span>
-        </button>
-      </div>
-      <div className="flex items-end justify-start gap-0.5">
-        {showCrm && (
-          <button type="button" onClick={() => router.push(`/${locale}/crm`)} className={phoneItem} aria-label="CRM">
-            {deskBox(<HouseMark variant="business" tone="light" className="h-[26px] w-[26px]" />)}
-            {deskLabel('CRM')}
-          </button>
-        )}
-        {showAccount && (
-          <button type="button" onClick={() => router.push(`/${locale}/account-management`)} className={phoneItem} aria-label={t('account.manageAccounts')}>
-            {deskBox(<HouseMark variant="gear" tone="light" className="h-[26px] w-[26px]" />)}
-            {deskLabel(t('account.accountsShort'))}
-          </button>
-        )}
-        {onAdd && (
-          <button type="button" onClick={onAdd} className={phoneItem} aria-label={addLabel} aria-expanded={addOpen}>
-            {deskBox(
-              addOpen ? (
-                <Plus className="h-5 w-5 rotate-45 transition-transform duration-200" />
-              ) : (
-                <HouseMark variant="plus" tone="light" className="h-6 w-6" />
-              )
-            )}
-            {deskLabel(t('view.add'))}
-          </button>
-        )}
-      </div>
-    </nav>
+          )}
+          {showAccount && (
+            <button type="button" onClick={() => router.push(`/${locale}/account-management`)} className={phoneItem} aria-label={t('account.manageAccounts')}>
+              {deskBox(<HouseMark variant="gear" tone="light" className="h-[26px] w-[26px]" />)}
+              {deskLabel(t('account.accountsShort'))}
+            </button>
+          )}
+          {onAdd && (
+            <button type="button" onClick={onAdd} className={phoneItem} aria-label={addLabel} aria-expanded={addOpen}>
+              {deskBox(
+                addOpen ? (
+                  <Plus className="h-5 w-5 rotate-45 transition-transform duration-200" />
+                ) : (
+                  <HouseMark variant="plus" tone="light" className="h-6 w-6" />
+                )
+              )}
+              {deskLabel(t('view.add'))}
+            </button>
+          )}
+        </div>
+      </nav>
+    </div>
   );
 
   const toggleEl = (
-    <div
-      className={`fixed left-1/2 ${inCrm ? 'md:left-[calc(50%+8rem)]' : ''} -translate-x-1/2 z-50 bottom-[35px] md:bottom-[75px] transition-all duration-300 ease-out ${
-        isHidden
-          ? 'opacity-0 translate-y-4 pointer-events-none'
-          : 'opacity-100 translate-y-0 pointer-events-auto'
-      }`}
-    >
-      {phoneBar}
-      {deskBar}
-    </div>
+    <>
+      <div
+        className={`transition-all duration-300 ease-out ${
+          isHidden
+            ? 'opacity-0 translate-y-4 pointer-events-none'
+            : 'opacity-100 translate-y-0 pointer-events-auto'
+        }`}
+      >
+        {phoneBar}
+      </div>
+      <div
+        className={`fixed left-1/2 ${inCrm ? 'md:left-[calc(50%+8rem)]' : ''} -translate-x-1/2 z-50 bottom-[75px] hidden transition-all duration-300 ease-out md:block ${
+          isHidden
+            ? 'opacity-0 translate-y-4 pointer-events-none'
+            : 'opacity-100 translate-y-0 pointer-events-auto'
+        }`}
+      >
+        {deskBar}
+      </div>
+    </>
   );
 
   if (!portaled) return toggleEl;

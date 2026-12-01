@@ -2,6 +2,7 @@ import { createServiceRoleClient } from '@/lib/supabase/server';
 import { sendPaymentReceiptEmail } from '@/lib/services/emailService';
 import { loadInvoiceEmailBranding } from '@/lib/invoices/reminder';
 import { loadHubInvite } from '@/lib/email/hub-invite';
+import { afterJobPayment, jobPaymentState, receiptJobContext } from '@/lib/crm/job-continuity';
 
 export type ReceiptResult = 'sent' | 'skipped' | 'failed';
 
@@ -24,6 +25,13 @@ export async function emailPaymentReceipt(input: {
   baseUrl: string | null;
   locale?: string;
 }): Promise<ReceiptResult> {
+  // Every payment comes through here: a paid deposit asks the pro for the start date (ProBot).
+  try {
+    const job = await jobPaymentState(createServiceRoleClient(), input.invoiceId);
+    await afterJobPayment({ ownerId: input.ownerId, invoiceId: input.invoiceId, balanceCents: input.balanceCents, job });
+  } catch (error) {
+    console.error('[emailPaymentReceipt] next step failed', error);
+  }
   if (!input.baseUrl) return 'skipped';
   try {
     const supabase = createServiceRoleClient();
@@ -52,6 +60,9 @@ export async function emailPaymentReceipt(input: {
       viewUrl = `${input.baseUrl}/${locale}/invoices/view?token=${tokenRow.token}`;
     }
 
+    // Where the job stands, for "What happens next" (deposit in, more to bill, or all paid).
+    const { nextSteps } = await receiptJobContext(input.invoiceId, branding.businessName, input.balanceCents);
+
     const result = await sendPaymentReceiptEmail(
       {
         ...branding,
@@ -62,6 +73,7 @@ export async function emailPaymentReceipt(input: {
         balanceCents: input.balanceCents,
         method: input.method,
         viewUrl,
+        nextSteps,
       },
       toEmail,
       branding.businessEmail,

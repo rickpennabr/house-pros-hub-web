@@ -2,9 +2,30 @@ export const PRO_INVOICE_STATUSES = ['draft', 'sent', 'partial', 'paid', 'overdu
 
 export type ProInvoiceStatus = (typeof PRO_INVOICE_STATUSES)[number];
 
-export const PAYMENT_METHODS = ['cash', 'check', 'card', 'transfer', 'other'] as const;
+/** The usual ways a customer pays. A pro can also type their own (Venmo, Cash App…). */
+export const PAYMENT_METHODS = ['cash', 'check', 'card', 'zelle', 'transfer', 'other'] as const;
 
-export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+/** One of PAYMENT_METHODS, or a method the pro typed in. */
+export type PaymentMethod = string;
+
+/** Longest method a pro can type in. */
+export const PAYMENT_METHOD_MAX = 30;
+
+/**
+ * A payment method ready to save: a usual one in its listed spelling ("Zelle" saves as "zelle"),
+ * or the pro's own, trimmed and kept as typed. Null when empty or too long.
+ */
+export function cleanPaymentMethod(value: unknown): PaymentMethod | null {
+  if (typeof value !== 'string') return null;
+  const typed = value.trim().replace(/\s+/g, ' ');
+  if (!typed || typed.length > PAYMENT_METHOD_MAX) return null;
+  return PAYMENT_METHODS.find((method) => method === typed.toLowerCase()) ?? typed;
+}
+
+/** How a method reads on screen: "Zelle", "Cash", or the pro's own as typed. */
+export function paymentMethodLabel(method: string): string {
+  return (PAYMENT_METHODS as readonly string[]).includes(method) ? method.charAt(0).toUpperCase() + method.slice(1) : method;
+}
 
 export const RECURRING_FREQUENCIES = ['weekly', 'biweekly', 'monthly', 'yearly'] as const;
 

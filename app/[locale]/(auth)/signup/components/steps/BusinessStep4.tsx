@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { GripVertical, X, ChevronDown, ChevronUp, Globe, Phone, MapPin, AtSign, QrCode } from 'lucide-react';
-import { SiNextdoor, SiWhatsapp, SiYelp, SiInstagram, SiFacebook, SiLinkedin, SiTelegram } from 'react-icons/si';
+import { SiNextdoor, SiWhatsapp, SiYelp, SiInstagram, SiFacebook, SiLinkedin, SiTelegram, SiGoogle } from 'react-icons/si';
 import { useTranslations } from 'next-intl';
 import { Input } from '@/components/ui/Input';
 import { FormField } from '@/components/ui/FormField';
@@ -48,6 +48,7 @@ function getSocialMediaOptions(
     { key: 'facebook', label: tPlatforms('facebook.label'), placeholder: tPlatforms('facebook.placeholder') },
     { key: 'whatsapp', label: tPlatforms('whatsapp.label'), useWhatsAppIcon: true, placeholder: tPlatforms('whatsapp.placeholder') },
     { key: 'yelp', label: tPlatforms('yelp.label'), useStarIcon: true, placeholder: tPlatforms('yelp.placeholder') },
+    { key: 'google', label: tPlatforms('google.label'), placeholder: tPlatforms('google.placeholder') },
     { key: 'nextdoor', label: tPlatforms('nextdoor.label'), placeholder: tPlatforms('nextdoor.placeholder') },
     { key: 'angi', label: tPlatforms('angi.label'), useHammerIcon: true, placeholder: tPlatforms('angi.placeholder') },
     { key: 'youtube', label: tPlatforms('youtube.label'), useAtSymbol: true, placeholder: tPlatforms('youtube.placeholder') },
@@ -310,6 +311,7 @@ export function BusinessStep4({ updateLink, reorderLinks, personalData }: Busine
                             linkedin: SiLinkedin,
                             telegram: SiTelegram,
                             nextdoor: SiNextdoor,
+                            google: SiGoogle,
                           };
                           
                           const Icon =

@@ -6,7 +6,7 @@ import { PortalPropertyHistory, type PropertyHistory } from '@/components/crm/Po
 import { FormField } from '@/components/ui/FormField';
 import { Building, Building2, Home, User } from 'lucide-react';
 import { contactDisplayName } from '@/lib/crm/contact-name';
-import { PortalNewActivity } from '@/components/crm/PortalNewActivity';
+import { PortalNewActivity, type PortalActivityTab } from '@/components/crm/PortalNewActivity';
 import { HubCustomerImport } from '@/components/crm/HubCustomerImport';
 import { TypingSearchInput } from '@/components/common/TypingSearchInput';
 import { PickerSelect } from '@/components/ui/PickerSelect';
@@ -37,6 +37,12 @@ export default function CustomerPortalPage() {
   const locale = (useParams()?.locale as string) || 'en';
   /** The property picked for this customer; empty is their default house. */
   const [placeId, setPlaceId] = useState('');
+  /** Tab the customer opens on: from New activity (or ?tab=), else Timeline. */
+  const [startTab, setStartTab] = useState<PortalActivityTab | undefined>(() => {
+    if (typeof window === 'undefined') return undefined;
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    return tab === 'estimates' || tab === 'invoices' || tab === 'timeline' ? tab : undefined;
+  });
   const [history, setHistory] = useState<{ key: string; data: PropertyHistory } | null>(null);
 
   const load = useCallback(async () => {
@@ -75,6 +81,13 @@ export default function CustomerPortalPage() {
     };
   }, [customerId, placeId]);
 
+  /** New activity: open that customer on the tab the activity belongs to (the link keeps it on refresh). */
+  const openFromActivity = (id: string, tab: PortalActivityTab) => {
+    setStartTab(tab);
+    pickCustomer(id);
+    window.history.replaceState(null, '', `${window.location.pathname}?customerId=${id}&tab=${tab}`);
+  };
+
   const pickCustomer = (id: string) => {
     setCustomerId(id);
     setPlaceId('');
@@ -88,6 +101,8 @@ export default function CustomerPortalPage() {
     setPlaceId('');
     setCustomerQuery('');
     setHistory(null);
+    setStartTab(undefined);
+    if (window.location.search) window.history.replaceState(null, '', window.location.pathname);
   };
 
   const customer = customers.find((row) => row.id === customerId) ?? null;
@@ -150,7 +165,7 @@ export default function CustomerPortalPage() {
                     key={row.id}
                     type="button"
                     onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => pickCustomer(row.id)}
+                    onClick={() => { setStartTab(undefined); pickCustomer(row.id); }}
                     className={`block w-full border-b border-gray-100 px-3 py-2 text-left last:border-0 hover:bg-gray-50 ${row.id === customerId ? 'bg-gray-100' : ''}`}
                   >
                     <span className="block truncate text-sm font-medium text-gray-900">{customerLabel(row)}</span>
@@ -172,6 +187,7 @@ export default function CustomerPortalPage() {
           onImported={async (imported) => {
             try {
               await load();
+              setStartTab(undefined);
               pickCustomer(imported.id);
             } catch (err) {
               setError(err instanceof Error ? err.message : 'Could not refresh customers');
@@ -180,7 +196,7 @@ export default function CustomerPortalPage() {
         />
       </FormField>
 
-      {!customer ? <PortalNewActivity /> : null}
+      {!customer ? <PortalNewActivity onOpen={openFromActivity} /> : null}
 
       {customer && properties.length > 1 ? (
         <FormField
@@ -241,7 +257,7 @@ export default function CustomerPortalPage() {
         </div>
       ) : null}
 
-      {customer && propertyData ? <PortalPropertyHistory data={propertyData} locale={locale} customerId={customerId} /> : null}
+      {customer && propertyData ? <PortalPropertyHistory key={`${customerId}:${startTab ?? ''}`} data={propertyData} locale={locale} customerId={customerId} initialTab={startTab} /> : null}
     </div>
   );
 }

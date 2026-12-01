@@ -1640,6 +1640,10 @@
           "label": "Yelp",
           "placeholder": "Ingresa nombre de usuario"
         },
+        "google": {
+          "label": "Reseñas de Google",
+          "placeholder": "https://g.page/r/…/review"
+        },
         "nextdoor": {
           "label": "Nextdoor",
           "placeholder": "Ingresa nombre de usuario"
@@ -2030,14 +2034,14 @@
     "noBusinessesFoundMatching": "No se encontraron negocios que coincidan con \"{query}\"",
     "noBusinessesInCategory": "No se encontraron negocios en esta categoría",
     "seoTitle": "Encuentra a tu profesional del hogar",
-    "seoDescription": "Encuentra al profesional ideal para tu casa, de los cimientos al techo: contratistas, limpieza, piscinas, control de plagas, mudanzas y más.",
-    "seoCategoryTitle": "Contratistas de {category}",
-    "seoCityTitle": "Contratistas en {city}",
-    "seoCategoryCityTitle": "Contratistas de {category} en {city}",
-    "seoCategoryDescription": "Encuentra contratistas de {category} en House Pros Hub y pide un estimado gratis.",
-    "seoCityDescription": "Encuentra contratistas locales en {city} en House Pros Hub y pide un estimado gratis.",
-    "seoCategoryCityDescription": "Encuentra contratistas de {category} en {city} en House Pros Hub y pide un estimado gratis.",
-    "seoCityLink": "Contratistas en {city}",
+    "seoDescription": "Encuentra al profesional del hogar ideal para tu casa, de los cimientos al techo: construcción, limpieza, piscinas, control de plagas, mudanzas y más.",
+    "seoCategoryTitle": "Profesionales del hogar de {category}",
+    "seoCityTitle": "Profesionales del hogar en {city}",
+    "seoCategoryCityTitle": "Profesionales del hogar de {category} en {city}",
+    "seoCategoryDescription": "Encuentra profesionales del hogar de {category} en House Pros Hub y pide un estimado gratis.",
+    "seoCityDescription": "Encuentra profesionales del hogar locales en {city} en House Pros Hub y pide un estimado gratis.",
+    "seoCategoryCityDescription": "Encuentra profesionales del hogar de {category} en {city} en House Pros Hub y pide un estimado gratis.",
+    "seoCityLink": "Profesionales del hogar en {city}",
     "seoCategoryCityLink": "{category} en {city}",
     "seoCitiesLabel": "Ciudades"
   },

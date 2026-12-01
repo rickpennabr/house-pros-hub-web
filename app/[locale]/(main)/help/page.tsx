@@ -26,7 +26,7 @@ export default function HelpPage() {
     {
       id: '1',
       question: 'How do I find a contractor?',
-      answer: 'You can browse our directory of local contractors by category, location, or search for specific services. Each contractor profile includes their contact information, services offered, and business details to help you make an informed decision.',
+      answer: 'You can browse our directory of local House Professionals by category, location, or search for specific services. Every House Professional profile includes their contact information, services offered, and business details to help you make an informed decision.',
     },
     {
       id: '2',

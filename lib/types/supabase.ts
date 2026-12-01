@@ -2665,7 +2665,7 @@ export interface Database {
           invoice_id: string;
           amount_cents: number;
           payment_date: string;
-          method: 'cash' | 'check' | 'card' | 'transfer' | 'other';
+          method: string;
           reference: string | null;
           note: string | null;
           voided_at: string | null;
@@ -2678,7 +2678,7 @@ export interface Database {
           invoice_id: string;
           amount_cents: number;
           payment_date?: string;
-          method?: 'cash' | 'check' | 'card' | 'transfer' | 'other';
+          method?: string;
           reference?: string | null;
           note?: string | null;
           voided_at?: string | null;
@@ -2691,7 +2691,7 @@ export interface Database {
           invoice_id?: string;
           amount_cents?: number;
           payment_date?: string;
-          method?: 'cash' | 'check' | 'card' | 'transfer' | 'other';
+          method?: string;
           reference?: string | null;
           note?: string | null;
           voided_at?: string | null;

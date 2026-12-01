@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/probot-morning",
       "schedule": "30 * * * *"
+    },
+    {
+      "path": "/api/cron/job-followups",
+      "schedule": "0 16 * * *"
     }
   ]
 }

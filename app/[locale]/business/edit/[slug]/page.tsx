@@ -10,7 +10,7 @@ import { TradePickerField } from '@/components/pros/TradePickerField';
 import type { FieldPath } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ChevronDown, ChevronUp, Building2, Trash2, Globe, X, MessageCircle, Star, Home, Hammer, GripVertical, Phone, MapPin, AtSign, PenTool, Settings, FileText, ImagePlus, QrCode, ArrowUpCircle } from 'lucide-react';
-import { SiNextdoor, SiWhatsapp, SiYelp, SiInstagram, SiFacebook, SiLinkedin, SiTelegram } from 'react-icons/si';
+import { SiNextdoor, SiWhatsapp, SiYelp, SiInstagram, SiFacebook, SiLinkedin, SiTelegram, SiGoogle } from 'react-icons/si';
 import { AngiIcon } from '@/components/ui/icons/AngiIcon';
 
 import { businessSchema, type BusinessFormValues } from '@/lib/schemas/business';
@@ -59,6 +59,7 @@ const SOCIAL_MEDIA_OPTIONS: SocialMediaOption[] = [
   { key: 'facebook', label: 'Facebook', useAtSymbol: true, placeholder: 'Enter User Name' },
   { key: 'whatsapp', label: 'WhatsApp', useWhatsAppIcon: true, placeholder: 'WhatsApp number' },
   { key: 'yelp', label: 'Yelp', useStarIcon: true, placeholder: 'Enter User Name' },
+  { key: 'google', label: 'Google Reviews', placeholder: 'https://g.page/r/…/review' },
   { key: 'nextdoor', label: 'Nextdoor', useHomeIcon: true, placeholder: 'Enter User Name' },
   { key: 'angi', label: 'Angi', useHammerIcon: true, placeholder: 'Enter User Name' },
   { key: 'youtube', label: 'YouTube', useAtSymbol: true, placeholder: 'Enter User Name' },
@@ -86,6 +87,7 @@ const linkLabels: Record<LinkItem['type'], string> = {
   telegram: 'Telegram',
   discord: 'Discord',
   yelp: 'Yelp',
+  google: 'Google Reviews',
   nextdoor: 'Nextdoor',
   angi: 'Angi',
 };
@@ -1955,6 +1957,7 @@ export default function EditBusinessPage() {
                                         linkedin: SiLinkedin,
                                         telegram: SiTelegram,
                                         nextdoor: SiNextdoor,
+                                        google: SiGoogle,
                                       };
                                       
                                       const Icon =

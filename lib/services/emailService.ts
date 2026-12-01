@@ -769,6 +769,9 @@ export async function sendEstimateApprovalNotificationEmails(
     customerName: payload.customerName,
     brand: payload.brand ?? null,
     crmUrl: payload.crmUrl ?? null,
+    projectUrl: payload.projectUrl ?? null,
+    depositUrl: payload.depositUrl ?? null,
+    depositBilledCents: payload.depositBilledCents ?? 0,
   };
 
   const results = { customer: false, contractor: false, admin: false };

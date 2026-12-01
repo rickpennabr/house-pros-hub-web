@@ -122,7 +122,7 @@ export function pickFollowups(
   const group = (decision: FollowupDecision) => {
     const c = decision.candidate;
     if (c.kind === 'invoice_unpaid') return c.dueDate && c.dueDate < today ? 0 : 3;
-    return { estimate_accepted: 1, project_finishing: 2, project_starting: 4, estimate_waiting: 5 }[c.kind];
+    return ({ estimate_accepted: 1, project_finishing: 2, project_starting: 4, estimate_waiting: 5 } as Record<string, number>)[c.kind] ?? 6;
   };
   const late = (decision: FollowupDecision) => {
     const c = decision.candidate;
@@ -206,6 +206,10 @@ export function followupText(card: ChatProbotFollowup, today: string): string {
       return words.projectFinishing({ name: card.customerName, project: card.projectName ?? '', when: when(card.date ?? today, today, locale) });
     case 'project_starting':
       return words.projectStarting({ name: card.customerName, project: card.projectName ?? '', when: when(card.date ?? today, today, locale) });
+    case 'deposit_paid':
+      return EVENT_TEXT[locale].depositPaid({ name: card.customerName, number: card.documentNumber, amount });
+    case 'project_completed':
+      return EVENT_TEXT[locale].projectCompleted({ name: card.customerName, project: card.projectName ?? '' });
   }
 }
 
@@ -378,7 +382,7 @@ async function loadHistory(db: CrmDb, ownerId: string, timeZone: string): Promis
 }
 
 function documentColumn(kind: Kind): 'invoice_id' | 'estimate_id' | 'project_id' {
-  if (kind === 'invoice_unpaid') return 'invoice_id';
+  if (kind === 'invoice_unpaid' || kind === 'deposit_paid') return 'invoice_id';
   if (kind === 'estimate_waiting' || kind === 'estimate_accepted') return 'estimate_id';
   return 'project_id';
 }
@@ -585,4 +589,130 @@ export async function listCrmOwners(): Promise<string[]> {
   const db = createServiceRoleClient();
   const { data } = await db.from('businesses').select('owner_id').eq('is_active', true).not('owner_id', 'is', null).limit(5000);
   return [...new Set((data ?? []).map((row) => row.owner_id).filter((id): id is string => Boolean(id)))];
+}
+
+/** Text of the cards ProBot posts as things happen (not from the morning run). */
+const EVENT_TEXT: Record<BriefLocale, { depositPaid: (c: { name: string; number: string; amount: string }) => string; projectCompleted: (c: { name: string; project: string }) => string }> = {
+  en: {
+    depositPaid: (c) => `${c.name} paid the deposit on invoice ${c.number} (${c.amount}). Set the start date and I'll tell them.`,
+    projectCompleted: (c) => `${c.project} for ${c.name} is done. Bill what's left, ask for a review, and keep them coming back.`,
+  },
+  es: {
+    depositPaid: (c) => `${c.name} pagó el depósito de la factura ${c.number} (${c.amount}). Pon la fecha de inicio y yo le aviso.`,
+    projectCompleted: (c) => `${c.project} de ${c.name} está terminado. Cobra lo que falta, pide una reseña y mantén al cliente.`,
+  },
+  pt: {
+    depositPaid: (c) => `${c.name} pagou o sinal da fatura ${c.number} (${c.amount}). Defina a data de início e eu aviso o cliente.`,
+    projectCompleted: (c) => `${c.project} de ${c.name} terminou. Cobre o que falta, peça uma avaliação e mantenha o cliente.`,
+  },
+};
+
+type EventCardFields = Omit<ChatProbotFollowup, 'followupId' | 'kind' | 'documentId' | 'status' | 'locale' | 'waitingDays' | 'followedUpBefore'>;
+
+/**
+ * Post one ProBot card right away (a customer approved, paid a deposit, or a job was finished),
+ * in the pro's ProBot chat, and ping their phone. One card per document and kind.
+ */
+async function postEventCard(
+  ownerId: string,
+  kind: Kind,
+  documentId: string,
+  build: (locale: BriefLocale) => Promise<{ card: EventCardFields; text: string } | null>,
+): Promise<void> {
+  const db = createServiceRoleClient();
+  const crm = db as unknown as CrmDb;
+  const column = documentColumn(kind);
+  const { data: existing } = await crm.from('probot_followups').select('id').eq('owner_id', ownerId).eq('kind', kind).eq(column, documentId).limit(1);
+  if ((existing as unknown[] | null)?.length) return;
+  const [settings, locale] = await Promise.all([loadProbotSettingsFor(ownerId), userLocale(db, ownerId).then(briefLocale)]);
+  const built = await build(locale);
+  if (!built) return;
+  const inserted = await crm.from('probot_followups').insert({ owner_id: ownerId, kind, [column]: documentId }).select('id').single();
+  if (inserted.error || !inserted.data) return;
+  const rowId = (inserted.data as { id: string }).id;
+  const card: ChatProbotFollowup = { ...built.card, followupId: rowId, kind, documentId, waitingDays: 0, followedUpBefore: false, status: 'open', locale };
+  const conversationId = await proProbotConversation(db, ownerId);
+  const chatId = await briefChat(db, ownerId, conversationId).catch(() => null);
+  const messageId = await postMessage(db, conversationId, built.text, { followup: card }, chatId);
+  await crm.from('probot_followups').update({ status: 'open', message_id: messageId }).eq('id', rowId);
+  await db.from('probot_conversations').update({ updated_at: new Date().toISOString() }).eq('id', conversationId);
+  if (settings.pushEnabled) {
+    await sendVisitorPushNotification(conversationId, 'ProBot', built.text, chatPushUrl(locale)).catch(() => undefined);
+  }
+}
+
+async function customerCardFields(db: Db, customerId: string) {
+  const { data } = await db
+    .from('pro_crm_customers')
+    .select('id, first_name, last_name, display_name, company_name, phone, mobile_number')
+    .eq('id', customerId)
+    .maybeSingle();
+  return { customerId, customerName: data ? contactDisplayName(data) : 'Customer', customerPhone: data?.mobile_number || data?.phone || null };
+}
+
+/**
+ * A customer approved an estimate online: the Estimate accepted card (Create project, Invoice
+ * deposit) now instead of in tomorrow's brief. The morning run sees it and does not repeat it.
+ */
+export async function postEstimateApprovedCard(ownerId: string, estimateId: string, options: { depositBilledCents?: number } = {}): Promise<void> {
+  await postEventCard(ownerId, 'estimate_accepted', estimateId, async (locale) => {
+    const db = createServiceRoleClient();
+    const { data: estimate } = await db.from('pro_crm_estimates').select('id, display_id, customer_id, amount_cents').eq('id', estimateId).maybeSingle();
+    if (!estimate) return null;
+    const card: EventCardFields = {
+      ...(await customerCardFields(db, estimate.customer_id)),
+      documentNumber: `#${estimate.display_id}`,
+      amountCents: estimate.amount_cents ?? 0,
+      ...(options.depositBilledCents ? { depositBilledCents: options.depositBilledCents } : {}),
+    };
+    return { card, text: BRIEF_WORDS[locale].estimateAccepted({ name: card.customerName, number: card.documentNumber, amount: briefMoney(card.amountCents, locale) }) };
+  });
+}
+
+/** The deposit on a job is paid: ask the pro for the start date (ProBot then tells the customer). */
+export async function postDepositPaidCard(ownerId: string, invoiceId: string): Promise<void> {
+  await postEventCard(ownerId, 'deposit_paid', invoiceId, async (locale) => {
+    const db = createServiceRoleClient();
+    const { data: invoice } = await db.from('pro_crm_invoices').select('id, invoice_number, customer_id, amount_cents, estimate_id').eq('id', invoiceId).maybeSingle();
+    if (!invoice?.estimate_id) return null;
+    const card: EventCardFields = {
+      ...(await customerCardFields(db, invoice.customer_id)),
+      documentNumber: `#${invoice.invoice_number}`,
+      amountCents: invoice.amount_cents ?? 0,
+      estimateId: invoice.estimate_id,
+    };
+    return { card, text: EVENT_TEXT[locale].depositPaid({ name: card.customerName, number: card.documentNumber, amount: briefMoney(card.amountCents, locale) }) };
+  });
+}
+
+/**
+ * A project was marked completed: Send final invoice (when the estimate is not all billed), Ask
+ * for a review, and Offer a maintenance plan on hardscape jobs (sealing every 2–3 years).
+ */
+export async function postProjectCompletedCard(ownerId: string, projectId: string): Promise<void> {
+  await postEventCard(ownerId, 'project_completed', projectId, async (locale) => {
+    const db = createServiceRoleClient();
+    const { data: project } = await db.from('pro_crm_projects').select('id, display_id, name, customer_id, estimate_id').eq('id', projectId).maybeSingle();
+    if (!project) return null;
+    let leftToBillCents = 0;
+    let offerMaintenance = false;
+    if (project.estimate_id) {
+      const [{ data: estimate }, { data: invoices }] = await Promise.all([
+        db.from('pro_crm_estimates').select('amount_cents, source').eq('id', project.estimate_id).maybeSingle(),
+        db.from('pro_crm_invoices').select('amount_cents, status').eq('estimate_id', project.estimate_id),
+      ]);
+      const billed = (invoices ?? []).filter((row) => row.status !== 'cancelled').reduce((sum, row) => sum + (row.amount_cents ?? 0), 0);
+      leftToBillCents = Math.max(0, (estimate?.amount_cents ?? 0) - billed);
+      offerMaintenance = (estimate as { source?: string | null } | null)?.source === 'proquote_hardscape';
+    }
+    const card: EventCardFields = {
+      ...(await customerCardFields(db, project.customer_id)),
+      documentNumber: `#${project.display_id}`,
+      projectName: project.name,
+      amountCents: leftToBillCents,
+      leftToBillCents,
+      offerMaintenance,
+    };
+    return { card, text: EVENT_TEXT[locale].projectCompleted({ name: card.customerName, project: project.name }) };
+  });
 }

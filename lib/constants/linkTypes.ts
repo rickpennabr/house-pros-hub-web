@@ -17,6 +17,7 @@ export const LINK_TYPES = [
   'yelp',
   'nextdoor',
   'angi',
+  'google',
 ] as const;
 
 export type LinkType = (typeof LINK_TYPES)[number];

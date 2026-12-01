@@ -150,6 +150,9 @@ export default function CRMEstimatesPage() {
   const [statusSummary, setStatusSummary] = useState<EstimateStatusSummary>(emptyEstimateStatusSummary());
   const [chart, setChart] = useState<EstimateChartData | null>(null);
   const [progressEstimateId, setProgressEstimateId] = useState<string | null>(null);
+  /** Deposit from the approval email: the invoice step starts at this percent. */
+  const [progressPercent, setProgressPercent] = useState<number | undefined>(undefined);
+  const [projectEstimateId, setProjectEstimateId] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [sortBy, setSortBy] = useState<SortKey>('created_at');
@@ -273,6 +276,18 @@ export default function CRMEstimatesPage() {
     if (id) {
       setEditingId(id);
       setViewMode('edit');
+      // From the Estimate approved email or ProBot: open the next step right away.
+      const next = searchParams.get('next');
+      if (next === 'project' || next === 'deposit') {
+        if (next === 'project') setProjectEstimateId(id);
+        else {
+          setProgressPercent(50);
+          setProgressEstimateId(id);
+        }
+        const params = new URLSearchParams(searchParams.toString());
+        params.delete('next');
+        router.replace(`/${locale}/crm/estimates?${params}`, { scroll: false });
+      }
       if (searchParams.get('created') === '1') {
         setSendPrompt({ id, customerId: null });
         // Drop the flag so a refresh does not ask again.
@@ -312,6 +327,8 @@ export default function CRMEstimatesPage() {
     if (requestedCustomerId && customers.some((customer) => customer.id === requestedCustomerId)) {
       setFormCustomerId(requestedCustomerId);
     }
+    // ProBot's Offer maintenance plan: a new maintenance agreement.
+    if (searchParams.get('maintenance') === '1') setFormAgreementKind('maintenance');
     prefillsAppliedRef.current = true;
   }, [customers, searchParams, viewMode]);
 
@@ -511,7 +528,6 @@ export default function CRMEstimatesPage() {
   };
 
   /** The open estimate's view: the editor or what the customer sees (like the invoice tabs). */
-  const [projectEstimateId, setProjectEstimateId] = useState<string | null>(null);
   const [editorView, setEditorView] = useState<EstimateView>('edit');
   const [editorActionsOpen, setEditorActionsOpen] = useState(false);
   const [editorPreview, setEditorPreview] = useState<CustomerEstimatePreviewData | null>(null);
@@ -1462,7 +1478,11 @@ export default function CRMEstimatesPage() {
 
       <ProgressInvoiceDialog
         estimateId={progressEstimateId}
-        onClose={() => setProgressEstimateId(null)}
+        initialPercent={progressPercent}
+        onClose={() => {
+          setProgressEstimateId(null);
+          setProgressPercent(undefined);
+        }}
         onCreated={(invoiceId) => router.push(`/${locale}/crm/invoices/${invoiceId}`)}
       />
 

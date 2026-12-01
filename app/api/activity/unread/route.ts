@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
 import { placeEventBy } from '@/lib/timeline/steps';
+import { contactDisplayName } from '@/lib/crm/contact-name';
 
 type AnyDb = { from: (table: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -22,7 +23,23 @@ export async function GET(request: Request) {
 
   // Homeowner: events from pros on each place.
   const places: Record<string, number> = {};
-  type Recent = { id: string; title: string; detail: string | null; at: string; href: string; who: 'pro' | 'customer' };
+  /**
+   * customerId / customerName / tab (pros): the CRM contact it is about and the Customer portal tab
+   * that shows it (estimates, invoices or timeline), so the portal opens right there.
+   */
+  type Recent = {
+    id: string;
+    title: string;
+    detail: string | null;
+    at: string;
+    href: string;
+    who: 'pro' | 'customer';
+    customerId?: string | null;
+    customerName?: string | null;
+    tab?: 'estimates' | 'invoices' | 'timeline';
+    /** Happened since the pro last opened the Customer portal. */
+    isNew?: boolean;
+  };
   const recent: Recent[] = [];
   const { data: placeRows } = await supabase.from('customer_places').select('id').eq('user_id', user.id);
   const placeIds = (placeRows ?? []).map((row) => row.id);
@@ -89,18 +106,22 @@ export async function GET(request: Request) {
   // The latest important customer actions, for the feed card. With ?recent=1 (Customer portal),
   // nothing new still lists the last 30 days, so the portal always shows what customers did.
   const wantRecent = new URL(request.url).searchParams.get('recent') === '1';
-  const listSince = crmTotal > 0 ? crmSince : wantRecent ? new Date(Date.now() - 30 * 86_400_000).toISOString() : null;
+  // The portal always lists the last 30 days (or since the last look, if older), new ones marked.
+  const monthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const listSince = wantRecent ? (crmSince < monthAgo ? crmSince : monthAgo) : crmTotal > 0 ? crmSince : null;
   if (listSince) {
+    // The Customer portal (?recent=1) lists everything; the feed card shows the latest few.
+    const listLimit = wantRecent ? 50 : 5;
     const { data: approved } = await supabase
       .from('pro_crm_estimates')
-      .select('id, display_id, signer_name, signed_at, amount_cents')
+      .select('id, display_id, signer_name, signed_at, amount_cents, customer_id')
       .eq('owner_id', user.id)
       .not('signer_name', 'is', null)
       .gt('signed_at', listSince)
       .order('signed_at', { ascending: false })
-      .limit(5);
+      .limit(listLimit);
     for (const row of approved ?? []) {
-      recent.push({ id: `e-${row.id}`, title: 'Estimate approved', detail: `#${row.display_id} · signed by ${row.signer_name}`, at: row.signed_at!, href: `/crm/estimates?id=${row.id}`, who: 'customer' });
+      recent.push({ id: `e-${row.id}`, title: 'Estimate approved', detail: `#${row.display_id} · signed by ${row.signer_name}`, at: row.signed_at!, href: `/crm/estimates?id=${row.id}`, who: 'customer', customerId: row.customer_id, tab: 'estimates' });
     }
     const { data: paid } = await supabase
       .from('pro_crm_invoice_payments')
@@ -110,9 +131,41 @@ export async function GET(request: Request) {
       .or('method.ilike.%card%,method.ilike.%stripe%,method.ilike.%online%')
       .gt('created_at', listSince)
       .order('created_at', { ascending: false })
-      .limit(5);
+      .limit(listLimit);
     for (const row of paid ?? []) {
-      recent.push({ id: `pay-${row.id}`, title: 'Paid online', detail: (row.amount_cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' }), at: row.created_at, href: `/crm/invoices/${row.invoice_id}`, who: 'customer' });
+      recent.push({ id: `pay-${row.id}`, title: 'Paid online', detail: (row.amount_cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' }), at: row.created_at, href: `/crm/invoices/${row.invoice_id}`, who: 'customer', tab: 'invoices', customerId: `invoice:${row.invoice_id}` });
+    }
+    // Estimates and invoices the customer opened (the portal lists them one by one).
+    if (wantRecent) {
+      const { data: views } = await db
+        .from('pro_crm_activity')
+        .select('id, kind, customer_id, estimate_id, invoice_id, occurred_at')
+        .eq('owner_id', user.id)
+        .in('kind', ['estimate_viewed', 'invoice_viewed'])
+        .gt('occurred_at', listSince)
+        .order('occurred_at', { ascending: false })
+        .limit(listLimit)
+        .then((res: { data: unknown }) => res, () => ({ data: [] }));
+      const viewRows = (views ?? []) as Array<{ id: string; kind: string; customer_id: string | null; estimate_id: string | null; invoice_id: string | null; occurred_at: string }>;
+      const estimateIds = [...new Set(viewRows.map((row) => row.estimate_id).filter(Boolean))] as string[];
+      const { data: estimates } = estimateIds.length
+        ? await supabase.from('pro_crm_estimates').select('id, display_id').in('id', estimateIds)
+        : { data: [] };
+      const estimateNumber = new Map((estimates ?? []).map((row) => [row.id, row.display_id]));
+      for (const row of viewRows) {
+        const estimate = row.kind === 'estimate_viewed';
+        const number = estimate && row.estimate_id ? estimateNumber.get(row.estimate_id) : null;
+        recent.push({
+          id: `v-${row.id}`,
+          title: estimate ? 'Estimate opened' : 'Invoice opened',
+          detail: number ? `#${number}` : null,
+          at: row.occurred_at,
+          href: estimate ? `/crm/estimates?id=${row.estimate_id}` : `/crm/invoices/${row.invoice_id}`,
+          who: 'customer',
+          customerId: row.customer_id ?? (row.invoice_id ? `invoice:${row.invoice_id}` : null),
+          tab: estimate ? 'estimates' : 'invoices',
+        });
+      }
     }
     const { data: booked } = businessIds.length
       ? await createServiceRoleClient()
@@ -121,13 +174,41 @@ export async function GET(request: Request) {
           .in('business_id', businessIds)
           .gt('created_at', listSince)
           .order('created_at', { ascending: false })
-          .limit(5)
+          .limit(listLimit)
       : { data: [] };
     for (const row of booked ?? []) {
       recent.push({ id: `b-${row.id}`, title: 'Appointment booked', detail: [row.guest_first_name, row.service_name].filter(Boolean).join(' · ') || null, at: row.created_at, href: '/crm/calendar', who: 'customer' });
     }
+
+    // Invoice items point at their customer through the invoice; then every item gets its customer's name.
+    const invoiceIds = [
+      ...new Set(
+        recent
+          .map((item) => item.customerId)
+          .filter((id): id is string => Boolean(id && id.startsWith('invoice:')))
+          .map((id) => id.slice(8))
+      ),
+    ];
+    const { data: invoices } = invoiceIds.length
+      ? await supabase.from('pro_crm_invoices').select('id, customer_id, invoice_number').in('id', invoiceIds)
+      : { data: [] };
+    const invoiceRow = new Map((invoices ?? []).map((row) => [row.id, row]));
+    for (const item of recent) {
+      if (!item.customerId?.startsWith('invoice:')) continue;
+      const invoice = invoiceRow.get(item.customerId.slice(8));
+      item.customerId = invoice?.customer_id ?? null;
+      if (invoice?.invoice_number && item.title === 'Invoice opened') item.detail = `#${invoice.invoice_number}`;
+      if (invoice?.invoice_number && item.title === 'Paid online') item.detail = `${item.detail} · #${invoice.invoice_number}`;
+    }
+    const customerIds = [...new Set(recent.map((item) => item.customerId).filter(Boolean))] as string[];
+    const { data: contacts } = customerIds.length
+      ? await supabase.from('pro_crm_customers').select('id, display_name, company_name, first_name, last_name').in('id', customerIds)
+      : { data: [] };
+    const contactName = new Map((contacts ?? []).map((row) => [row.id, contactDisplayName(row)]));
+    for (const item of recent) item.customerName = item.customerId ? contactName.get(item.customerId) ?? null : null;
   }
   recent.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  for (const item of recent) if (item.who === 'customer') item.isNew = Date.parse(item.at) > Date.parse(crmSince);
 
-  return NextResponse.json({ places, placesTotal, crmTotal, recent: recent.slice(0, 8) });
+  return NextResponse.json({ places, placesTotal, crmTotal, recent: recent.slice(0, wantRecent ? 50 : 8) });
 }

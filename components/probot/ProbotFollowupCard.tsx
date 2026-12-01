@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
-import { BellRing, Check, Clock, FileText, FolderKanban, FolderPlus, Hammer, Loader2, Phone, Receipt, Send, Wallet, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { BellRing, CalendarCheck, Check, Clock, Star, Wrench, FileText, FolderKanban, FolderPlus, Hammer, Loader2, Phone, Receipt, Send, Wallet, X } from 'lucide-react';
 import ChatDocCard from '@/components/chat/ChatDocCard';
 import Modal from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -12,6 +13,7 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { InvoiceReminderDialog } from '@/components/crm/InvoiceReminderDialog';
 import { ProjectFromEstimateDialog } from '@/components/crm/ProjectFromEstimateDialog';
+import { ProgressInvoiceDialog } from '@/components/invoices/ProgressInvoiceDialog';
 import type { ChatProbotFollowup } from '@/lib/types/chat';
 
 type Lang = 'en' | 'es' | 'pt';
@@ -25,7 +27,14 @@ const WORDS = {
     finishing: 'Job finishing', starting: 'Job starting', invoice: 'Invoice', estimate: 'Estimate',
     late: (n: number) => `${n} ${n === 1 ? 'day' : 'days'} late.`,
     waiting: (before: boolean, days: number, invoice: boolean) => `${before ? 'Last follow-up' : 'Sent'} ${days} days ago, no ${invoice ? 'payment' : 'answer'} yet.`,
-    accepted: 'They said yes. Turn it into a project to schedule the work.',
+    accepted: 'They said yes. Bill a deposit to hold the date, then turn it into a project to schedule the work.',
+    depositSent: (amount: string) => `They said yes. The ${amount} deposit invoice went to them automatically. Next: turn it into a project to schedule the work.`,
+    deposit: 'Invoice 50% deposit',
+    depositPaid: 'Deposit paid', jobDone: 'Job done',
+    depositPaidDetail: 'The deposit is in. Pick the start date: the job gets a project and the customer gets an email.',
+    startDate: 'Start date', setStart: 'Set start date and tell the customer', startSet: (date: string) => `Start date set: ${date}`, customerTold: 'Customer emailed.', noEmail: 'No email on this customer: call them.',
+    jobDoneDetail: (left: string | null) => left ? `${left} is left to bill. Send the final invoice, then ask for a review.` : 'All billed. Ask for a review while the job is fresh.',
+    askReview: 'Ask for a review', reviewAsked: 'Review request sent', offerPlan: 'Offer maintenance plan', reviewHint: 'Pavers stay new with cleaning and sealing every 2–3 years.',
     ends: (date: string) => `Ends ${date}. Bill the rest with a final invoice.`,
     starts: (date: string) => `Starts ${date}. Check materials, crew and access.`,
     sendReminder: 'Send reminder', sendFollowup: 'Send follow-up', createProject: 'Create project', finalInvoice: 'Create final invoice', openProject: 'Open project',
@@ -44,7 +53,14 @@ const WORDS = {
     finishing: 'Trabajo por terminar', starting: 'Trabajo por empezar', invoice: 'Factura', estimate: 'Estimado',
     late: (n: number) => `${n} ${n === 1 ? 'día' : 'días'} de atraso.`,
     waiting: (before: boolean, days: number, invoice: boolean) => `${before ? 'Último seguimiento' : 'Enviado'} hace ${days} días, sin ${invoice ? 'pago' : 'respuesta'} todavía.`,
-    accepted: 'Dijo que sí. Conviértelo en proyecto para agendar el trabajo.',
+    accepted: 'Dijo que sí. Cobra un depósito para apartar la fecha y conviértelo en proyecto para agendar el trabajo.',
+    depositSent: (amount: string) => `Dijo que sí. La factura del depósito de ${amount} se le envió sola. Ahora: conviértelo en proyecto para agendar el trabajo.`,
+    deposit: 'Facturar depósito 50%',
+    depositPaid: 'Depósito pagado', jobDone: 'Trabajo terminado',
+    depositPaidDetail: 'El depósito entró. Elige la fecha de inicio: el trabajo tendrá proyecto y el cliente recibe un email.',
+    startDate: 'Fecha de inicio', setStart: 'Poner fecha y avisar al cliente', startSet: (date: string) => `Inicio: ${date}`, customerTold: 'Cliente avisado por email.', noEmail: 'El cliente no tiene email: llámalo.',
+    jobDoneDetail: (left: string | null) => left ? `Faltan ${left} por cobrar. Envía la factura final y luego pide una reseña.` : 'Todo cobrado. Pide una reseña ahora que el trabajo está fresco.',
+    askReview: 'Pedir reseña', reviewAsked: 'Pedido de reseña enviado', offerPlan: 'Ofrecer plan de mantenimiento', reviewHint: 'Los adoquines duran como nuevos con limpieza y sellado cada 2–3 años.',
     ends: (date: string) => `Termina ${date}. Cobra el resto con la factura final.`,
     starts: (date: string) => `Empieza ${date}. Revisa materiales, equipo y acceso.`,
     sendReminder: 'Enviar recordatorio', sendFollowup: 'Enviar seguimiento', createProject: 'Crear proyecto', finalInvoice: 'Crear factura final', openProject: 'Abrir proyecto',
@@ -63,7 +79,14 @@ const WORDS = {
     finishing: 'Obra terminando', starting: 'Obra começando', invoice: 'Fatura', estimate: 'Orçamento',
     late: (n: number) => `${n} ${n === 1 ? 'dia' : 'dias'} de atraso.`,
     waiting: (before: boolean, days: number, invoice: boolean) => `${before ? 'Último contato' : 'Enviado'} há ${days} dias, sem ${invoice ? 'pagamento' : 'resposta'} ainda.`,
-    accepted: 'O cliente aprovou. Crie o projeto para agendar a obra.',
+    accepted: 'O cliente aprovou. Cobre um sinal para garantir a data e crie o projeto para agendar a obra.',
+    depositSent: (amount: string) => `O cliente aprovou. A fatura do sinal de ${amount} foi enviada automaticamente. Agora: crie o projeto para agendar a obra.`,
+    deposit: 'Faturar sinal 50%',
+    depositPaid: 'Sinal pago', jobDone: 'Obra concluída',
+    depositPaidDetail: 'O sinal entrou. Escolha a data de início: a obra ganha um projeto e o cliente recebe um email.',
+    startDate: 'Data de início', setStart: 'Definir data e avisar o cliente', startSet: (date: string) => `Início: ${date}`, customerTold: 'Cliente avisado por email.', noEmail: 'Cliente sem email: ligue para ele.',
+    jobDoneDetail: (left: string | null) => left ? `Faltam ${left} para faturar. Envie a fatura final e depois peça uma avaliação.` : 'Tudo faturado. Peça uma avaliação enquanto a obra está fresca.',
+    askReview: 'Pedir avaliação', reviewAsked: 'Pedido de avaliação enviado', offerPlan: 'Oferecer plano de manutenção', reviewHint: 'Pavers duram como novos com limpeza e selagem a cada 2–3 anos.',
     ends: (date: string) => `Termina ${date}. Cobre o restante com a fatura final.`,
     starts: (date: string) => `Começa ${date}. Confira materiais, equipe e acesso.`,
     sendReminder: 'Enviar lembrete', sendFollowup: 'Enviar contato', createProject: 'Criar projeto', finalInvoice: 'Criar fatura final', openProject: 'Abrir projeto',
@@ -103,7 +126,8 @@ export function ProbotFollowupCard({ card, canAnswer }: { card: ChatProbotFollow
   const [state, setState] = useState(card);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<null | 'reminder' | 'followup' | 'paid' | 'project'>(null);
+  const [dialog, setDialog] = useState<null | 'reminder' | 'followup' | 'paid' | 'project' | 'deposit'>(null);
+  const router = useRouter();
 
   const money = (cents: number) => new Intl.NumberFormat(INTL[lang], { style: 'currency', currency: 'USD' }).format(cents / 100);
   const day = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(INTL[lang], { weekday: 'long', month: 'short', day: 'numeric' });
@@ -135,16 +159,39 @@ export function ProbotFollowupCard({ card, canAnswer }: { card: ChatProbotFollow
     }
   };
 
+  const [startDate, setStartDate] = useState('');
+  /** A button that does the work on the server (set the start date, send the review request). */
+  const act = async (body: { do: 'start_date'; date: string } | { do: 'review' }) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/crm/probot/followups/${state.followupId}/act`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...body, locale: pageLocale }),
+      });
+      const data = (await res.json().catch(() => ({}))) as Partial<ChatProbotFollowup> & { error?: string };
+      if (!res.ok) throw new Error(data.error || w.saveFailed);
+      setState((current) => ({ ...current, ...data }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : w.saveFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const kind = state.kind;
   const isInvoice = kind === 'invoice_unpaid';
-  const isProject = kind === 'project_finishing' || kind === 'project_starting';
+  const isProject = kind === 'project_finishing' || kind === 'project_starting' || kind === 'project_completed';
   const late = isInvoice && state.daysLate ? state.daysLate : 0;
   const base = `/${pageLocale}/crm`;
-  const docHref = isInvoice
+  const docHref = isInvoice || kind === 'deposit_paid'
     ? `${base}/invoices/${state.documentId}`
     : isProject
       ? `${base}/projects/${state.documentId}`
       : `${base}/estimates?id=${state.documentId}`;
+  const maintenanceHref = `${base}/estimates?${new URLSearchParams({ new: '1', maintenance: '1', ...(state.customerId ? { customerId: state.customerId } : {}) })}`;
   const finalInvoiceHref = `${base}/invoices/new?${new URLSearchParams({ ...(state.customerId ? { customerId: state.customerId } : {}), projectId: state.documentId })}`;
 
   const eyebrow = {
@@ -153,22 +200,29 @@ export function ProbotFollowupCard({ card, canAnswer }: { card: ChatProbotFollow
     estimate_accepted: w.estimateAccepted,
     project_finishing: w.finishing,
     project_starting: w.starting,
+    deposit_paid: w.depositPaid,
+    project_completed: w.jobDone,
   }[kind];
-  const icon = isInvoice ? <Receipt className="h-5 w-5" aria-hidden /> : isProject ? (kind === 'project_finishing' ? <FolderKanban className="h-5 w-5" aria-hidden /> : <Hammer className="h-5 w-5" aria-hidden />) : <FileText className="h-5 w-5" aria-hidden />;
+  const icon = isInvoice || kind === 'deposit_paid' ? <Receipt className="h-5 w-5" aria-hidden /> : isProject ? (kind === 'project_finishing' ? <FolderKanban className="h-5 w-5" aria-hidden /> : <Hammer className="h-5 w-5" aria-hidden />) : <FileText className="h-5 w-5" aria-hidden />;
   const subtitle = isProject
     ? state.projectName ?? state.documentNumber
-    : `${isInvoice ? w.invoice : w.estimate} ${state.documentNumber} · ${money(state.amountCents)}`;
+    : `${isInvoice || kind === 'deposit_paid' ? w.invoice : w.estimate} ${state.documentNumber} · ${money(state.amountCents)}`;
   const detail =
-    kind === 'estimate_accepted' ? w.accepted
+    kind === 'estimate_accepted' ? (state.depositBilledCents ? w.depositSent(money(state.depositBilledCents)) : w.accepted)
       : kind === 'project_finishing' ? w.ends(day(state.date ?? todayIso()))
         : kind === 'project_starting' ? w.starts(day(state.date ?? todayIso()))
+        : kind === 'deposit_paid' ? w.depositPaidDetail
+        : kind === 'project_completed' ? w.jobDoneDetail(state.leftToBillCents ? money(state.leftToBillCents) : null)
           : w.waiting(state.followedUpBefore, state.waitingDays, isInvoice);
 
   const doneLine = (() => {
     if (state.status === 'sent') return `${isInvoice ? w.reminderSent : w.followupSent}${state.actedAt ? ` ${stamp(state.actedAt)}` : ''}`;
     if (state.status === 'snoozed') return `${w.snoozedUntil} ${state.snoozedUntil ? new Date(`${state.snoozedUntil}T12:00:00`).toLocaleDateString(INTL[lang], { month: 'short', day: 'numeric' }) : ''}`;
     if (state.status === 'done') {
-      const label = { paid: w.paid, dismissed: w.dismissed, project_created: w.projectCreated, invoice_started: w.invoiceStarted, opened: w.opened }[state.outcome ?? 'dismissed'];
+      if (state.outcome === 'start_set' && state.startDate) {
+        return `${w.startSet(day(state.startDate))}. ${state.customerEmailed === false ? w.noEmail : w.customerTold}`;
+      }
+      const label = { paid: w.paid, dismissed: w.dismissed, project_created: w.projectCreated, invoice_started: w.invoiceStarted, opened: w.opened, start_set: w.startSet(''), review_asked: w.reviewAsked }[state.outcome ?? 'dismissed'];
       return `${label}${state.actedAt ? ` ${stamp(state.actedAt)}` : ''}`;
     }
     return null;
@@ -236,6 +290,13 @@ export function ProbotFollowupCard({ card, canAnswer }: { card: ChatProbotFollow
               <FolderPlus className="h-4 w-4 text-red-500" />
               {w.createProject}
             </button>
+            {state.depositBilledCents ? null : (
+              // Opens the invoice step at 50% of the estimate; the card stays open for Create project.
+              <button type="button" disabled={busy} onClick={() => setDialog('deposit')} className={bigButton}>
+                <Receipt className="h-4 w-4 text-red-500" />
+                {w.deposit}
+              </button>
+            )}
             <div className="grid grid-cols-3 gap-1.5">
               <Link href={docHref} className={smallButton}>{w.open}</Link>
               {snooze}
@@ -254,6 +315,65 @@ export function ProbotFollowupCard({ card, canAnswer }: { card: ChatProbotFollow
               <Link href={docHref} className={smallButton}>{w.open}</Link>
               {snooze}
               {dismiss}
+            </div>
+          </>
+        );
+      case 'deposit_paid':
+        return (
+          <>
+            <label className="block text-xs font-medium text-gray-700">
+              {w.startDate}
+              <input
+                type="date"
+                value={startDate}
+                min={todayIso()}
+                onChange={(event) => setStartDate(event.target.value)}
+                className="mt-1 block h-10 w-full rounded-lg border-2 border-black bg-white px-3 text-sm"
+              />
+            </label>
+            <button type="button" disabled={busy || !startDate} onClick={() => void act({ do: 'start_date', date: startDate })} className={bigButton}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarCheck className="h-4 w-4 text-red-500" />}
+              {w.setStart}
+            </button>
+            <div className="grid grid-cols-3 gap-1.5">
+              {callOrOpen}
+              {snooze}
+              {dismiss}
+            </div>
+          </>
+        );
+      case 'project_completed':
+        return (
+          <>
+            {state.leftToBillCents ? (
+              <Link href={finalInvoiceHref} className={bigButton}>
+                <Receipt className="h-4 w-4 text-red-500" />
+                {w.finalInvoice}
+              </Link>
+            ) : null}
+            {state.reviewAsked ? (
+              <p className="inline-flex items-center gap-1 text-xs font-medium text-green-700">
+                <Check className="h-3.5 w-3.5" /> {w.reviewAsked} {stamp(state.reviewAsked)}
+              </p>
+            ) : (
+              <button type="button" disabled={busy} onClick={() => void act({ do: 'review' })} className={state.leftToBillCents ? smallButton + ' w-full' : bigButton}>
+                <Star className={state.leftToBillCents ? 'h-3.5 w-3.5' : 'h-4 w-4 text-red-500'} />
+                {w.askReview}
+              </button>
+            )}
+            {state.offerMaintenance ? (
+              <Link href={maintenanceHref} className={smallButton + ' w-full'} title={w.reviewHint}>
+                <Wrench className="h-3.5 w-3.5" />
+                {w.offerPlan}
+              </Link>
+            ) : null}
+            <div className="grid grid-cols-3 gap-1.5">
+              {callOrOpen}
+              <Link href={docHref} className={smallButton}>{w.open}</Link>
+              <button type="button" disabled={busy} onClick={() => void record('done', state.reviewAsked ? 'review_asked' : 'dismissed')} className={smallButton}>
+                <Check className="h-3.5 w-3.5" />
+                {w.dismiss}
+              </button>
             </div>
           </>
         );
@@ -328,6 +448,17 @@ export function ProbotFollowupCard({ card, canAnswer }: { card: ChatProbotFollow
           onPaid={() => {
             setDialog(null);
             void record('done', 'paid');
+          }}
+        />
+      ) : null}
+      {dialog === 'deposit' ? (
+        <ProgressInvoiceDialog
+          estimateId={state.documentId}
+          initialPercent={50}
+          onClose={() => setDialog(null)}
+          onCreated={(invoiceId) => {
+            setDialog(null);
+            router.push(`/${pageLocale}/crm/invoices/${invoiceId}`);
           }}
         />
       ) : null}

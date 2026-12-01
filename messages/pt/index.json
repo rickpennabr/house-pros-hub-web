@@ -1640,6 +1640,10 @@
           "label": "Yelp",
           "placeholder": "Enter User Name"
         },
+        "google": {
+          "label": "Avaliações do Google",
+          "placeholder": "https://g.page/r/…/review"
+        },
         "nextdoor": {
           "label": "Nextdoor",
           "placeholder": "Enter User Name"
@@ -2030,7 +2034,7 @@
     "noBusinessesFoundMatching": "No businesses found matching \"{query}\"",
     "noBusinessesInCategory": "No businesses found in this category",
     "seoTitle": "Encontre seu profissional da casa",
-    "seoDescription": "Encontre o profissional certo para sua casa, da fundação ao telhado: empreiteiros, limpeza, piscinas, controle de pragas, mudanças e mais.",
+    "seoDescription": "Encontre o profissional da casa certo, da fundação ao telhado: construção, limpeza, piscinas, controle de pragas, mudanças e mais.",
     "seoCategoryTitle": "Profissionais de {category}",
     "seoCityTitle": "Profissionais em {city}",
     "seoCategoryCityTitle": "Profissionais de {category} em {city}",

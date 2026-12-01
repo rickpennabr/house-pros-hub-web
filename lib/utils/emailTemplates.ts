@@ -1322,6 +1322,8 @@ export interface PaymentReceiptEmailData {
   totalCents?: number | null;
   /** YYYY-MM-DD payment date. */
   paymentDate?: string | null;
+  /** "What happens next" lines (plain text), from receiptNextSteps. */
+  nextSteps?: string[] | null;
   logoUrl?: string | null;
   themeColor?: string | null;
   businessAddress?: string | null;
@@ -1401,6 +1403,14 @@ export function generatePaymentReceiptEmail(data: PaymentReceiptEmailData): stri
     '<tr><td style="padding:24px 24px 8px 24px;">',
     '<table width="100%" cellpadding="0" cellspacing="0">' + details + '</table>',
     '</td></tr>',
+    data.nextSteps?.length
+      ? '<tr><td style="padding:20px 24px 0 24px;"><table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:8px;"><tr><td style="padding:16px 18px;">' +
+        '<p style="margin:0 0 10px 0;font-size:15px;font-weight:bold;color:#111827;">What happens next</p>' +
+        data.nextSteps
+          .map((step, index) => '<p style="margin:0 0 8px 0;font-size:14px;line-height:1.5;color:#374151;"><span style="display:inline-block;width:22px;height:22px;line-height:22px;margin-right:8px;text-align:center;border-radius:6px;background-color:' + color + ';color:#ffffff;font-size:12px;font-weight:bold;">' + (index + 1) + '</span>' + escapeEmailHtml(step) + '</p>')
+          .join('') +
+        '</td></tr></table></td></tr>'
+      : '',
     url
       ? '<tr><td align="center" style="padding:24px 24px 8px 24px;"><a href="' + url + '" style="display:inline-block;padding:14px 40px;background-color:' + color + ';color:#ffffff;font-size:15px;font-weight:bold;text-decoration:none;border-radius:8px;">' + (paidInFull ? 'View invoice' : 'View and pay the balance') + '</a></td></tr>'
       : '',
@@ -1593,6 +1603,12 @@ export interface EstimateApprovedEmailCommon {
   brand?: EmailBrand | null;
   /** Link for the pro to open the estimate in ProsCRM. */
   crmUrl?: string | null;
+  /** Pro's email: opens the estimate with the project dialog (Convert to project). */
+  projectUrl?: string | null;
+  /** Pro's email: opens the estimate with the invoice dialog at 50% (left out when a deposit was billed). */
+  depositUrl?: string | null;
+  /** The deposit invoice already sent to the customer on approval (0 = none). */
+  depositBilledCents?: number;
 }
 
 /**
@@ -1606,8 +1622,18 @@ export function generateEstimateApprovedCustomerEmail(data: EstimateApprovedEmai
     highlight: { label: 'Approved total', value: emailMoneyText(data.amountCents), color: '#15803d' },
     paragraphs: [
       'Hi ' + data.customerName + ',',
-      'Your approval is confirmed. ' + data.businessName + ' has been notified and will be in touch about the next steps and scheduling.',
+      'Your approval is confirmed. ' + data.businessName + ' has been notified.',
     ],
+    nextSteps: {
+      title: 'What happens next',
+      steps: [
+        data.depositBilledCents
+          ? 'Pay the deposit of ' + emailMoneyText(data.depositBilledCents) + ': the invoice with a Pay button is in a separate email. It holds your spot on the schedule.'
+          : data.businessName + ' will send any deposit invoice, if one is needed, to hold your spot on the schedule.',
+        data.businessName + ' will contact you to set the start date and confirm access to the property.',
+        'You will see the project, updates and every invoice in one place, and pay the rest as the work is done.',
+      ],
+    },
     finePrint: 'Keep this email for your records.',
   });
 }
@@ -1621,13 +1647,21 @@ export function generateEstimateApprovedContractorEmail(data: EstimateApprovedEm
     heading: 'Estimate approved',
     subheading: data.customerName + ' approved estimate #' + data.estimateNumber,
     highlight: { label: 'Approved total', value: emailMoneyText(data.amountCents), color: '#15803d' },
-    paragraphs: ['Next steps: turn it into a project to schedule the work, or into an invoice to bill a deposit.'],
+    paragraphs: [
+      data.depositBilledCents
+        ? 'The deposit invoice for ' + emailMoneyText(data.depositBilledCents) + ' was sent to the customer automatically. Next: turn the estimate into a project to schedule the work.'
+        : 'Next steps: turn it into a project to schedule the work, and bill a deposit to hold the date.',
+    ],
     details: [
       { label: 'Customer', value: data.customerName },
       { label: 'Estimate', value: '#' + data.estimateNumber },
       { label: 'Business', value: data.businessName },
     ],
-    button: data.crmUrl ? { label: 'Open in ProsCRM', url: data.crmUrl } : null,
+    button: data.projectUrl ? { label: 'Convert to project', url: data.projectUrl } : data.crmUrl ? { label: 'Open in ProsCRM', url: data.crmUrl } : null,
+    extraButtons: [
+      ...(data.depositUrl ? [{ label: 'Invoice 50% deposit', url: data.depositUrl }] : []),
+      ...(data.projectUrl && data.crmUrl ? [{ label: 'Open estimate', url: data.crmUrl }] : []),
+    ],
   });
 }
 

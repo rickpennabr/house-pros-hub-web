@@ -11,7 +11,7 @@ const bodySchema = z.object({
   action: z.enum(['sent', 'snooze', 'done']),
   days: z.number().int().min(1).max(30).optional(),
   /** What closed the card, shown on it: paid, dismissed, project created, final invoice started, opened. */
-  outcome: z.enum(['paid', 'dismissed', 'project_created', 'invoice_started', 'opened']).optional(),
+  outcome: z.enum(['paid', 'dismissed', 'project_created', 'invoice_started', 'opened', 'start_set', 'review_asked']).optional(),
 });
 
 function addDays(days: number): string {

@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
+import { PaymentMethodSelect } from '@/components/crm/PaymentMethodSelect';
 import { InvoiceCompanyEditor } from '@/components/invoices/InvoiceCompanyEditor';
 import { DocumentBrandHeader } from '@/components/documents/DocumentBrandHeader';
 import {
@@ -37,7 +37,7 @@ import {
   type InvoiceLineItem,
 } from '@/lib/invoices/draft';
 import { dueDateForTerms, PAYMENT_TERM_OPTIONS } from '@/lib/invoices/invoice-brand';
-import { PAYMENT_METHODS, type PaymentMethod } from '@/lib/crm/invoice-books';
+import type { PaymentMethod } from '@/lib/crm/invoice-books';
 import { JobCostPicker } from '@/components/invoices/JobCostPicker';
 import { ContactPropertySelect } from '@/components/crm/ContactPropertySelect';
 import { DiscountField } from '@/components/documents/DiscountField';
@@ -669,11 +669,7 @@ export function InvoiceEditor({
               </label>
               {paidNow && (
                 <div className="w-40">
-                  <Select value={paidNowMethod} onChange={(event) => setPaidNowMethod(event.target.value as PaymentMethod)}>
-                    {PAYMENT_METHODS.map((item) => (
-                      <option key={item} value={item}>{item}</option>
-                    ))}
-                  </Select>
+                  <PaymentMethodSelect value={paidNowMethod} onChange={setPaidNowMethod} />
                 </div>
               )}
             </div>

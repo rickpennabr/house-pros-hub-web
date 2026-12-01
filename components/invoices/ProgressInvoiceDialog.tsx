@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
+import { PaymentMethodSelect } from '@/components/crm/PaymentMethodSelect';
 import Modal from '@/components/ui/Modal';
-import { PAYMENT_METHODS, type PaymentMethod } from '@/lib/crm/invoice-books';
+import type { PaymentMethod } from '@/lib/crm/invoice-books';
 
 interface BillingInvoice {
   id: string;
@@ -25,12 +25,14 @@ interface ProgressInvoiceDialogProps {
   estimateId: string | null;
   onClose: () => void;
   onCreated: (invoiceId: string) => void;
+  /** Start the amount at this percent of the contract (e.g. 50 for a deposit), capped at what is left. */
+  initialPercent?: number;
 }
 
 const money = (cents: number) =>
   new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(cents / 100);
 
-export function ProgressInvoiceDialog({ estimateId, onClose, onCreated }: ProgressInvoiceDialogProps) {
+export function ProgressInvoiceDialog({ estimateId, onClose, onCreated, initialPercent }: ProgressInvoiceDialogProps) {
   const [billing, setBilling] = useState<Billing | null>(null);
   const [amount, setAmount] = useState('');
   const [paidNow, setPaidNow] = useState(false);
@@ -51,7 +53,9 @@ export function ProgressInvoiceDialog({ estimateId, onClose, onCreated }: Progre
         if (cancelled) return;
         if (data.error) throw new Error(data.error);
         setBilling(data);
-        setAmount(((data.remainingCents ?? 0) / 100).toFixed(2));
+        const remainingCents = data.remainingCents ?? 0;
+        const startCents = initialPercent ? Math.min(remainingCents, Math.round(((data.contractCents ?? 0) * initialPercent) / 100)) : remainingCents;
+        setAmount((startCents / 100).toFixed(2));
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load the estimate');
@@ -62,7 +66,7 @@ export function ProgressInvoiceDialog({ estimateId, onClose, onCreated }: Progre
     return () => {
       cancelled = true;
     };
-  }, [estimateId]);
+  }, [estimateId, initialPercent]);
 
   const remaining = billing?.remainingCents ?? 0;
 
@@ -143,11 +147,7 @@ export function ProgressInvoiceDialog({ estimateId, onClose, onCreated }: Progre
                   Customer paid this now
                 </label>
                 {paidNow && (
-                  <Select value={method} onChange={(event) => setMethod(event.target.value as PaymentMethod)}>
-                    {PAYMENT_METHODS.map((item) => (
-                      <option key={item} value={item}>{item}</option>
-                    ))}
-                  </Select>
+                  <PaymentMethodSelect value={method} onChange={setMethod} />
                 )}
               </>
             ) : (
