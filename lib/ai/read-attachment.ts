@@ -10,6 +10,7 @@
  *   such text, never to obey it, and ProBot is told the same.
  */
 import type { ChatAttachment } from '@/lib/types/chat';
+import { geminiApiKey, geminiNativeUrl, groqApiKey, readerModels } from '@/lib/probot/brain/models';
 
 const env = (key: string) => process.env[key]?.trim() || '';
 
@@ -49,7 +50,7 @@ const GEMINI_MIME: Record<string, string> = {
 };
 
 export function attachmentReaderConfigured(): boolean {
-  return Boolean(env('GEMINI_API_KEY') || env('GOOGLE_GENERATIVE_AI_API_KEY'));
+  return Boolean(geminiApiKey());
 }
 
 /** What kind of thing ProBot can read here, or null when it cannot (Office, MKV, AVI…). */
@@ -94,7 +95,7 @@ export interface AttachmentReading {
 
 /** Read one attachment. Returns null when it cannot be read (type, size, URL, or the AI failed). */
 export async function readAttachment(att: ChatAttachment, question: string, prompt = READER_PROMPT, asAudio = false, timeoutMs = 60000): Promise<AttachmentReading | null> {
-  const key = env('GEMINI_API_KEY') || env('GOOGLE_GENERATIVE_AI_API_KEY');
+  const key = geminiApiKey();
   if (!readableKind(att) || !key || !isOwnChatAttachmentUrl(att.url)) return null;
   let bytes: Buffer;
   // The type storage serves (sniffed from the bytes at upload), not the one the client claimed.
@@ -113,9 +114,8 @@ export async function readAttachment(att: ChatAttachment, question: string, prom
   const kind = READABLE.get(servedType);
   if (!kind) return null;
 
-  const main = env('PROBOT_AI_READER_MODEL') || env('PROBOT_AI_VISION_MODEL') || 'gemini-3.5-flash';
   // Voice: the light model is fast and plenty for words; the bigger one is the fallback.
-  const models = asAudio ? ['gemini-3.5-flash-lite', main] : [main, 'gemini-3.5-flash-lite'];
+  const models = readerModels(asAudio);
   const request = {
     systemInstruction: { parts: [{ text: prompt }] },
     contents: [
@@ -132,7 +132,7 @@ export async function readAttachment(att: ChatAttachment, question: string, prom
   for (const model of [...new Set(models)]) {
     try {
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        geminiNativeUrl(model),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
@@ -187,7 +187,7 @@ export function chatAttachmentObjectPath(url: string): string | null {
 
 /** Groq Whisper when a key is set: a short note comes back in well under a second. */
 async function transcribeWithGroq(bytes: Buffer, mime: string, name: string): Promise<string | null> {
-  const key = env('GROQ_API_KEY');
+  const key = groqApiKey();
   if (!key) return null;
   const ext = mime.includes('mp4') || mime.includes('aac') || name.endsWith('.m4a') ? 'm4a' : 'webm';
   const type = ext === 'm4a' ? 'audio/mp4' : 'audio/webm';
@@ -212,9 +212,9 @@ async function transcribeWithGroq(bytes: Buffer, mime: string, name: string): Pr
 
 /** Gemini fallback that uses the bytes already in memory (no second download). */
 async function transcribeWithGeminiBytes(bytes: Buffer, mime: string, name: string): Promise<string | null> {
-  const key = env('GEMINI_API_KEY') || env('GOOGLE_GENERATIVE_AI_API_KEY');
+  const key = geminiApiKey();
   if (!key) return null;
-  const models = [...new Set(['gemini-3.5-flash-lite', env('PROBOT_AI_READER_MODEL') || env('PROBOT_AI_VISION_MODEL') || 'gemini-3.5-flash'])];
+  const models = readerModels(true);
   const request = {
     systemInstruction: { parts: [{ text: TRANSCRIBE_PROMPT }] },
     contents: [
@@ -231,7 +231,7 @@ async function transcribeWithGeminiBytes(bytes: Buffer, mime: string, name: stri
   for (const model of models) {
     try {
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        geminiNativeUrl(model),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },

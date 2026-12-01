@@ -1,61 +1,8 @@
 import { emptyProResume, parseProResume, type ProResume } from '@/lib/resume/pro-resume';
+import { configuredChatEndpoints, type ChatEndpoint } from '@/lib/probot/brain/models';
 
-type ProviderName = 'groq' | 'gemini' | 'openai';
-
-interface ChatEndpoint {
-  name: ProviderName;
-  baseUrl: string;
-  apiKey: string;
-  model: string;
-}
-
-function envTrim(key: string): string {
-  return process.env[key]?.trim() || '';
-}
-
-function endpointFor(name: ProviderName): ChatEndpoint | null {
-  if (name === 'groq') {
-    const apiKey = envTrim('GROQ_API_KEY');
-    if (!apiKey) return null;
-    return {
-      name,
-      apiKey,
-      baseUrl: 'https://api.groq.com/openai/v1',
-      model: envTrim('PROBOT_AI_GROQ_MODEL') || 'openai/gpt-oss-20b',
-    };
-  }
-  if (name === 'gemini') {
-    const apiKey = envTrim('GEMINI_API_KEY') || envTrim('GOOGLE_GENERATIVE_AI_API_KEY');
-    if (!apiKey) return null;
-    return {
-      name,
-      apiKey,
-      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-      model: envTrim('PROBOT_AI_GEMINI_MODEL') || 'gemini-3.5-flash-lite',
-    };
-  }
-  const apiKey = envTrim('OPENAI_API_KEY');
-  if (!apiKey) return null;
-  return {
-    name,
-    apiKey,
-    baseUrl: 'https://api.openai.com/v1',
-    model: envTrim('PROBOT_AI_OPENAI_MODEL') || 'gpt-4o-mini',
-  };
-}
-
-function endpoints(): ChatEndpoint[] {
-  const preferred = envTrim('PROBOT_AI_PROVIDER').toLowerCase();
-  const names: ProviderName[] = [];
-  if (preferred === 'groq' || preferred === 'gemini' || preferred === 'openai') names.push(preferred);
-  for (const name of ['gemini', 'groq', 'openai'] as const) {
-    if (!names.includes(name)) names.push(name);
-  }
-  return names.flatMap((name) => {
-    const endpoint = endpointFor(name);
-    return endpoint ? [endpoint] : [];
-  });
-}
+/** Same chat models as ProBot (lib/probot/brain/models.ts). */
+const endpoints = configuredChatEndpoints;
 
 const SYSTEM = `You help an installer build one ProResume for House Pros Hub.
 Return only JSON: {"reply":"short note to the installer","resume":{...}}

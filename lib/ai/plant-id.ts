@@ -7,6 +7,7 @@
  * then PROBOT_AI_OPENAI_VISION_MODEL (paid, default gpt-4o-mini).
  */
 
+import { visionEndpoints, type VisionEndpoint } from '@/lib/probot/brain/models';
 import {
   activePlantCorrections,
   correctionNote,
@@ -34,51 +35,9 @@ export interface PlantIdentification {
   model: string;
 }
 
-export interface VisionEndpoint {
-  name: 'gemini' | 'openai';
-  baseUrl: string;
-  apiKey: string;
-  model: string;
-}
+// Vision models live in lib/probot/brain/models.ts; re-exported for older imports.
+export { visionEndpoints, type VisionEndpoint } from '@/lib/probot/brain/models';
 
-const env = (key: string) => process.env[key]?.trim() || '';
-
-/**
- * Free-tier Gemini models tried after the main one. Each model has its own free quota, so when one
- * is rate-limited or down the next still answers. Override with PROBOT_AI_VISION_FALLBACK_MODELS
- * (comma-separated). All three named the same shrub as the main model in testing (Nov 2026).
- */
-const GEMINI_FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
-
-export function visionEndpoints(): VisionEndpoint[] {
-  const list: VisionEndpoint[] = [];
-  const geminiKey = env('GEMINI_API_KEY') || env('GOOGLE_GENERATIVE_AI_API_KEY');
-  if (geminiKey) {
-    const main = env('PROBOT_AI_VISION_MODEL') || 'gemini-3.5-flash';
-    const fallbacks = env('PROBOT_AI_VISION_FALLBACK_MODELS')
-      ? env('PROBOT_AI_VISION_FALLBACK_MODELS').split(',').map((model) => model.trim()).filter(Boolean)
-      : GEMINI_FALLBACK_MODELS;
-    for (const model of [main, ...fallbacks.filter((model) => model !== main)]) {
-      list.push({
-        name: 'gemini',
-        apiKey: geminiKey,
-        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-        model,
-      });
-    }
-  }
-  // Paid, last: used only when every free model failed (and only while the account has credits).
-  const openaiKey = env('OPENAI_API_KEY');
-  if (openaiKey) {
-    list.push({
-      name: 'openai',
-      apiKey: openaiKey,
-      baseUrl: 'https://api.openai.com/v1',
-      model: env('PROBOT_AI_OPENAI_VISION_MODEL') || 'gpt-4o-mini',
-    });
-  }
-  return list;
-}
 
 export function plantIdConfigured(): boolean {
   return visionEndpoints().length > 0;

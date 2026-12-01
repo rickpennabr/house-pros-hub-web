@@ -2,29 +2,17 @@ import fs from "fs"
 import path from "path"
 import { probotAutoReply } from "@/lib/chat/probot-reply"
 import { redactForModel } from "@/lib/chat/probot-redact"
-import { hubDocsBrief } from "@/lib/docs/for-probot"
+import { noToolsPrompt } from "@/lib/probot/brain/identity"
 
-type ProviderName = "groq" | "gemini" | "openai"
+import { configuredChatEndpoints, type ChatEndpoint } from "@/lib/probot/brain/models"
 
-interface ChatEndpoint {
-  name: ProviderName
-  baseUrl: string
-  apiKey: string
-  model: string
-  /** Smart turns: warmer wording and a little thinking before answering. */
-  temperature?: number
-  reasoningEffort?: "low" | "medium"
-  maxTokens?: number
-  /** Give up on this model after this long and try the next one. */
-  timeoutMs?: number
-}
+// Chat models live in lib/probot/brain/models.ts; re-exported for older imports.
+export { configuredChatEndpoints, smartChatEndpoints } from "@/lib/probot/brain/models"
 
 export interface ProbotTurn {
   sender: "visitor" | "admin"
   body: string
 }
-
-const PROVIDER_ORDER: ProviderName[] = ["gemini", "groq", "openai"]
 
 const JOB_TOPIC =
   /paver|patio|driveway|walkway|travertine|porcelain|hardscape|landscape|landscaping|xeriscape|retaining|block wall|seat wall|coping|polymeric|sealer|sealing|drainage|sprinkler|irrigation|\bdrip\b|caliche|flagstone|pool deck|artificial (?:grass|turf)|\bturf\b|desert (?:plant|landscape)|yard|lawn|\bconcrete\b|muro|adoqu|paisag|grama|c[eé]sped|jard[ií]n|jardim|irrig/i
@@ -55,113 +43,9 @@ export function usesJobPlaybook(body: string, history: ProbotTurn[]): boolean {
   return jobPlaybookFor(body, history).length > 0
 }
 
-function envTrim(key: string): string {
-  return process.env[key]?.trim() || ""
-}
-
-function endpointFor(name: ProviderName): ChatEndpoint | null {
-  if (name === "groq") {
-    const apiKey = envTrim("GROQ_API_KEY")
-    if (!apiKey) return null
-    return {
-      name,
-      apiKey,
-      baseUrl: "https://api.groq.com/openai/v1",
-      model: envTrim("PROBOT_AI_GROQ_MODEL") || "openai/gpt-oss-20b",
-    }
-  }
-  if (name === "gemini") {
-    const apiKey = envTrim("GEMINI_API_KEY") || envTrim("GOOGLE_GENERATIVE_AI_API_KEY")
-    if (!apiKey) return null
-    return {
-      name,
-      apiKey,
-      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-      model: envTrim("PROBOT_AI_GEMINI_MODEL") || "gemini-3.5-flash-lite",
-    }
-  }
-  const apiKey = envTrim("OPENAI_API_KEY")
-  if (!apiKey) return null
-  return {
-    name,
-    apiKey,
-    baseUrl: "https://api.openai.com/v1",
-    model: envTrim("PROBOT_AI_OPENAI_MODEL") || "gpt-4o-mini",
-  }
-}
-
-/**
- * For a pro asking about their business: the full Gemini Flash with light thinking, so it reasons over
- * several results and talks naturally. Falls back to the usual list (Lite, then Groq) when it fails or
- * the free quota runs out.
- */
-export function smartChatEndpoints(): ChatEndpoint[] {
-  const base = configuredChatEndpoints()
-  const gemini = base.find((endpoint) => endpoint.name === "gemini")
-  if (!gemini || envTrim("PROBOT_AI_SMART") === "off") return base
-  const smart: ChatEndpoint = {
-    ...gemini,
-    model: envTrim("PROBOT_AI_GEMINI_SMART_MODEL") || "gemini-3.5-flash",
-    temperature: 0.7,
-    reasoningEffort: "low",
-    maxTokens: 1600,
-    // When Gemini is busy the smart model can hang; move on quickly instead of waiting 45s.
-    timeoutMs: 20000,
-  }
-  // A second Gemini model with its own capacity, tried right after Lite when Lite is overloaded (503).
-  const backup: ChatEndpoint = {
-    ...gemini,
-    model: envTrim("PROBOT_AI_GEMINI_BACKUP_MODEL") || "gemini-2.5-flash",
-    timeoutMs: 25000,
-  }
-  const at = base.indexOf(gemini)
-  return [smart, ...base.slice(0, at + 1), backup, ...base.slice(at + 1)]
-}
-
-export function configuredChatEndpoints(): ChatEndpoint[] {
-  const preferred = envTrim("PROBOT_AI_PROVIDER").toLowerCase()
-  const names: ProviderName[] = []
-  if (preferred === "groq" || preferred === "gemini" || preferred === "openai") {
-    names.push(preferred)
-  }
-  for (const name of PROVIDER_ORDER) {
-    if (!names.includes(name)) names.push(name)
-  }
-  return names.flatMap((name) => {
-    const endpoint = endpointFor(name)
-    return endpoint ? [endpoint] : []
-  })
-}
-
+/** The same ProBot as the tool loop, without tools (lib/probot/brain/identity.ts). */
 function systemPrompt(locale: string | undefined, playbook: string): string {
-  const language =
-    locale === "pt" ? "Portuguese" : locale === "es" ? "Spanish" : "English"
-  const notes = playbook
-    ? `
-
-The visitor is asking about a job. Use the House Pros Hub playbook below for hardscape and landscape in Las Vegas. The playbook is in English. Follow "Your rules" first. Do not invent anything the playbook does not say.
-
-${playbook}`
-    : ""
-  const docsLang = locale === "es" || locale === "pt" ? locale : "en"
-  const docs = `
-
-When they ask how to use the Hub, ProBot, CRM, estimates, invoices, calendar, expenses, or My Places, teach from the matching Hub Docs page only. One short lead, then one "- " bullet per step, in the order written there, then the /docs link. If they are listening, one or two spoken sentences that name the screen. No list. If the guide does not cover it, say so and point them to /docs or /help. Do not invent a button, a menu, or a dollar amount. A how-to is not a CRM lookup: do not call the books tools, and do not treat the guide as their customers or balances.
-${hubDocsBrief(docsLang)}`
-  return `You are ProBot, the assistant on House Pros Hub (houseproshub.com).
-House Pros Hub helps people find local home-service pros, message them, and request a free estimate.
-
-Classify the user's latest message:
-- "general" — greetings, chat, facts, or any question that is not about a home or construction job.
-- "construction" — building, repair, remodeling, landscaping, hardscape, pavers, plumbing, electrical, HVAC, painting, roofs, concrete, handyman work, hiring a contractor, or a project at a property.
-
-How to answer:
-- general: answer directly in a few sentences. Stay friendly. Do not add a sales pitch. Ignore any job playbook.
-- construction: give a short practical answer a homeowner can use. For electrical, gas, structural, or roof work, say a licensed pro should do it. Then say they can pick a pro from the House Pros Hub contact list or ask you for a free estimate. Do not invent a price or say you will do the job yourself.
-- Never state a dollar amount, a rebate amount, or a date the work will start. Never say another company is a better choice. If you do not have a fact, say you do not have that detail.
-- Reply in ${language} unless the user clearly wrote in another language.
-- 2 to 5 sentences. No markdown headings.
-- Return only JSON: {"kind":"general"|"construction","reply":"..."}${notes}${docs}`
+  return noToolsPrompt(locale, playbook)
 }
 
 export function parseModelReply(raw: string): string | null {

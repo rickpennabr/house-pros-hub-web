@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto'
-import { AGENT_RULE, PROAGENT_MAX_STEPS, PROAGENT_POLICY, siteOrigin } from '@/lib/agent/constants'
-import { hubDocsBrief } from '@/lib/docs/for-probot'
+import { PROAGENT_MAX_STEPS, siteOrigin } from '@/lib/agent/constants'
+import { PROBOT_IDENTITY, PROBOT_RULES, hubDocsSection, moneyRule, playbookSection, replyLanguage } from '@/lib/probot/brain/identity'
 import { prosFromToolData, proAgentOpenAiTools, runDirectoryTool } from '@/lib/agent/tools'
 import { isPlaceTool, placeOpenAiTools, runPlaceTool } from '@/lib/agent/place-tools'
 import { DEFAULT_PRO_TIME_ZONE, isProTool, pagesForTools, proOpenAiTools, runProTool, todayIn } from '@/lib/agent/pro-tools'
@@ -182,10 +182,6 @@ function personaPromptFor(persona: ProAgentPersona): string {
 }
 
 function agentPrompt(locale: string | undefined, playbook: string, portalBrief: string, signedIn: boolean, pro: string = '', spoken = false): string {
-  const language = locale === 'pt' ? 'Portuguese' : locale === 'es' ? 'Spanish' : 'English'
-  const notes = playbook
-    ? `\n\nThe visitor is asking about a job. Use the playbook for hardscape and landscape in Las Vegas. Follow its rules. Do not invent anything it does not say.\n\n${playbook}`
-    : ''
   const places = portalBrief
     ? `\n\nThis person is signed in. Their places are below. For a question about their project, maintenance, contract, or invoice, answer only from this record. You may repeat a date, a balance, or a document title written here. If a date or file is missing, say it is not on the place yet. Tell them to open My Places for the files.\n\n${portalBrief}`
     : ''
@@ -194,18 +190,11 @@ function agentPrompt(locale: string | undefined, playbook: string, portalBrief: 
 - Their own places: use get_my_places, get_place_details, get_place_timeline, or search_my_places for anything not in the summary. Answer only from what these tools return.
 - approve_estimate only shows an approval card. It never approves. Use it only when they ask to approve or accept a specific sent estimate. Then tell them to review the card, type their name, and tap Approve.`
     : ''
-  const moneyRule = portalBrief || signedIn
-    ? '- Never state a dollar amount, a rebate amount, or a start date unless that figure is written in their place record.'
-    : '- Never state a dollar amount, a rebate amount, or a date the work will start.'
-  const docsLang = locale === 'es' || locale === 'pt' ? locale : 'en'
-  const voiceHowTo = spoken ? 'They are listening: one or two spoken sentences that name the screen. No list. ' : ''
-  const docs = `\n\nWhen they ask how to use the Hub, ProBot, CRM, estimates, invoices, calendar, expenses, or My Places, teach from the matching Hub Docs page only. One short lead, then one "- " bullet per step, in the order written there, then the /docs link. ${voiceHowTo}If the guide does not cover it, say so and point them to /docs or /help. Do not invent a button, a menu, or a dollar amount. A how-to is not a CRM lookup: do not call the books tools, and do not treat the guide as their customers or balances.\n\n${hubDocsBrief(docsLang)}`
   // Fixed rules first, the same text on every turn, so the provider can cache that part of the
   // prompt (cheaper input). The Hub guide is stable aside from /en, /es, or /pt in the paths.
   // Everything about this person and this turn comes after it.
-  return `You are ProAgent, the assistant on House Pros Hub (houseproshub.com).
-${AGENT_RULE}
-${PROAGENT_POLICY}
+  return `${PROBOT_IDENTITY}
+${PROBOT_RULES}
 
 How to work:
 - Greetings and general questions: answer in a few sentences. Do not call tools.
@@ -215,11 +204,11 @@ How to work:
 - create_estimate only when every required field came from the homeowner in this chat. If a field is missing, ask for it. Do not invent contact details, an address, a budget, or a timeline. Photos the homeowner sent in this chat are attached to the request for you (leave projectImages out); a photo of something broken is a repair, so offer the free estimate and use projectType "repair".
 - ${spoken
     ? 'They are listening, not reading. Answer in one or two short sentences you would say on the phone. No markdown, no bullets, no lists, no links, no emoji.'
-    : 'Keep it short. A simple answer is 2 to 5 sentences. When the answer has two or more items (activities, jobs, visits, invoices, customers, dates, steps, options, a plant and its care), never pack them into one long sentence: write one short lead sentence, then one "- " bullet per item that starts with a **bold** label (a date, a name, or a topic), e.g. "- **Label from the result:** one short fact from that same result." Put items in date order when they have dates. Keep each bullet to one line. Use **bold** for key names and *italic* for scientific names. No markdown headings, no tables. Names come only from tool results.'}${notes}${docs}
+    : 'Keep it short. A simple answer is 2 to 5 sentences. When the answer has two or more items (activities, jobs, visits, invoices, customers, dates, steps, options, a plant and its care), never pack them into one long sentence: write one short lead sentence, then one "- " bullet per item that starts with a **bold** label (a date, a name, or a topic), e.g. "- **Label from the result:** one short fact from that same result." Put items in date order when they have dates. Keep each bullet to one line. Use **bold** for key names and *italic* for scientific names. No markdown headings, no tables. Names come only from tool results.'}${playbookSection(playbook)}${hubDocsSection(locale, spoken)}
 
 For this person:
-${moneyRule}
-- Reply in ${language} unless the user clearly wrote in another language.${placeTools}${pro}${places}`
+${moneyRule(Boolean(portalBrief) || signedIn)}
+- Reply in ${replyLanguage(locale)} unless the user clearly wrote in another language.${placeTools}${pro}${places}`
 }
 
 function rememberPros(found: ProAgentProCard[], data: unknown, locale: string): ProAgentProCard[] {
@@ -466,7 +455,7 @@ async function runProAgentTurnInner(input: {
           break
         } catch (error) {
           coolDown(endpoint)
-          console.error('ProAgent provider failed:', endpoint.name, endpoint.model, error instanceof Error ? error.message : error)
+          console.error('ProBot provider failed:', endpoint.name, endpoint.model, error instanceof Error ? error.message : error)
         }
       }
       if (!completion) break
@@ -689,7 +678,7 @@ ${output}`
       progress?.({ type: 'status', label: 'thinking' })
     }
   } catch (error) {
-    console.error('ProAgent loop failed:', error instanceof Error ? error.message : error)
+    console.error('ProBot loop failed:', error instanceof Error ? error.message : error)
   }
   console.warn('[probot] no model answer; using the plain reply. Tools run:', steps.map((step) => `${step.toolName}:${step.status}`).join(', ') || 'none')
 

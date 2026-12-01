@@ -5,6 +5,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ChatAttachment } from '@/lib/types/chat';
 import { probotVoice, type ProbotVoice } from '@/lib/ai/voices';
+import { geminiApiKey, geminiNativeUrl, speechModels } from '@/lib/probot/brain/models';
 
 const env = (key: string) => process.env[key]?.trim() || '';
 
@@ -113,16 +114,15 @@ function speechBody(words: string, locale: string | undefined, voice: ProbotVoic
   };
 }
 
-function ttsModels(): string[] {
-  return [...new Set([env('PROBOT_TTS_MODEL') || 'gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-tts'])];
-}
+/** Speech models live in lib/probot/brain/models.ts. */
+const ttsModels = speechModels;
 
 /**
  * Stream 16-bit PCM as Gemini produces it. Returns the full clip, or null when streaming is unavailable.
  * `onChunk` receives even-length pieces so playback can start before the clip is finished.
  */
 async function streamSpeechPcm(text: string, locale: string | undefined, rawOnChunk: (pcm: Buffer) => void, voice: ProbotVoice): Promise<Buffer | null> {
-  const key = env('GEMINI_API_KEY') || env('GOOGLE_GENERATIVE_AI_API_KEY');
+  const key = geminiApiKey();
   const words = speakableText(text);
   if (!key || !words) return null;
   for (const model of ttsModels()) {
@@ -131,7 +131,7 @@ async function streamSpeechPcm(text: string, locale: string | undefined, rawOnCh
     const onChunk = rawOnChunk;
     try {
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
+        geminiNativeUrl(model, 'streamGenerateContent?alt=sse'),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
@@ -208,13 +208,13 @@ async function streamSpeechPcm(text: string, locale: string | undefined, rawOnCh
 /** The reply as WAV audio, or null when TTS is not set up or fails. */
 export async function synthesizeSpeech(text: string, locale?: string, voiceId?: string | null): Promise<Buffer | null> {
   const voice = resolveVoice(voiceId);
-  const key = env('GEMINI_API_KEY') || env('GOOGLE_GENERATIVE_AI_API_KEY');
+  const key = geminiApiKey();
   const words = speakableText(text);
   if (!key || !words) return null;
   for (const model of ttsModels()) {
     try {
       const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        geminiNativeUrl(model),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
