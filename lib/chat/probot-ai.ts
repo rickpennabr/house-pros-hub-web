@@ -3,6 +3,7 @@ import path from "path"
 import { probotAutoReply } from "@/lib/chat/probot-reply"
 import { redactForModel } from "@/lib/chat/probot-redact"
 import { noToolsPrompt } from "@/lib/probot/brain/identity"
+import { TRADE_RULES, tradesIn } from "@/lib/probot/trades/library"
 
 import { configuredChatEndpoints, type ChatEndpoint } from "@/lib/probot/brain/models"
 
@@ -33,10 +34,32 @@ function hardscapePlaybook(): string {
   }
 }
 
+/** Most trades attached to one turn (each is about 2,000 characters). */
+const MAX_TRADES = 2
+
+/**
+ * Trade knowledge for this turn: the trades the message is about (or, when it names none, the last
+ * few messages), at most two. Hardscape and landscape come from lib/chat/probot-hardscape.md; the
+ * other trades from lib/probot/trades/library.ts. Empty when the talk is not about a job.
+ */
 export function jobPlaybookFor(body: string, history: ProbotTurn[]): string {
-  const recent = [body, ...history.filter((turn) => turn.sender === "visitor").map((turn) => turn.body)].join("\n")
-  if (!JOB_TOPIC.test(recent)) return ""
-  return hardscapePlaybook()
+  const pick = (text: string) => {
+    const sections: { id: string; text: string }[] = []
+    if (JOB_TOPIC.test(text)) sections.push({ id: "hardscape", text: "" })
+    for (const book of tradesIn(text)) sections.push({ id: book.id, text: book.notes })
+    return sections
+  }
+  let sections = pick(body)
+  if (sections.length === 0) {
+    const earlier = history.filter((turn) => turn.sender === "visitor").slice(-3).map((turn) => turn.body).join("\n")
+    sections = pick(earlier)
+  }
+  sections = sections.slice(0, MAX_TRADES)
+  if (sections.length === 0) return ""
+  const hardscape = sections.some((section) => section.id === "hardscape") ? hardscapePlaybook() : ""
+  // The hardscape file carries its own rules (the owner edits them there); otherwise the shared ones.
+  const parts = [hardscape || TRADE_RULES, ...sections.filter((section) => section.id !== "hardscape").map((section) => section.text)]
+  return parts.filter(Boolean).join("\n\n")
 }
 
 export function usesJobPlaybook(body: string, history: ProbotTurn[]): boolean {

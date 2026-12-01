@@ -23,10 +23,10 @@ export function replyLanguage(locale: string | undefined): string {
   return locale === 'pt' ? 'Portuguese' : locale === 'es' ? 'Spanish' : 'English';
 }
 
-/** Trade knowledge for this turn (today: the hardscape and landscape playbook). Empty when none. */
+/** Trade knowledge for this turn (lib/probot/trades/library.ts and the hardscape playbook). Empty when none. */
 export function playbookSection(playbook: string): string {
   return playbook
-    ? `\n\nThe person is asking about a job. Use the House Pros Hub playbook below for hardscape and landscape in Las Vegas. The playbook is in English. Follow "Your rules" first. Do not invent anything the playbook does not say.\n\n${playbook}`
+    ? `\n\nThe person is asking about a job. Use the House Pros Hub trade notes below (Las Vegas valley). The notes are in English. Follow "Your rules" first. Do not invent anything the notes do not say.\n\n${playbook}`
     : '';
 }
 
