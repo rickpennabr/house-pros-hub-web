@@ -6,6 +6,7 @@ import { jobPlaybookFor, type ProbotTurn } from '@/lib/chat/probot-ai';
 import type { OpenAiTool } from '@/lib/agent/tools';
 import { toolsFor } from '@/lib/probot/brain/tools/registry';
 import type { ProAgentPersona } from '@/lib/probot/brain/prompt';
+import { isHubHowTo } from '@/lib/probot/brain/hub-howto';
 
 /**
  * Before ProBot answers a message: what kind of turn it is and what it may use. Small talk gets no
@@ -28,7 +29,9 @@ export interface TurnPlan {
   brief: string;
   /** How many past turns the model sees. */
   historyTurns: number;
-  /** The smart model (business owner on the business side, not voice, plan allows it). */
+  /** A how-to question about the Hub: attach the Hub Docs guide (about 2,000 tokens). */
+  hubHowTo: boolean;
+  /** The smart model: any real question from a signed-in person, or a job question (not small talk, not voice, plan allows it). */
   smartModel: boolean;
 }
 
@@ -60,6 +63,7 @@ export async function planTurn(input: {
   const smallTalk = isSmallTalk(input.body, input.persona?.firstName);
   const playbook = smallTalk ? '' : jobPlaybookFor(input.safeBody, input.safeHistory);
   const signedIn = Boolean(input.userId);
+  const lastQuestion = [...input.safeHistory].reverse().find((turn) => turn.sender === 'visitor')?.body ?? '';
   // CRM tools only for the CRM owner (crew members do not see the books), on either profile:
   // a pro on the personal side who asks "who owes me?" gets a real answer, not "no access".
   const memoryMode = input.persona?.mode === 'business' ? 'business' : 'personal';
@@ -78,7 +82,11 @@ export async function planTurn(input: {
     tools: smallTalk ? [] : toolsFor({ signedIn, crmOwner: isPro }),
     brief: smallTalk ? '' : input.portalBrief?.trim() ?? '',
     historyTurns: smallTalk ? 4 : 8,
+    hubHowTo: !smallTalk && isHubHowTo(input.body, lastQuestion),
+    // The free smart model (Gemini Flash with light thinking) for every real question from a signed-in
+    // person and for job questions with trade knowledge; guests' quick questions and small talk stay on
+    // Lite. Each free model has its own quota, and a model that runs out is skipped for a few minutes.
     // Voice uses the quick model so the first sentence is not waiting on a thinking pass.
-    smartModel: !input.spoken && input.smartModel !== false && isPro && input.persona?.mode !== 'personal',
+    smartModel: !input.spoken && input.smartModel !== false && !smallTalk && (signedIn || playbook.length > 0),
   };
 }

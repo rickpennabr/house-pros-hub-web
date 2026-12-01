@@ -275,7 +275,7 @@ async function runProAgentTurnInner(input: {
   const messages: ChatCompletionMessage[] = [
     {
       role: 'system',
-      content: agentPrompt(input.locale, playbook, brief, signedIn, (isPro ? proPrompt(todayIn(timeZone), timeZone) : '') + personaPrompt(input.persona, signedIn) + memoryPrompt(plan.memories), input.spoken),
+      content: agentPrompt(input.locale, playbook, brief, signedIn, (isPro ? proPrompt(todayIn(timeZone), timeZone) : '') + personaPrompt(input.persona, signedIn) + memoryPrompt(plan.memories), input.spoken, plan.hubHowTo),
     },
     ...safeHistory
       .map((turn) => ({

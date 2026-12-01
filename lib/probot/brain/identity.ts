@@ -30,8 +30,14 @@ export function playbookSection(playbook: string): string {
     : '';
 }
 
-/** How-to questions about the Hub: teach from Hub Docs only. */
-export function hubDocsSection(locale: string | undefined, spoken = false): string {
+/**
+ * How-to questions about the Hub: teach from Hub Docs only. `attach` false (not a how-to
+ * question) leaves the guide out and keeps one line, so ProBot sends them to /docs instead of guessing.
+ */
+export function hubDocsSection(locale: string | undefined, spoken = false, attach = true): string {
+  if (!attach) {
+    return '\n\nIf they ask how to use the Hub (a screen, a button, a setting), say you will walk them through it and point them to /docs. Do not invent a button, a menu, or a dollar amount.';
+  }
   const docsLang = locale === 'es' || locale === 'pt' ? locale : 'en';
   const voiceHowTo = spoken ? 'They are listening: one or two spoken sentences that name the screen. No list. ' : '';
   return `\n\nWhen they ask how to use the Hub, ProBot, CRM, estimates, invoices, calendar, expenses, or My Places, teach from the matching Hub Docs page only. One short lead, then one "- " bullet per step, in the order written there, then the /docs link. ${voiceHowTo}If the guide does not cover it, say so and point them to /docs or /help. Do not invent a button, a menu, or a dollar amount. A how-to is not a CRM lookup: do not call the books tools, and do not treat the guide as their customers or balances.\n\n${hubDocsBrief(docsLang)}`;

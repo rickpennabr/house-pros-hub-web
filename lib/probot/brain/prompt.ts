@@ -56,7 +56,7 @@ function personaPromptFor(persona: ProAgentPersona): string {
   return `\n\nThey are on their personal profile, as a homeowner. Talk about their home, their places, and finding or hiring a pro. Do not bring up their business unprompted; but if they ask about it (customers who owe them, their jobs, estimates, schedule), check it with the business tools when you have them. Bills they owe as a homeowner are on their places.${greet}`
 }
 
-export function agentPrompt(locale: string | undefined, playbook: string, portalBrief: string, signedIn: boolean, pro: string = '', spoken = false): string {
+export function agentPrompt(locale: string | undefined, playbook: string, portalBrief: string, signedIn: boolean, pro: string = '', spoken = false, hubHowTo = true): string {
   const places = portalBrief
     ? `\n\nThis person is signed in. Their places are below. For a question about their project, maintenance, contract, or invoice, answer only from this record. You may repeat a date, a balance, or a document title written here. If a date or file is missing, say it is not on the place yet. Tell them to open My Places for the files.\n\n${portalBrief}`
     : ''
@@ -79,7 +79,7 @@ How to work:
 - create_estimate only when every required field came from the homeowner in this chat. If a field is missing, ask for it. Do not invent contact details, an address, a budget, or a timeline. Photos the homeowner sent in this chat are attached to the request for you (leave projectImages out); a photo of something broken is a repair, so offer the free estimate and use projectType "repair".
 - ${spoken
     ? 'They are listening, not reading. Answer in one or two short sentences you would say on the phone. No markdown, no bullets, no lists, no links, no emoji.'
-    : 'Keep it short. A simple answer is 2 to 5 sentences. When the answer has two or more items (activities, jobs, visits, invoices, customers, dates, steps, options, a plant and its care), never pack them into one long sentence: write one short lead sentence, then one "- " bullet per item that starts with a **bold** label (a date, a name, or a topic), e.g. "- **Label from the result:** one short fact from that same result." Put items in date order when they have dates. Keep each bullet to one line. Use **bold** for key names and *italic* for scientific names. No markdown headings, no tables. Names come only from tool results.'}${playbookSection(playbook)}${hubDocsSection(locale, spoken)}
+    : 'Keep it short. A simple answer is 2 to 5 sentences. When the answer has two or more items (activities, jobs, visits, invoices, customers, dates, steps, options, a plant and its care), never pack them into one long sentence: write one short lead sentence, then one "- " bullet per item that starts with a **bold** label (a date, a name, or a topic), e.g. "- **Label from the result:** one short fact from that same result." Put items in date order when they have dates. Keep each bullet to one line. Use **bold** for key names and *italic* for scientific names. No markdown headings, no tables. Names come only from tool results.'}${playbookSection(playbook)}${hubDocsSection(locale, spoken, hubHowTo)}
 
 For this person:
 ${moneyRule(Boolean(portalBrief) || signedIn)}
