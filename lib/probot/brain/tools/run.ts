@@ -4,9 +4,10 @@ import { isPlaceTool, runPlaceTool } from '@/lib/agent/place-tools';
 import { isProTool, runProTool } from '@/lib/agent/pro-tools';
 import { isProActionTool, prepareProAction } from '@/lib/agent/pro-actions';
 import { isMemoryTool, runMemoryTool } from '@/lib/chat/probot-memory';
+import { isVisionTool, runVisionTool } from '@/lib/probot/brain/tools/vision';
 import { estimateSchema } from '@/lib/schemas/estimate';
 import { directoryToolInput, normalizeEstimateArgs, publicProCard, toolNeedsHomeownerConfirm } from '@/lib/chat/proagent-policy';
-import type { ChatCrmEstimateShare, ProAgentProCard } from '@/lib/types/chat';
+import type { ChatAttachment, ChatCrmEstimateShare, ProAgentProCard } from '@/lib/types/chat';
 
 /**
  * Runs one tool call the model made and records it. Read tools run right away and their result
@@ -40,6 +41,8 @@ export interface ToolRunContext {
   locale: 'en' | 'es' | 'pt';
   memoryMode: 'personal' | 'business';
   origin: string;
+  /** Photos in this chat (look_at_photos), oldest first. */
+  photos?: ChatAttachment[];
 }
 
 type PreparedAction = Extract<Awaited<ReturnType<typeof prepareProAction>>, { action: unknown }>['action'];
@@ -143,6 +146,13 @@ export async function runToolCall(
     // Place data is private; the step log keeps only arguments and outcome.
     step(place?.isError ? 'failed' : 'ok', args, shared ? { estimateId: shared.estimateId, card: true } : { ok: !place?.isError });
     return { type: 'continue', content: output };
+  }
+
+  if (isVisionTool(call.name)) {
+    const result = await runVisionTool(call.name, args, { photos: context.photos ?? [], locale: context.locale });
+    // What the photos show is not a figure the reply may repeat (the price guard stays as it was).
+    step(result.isError ? 'failed' : 'ok', { which: args.which ?? 'all' }, { ok: !result.isError });
+    return { type: 'continue', content: JSON.stringify(result.data) };
   }
 
   const directory = await runDirectoryTool(call.name, args, context.origin);

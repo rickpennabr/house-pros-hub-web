@@ -19,7 +19,8 @@ import {
 import { agentPrompt, personaPrompt, proPrompt, type ProAgentPersona } from '@/lib/probot/brain/prompt'
 import { planTurn } from '@/lib/probot/brain/router'
 import { runToolCall, type AgentStepDraft, type ToolRunState } from '@/lib/probot/brain/tools/run'
-import type { ChatCrmEstimateShare, ProAgentPayload, ProAgentProCard } from '@/lib/types/chat'
+import type { ChatAttachment, ChatCrmEstimateShare, ProAgentPayload, ProAgentProCard } from '@/lib/types/chat'
+import { lookablePhotos, lookAtPhotosConfigured } from '@/lib/ai/look-at-photos'
 
 /**
  * ProBot's turn loop: plan the turn (brain/router), ask the model, run the tools it calls
@@ -201,6 +202,8 @@ async function runProAgentTurnInner(input: {
   smartModel?: boolean
   /** On the Free plan: the limit message also points to the paid plans. */
   upgradeHint?: boolean
+  /** Photos in this chat, oldest first: ProBot may look at them again (look_at_photos). */
+  chatPhotos?: ChatAttachment[]
 }): Promise<ProAgentTurnResult> {
   const scripted = probotAutoReply(input.body, input.locale)
   const fallback = probotAutoReply(' ', input.locale)
@@ -269,6 +272,7 @@ async function runProAgentTurnInner(input: {
     timeZone: input.timeZone,
     spoken: input.spoken,
     smartModel: input.smartModel,
+    hasPhotos: lookablePhotos(input.chatPhotos ?? []).length > 0 && lookAtPhotosConfigured(),
   })
   const { playbook, signedIn, isPro, timeZone, tools, brief } = plan
   const origin = siteOrigin()
@@ -290,7 +294,7 @@ async function runProAgentTurnInner(input: {
   // What the tools gather this turn: steps, pro cards, a shared estimate, and the figures the reply may repeat.
   const state: ToolRunState = { steps: [], pros: [], grounding: input.portalBrief ?? '' }
   const { steps } = state
-  const toolContext = { userId: input.userId, isPro, timeZone, locale, memoryMode: plan.memoryMode, origin }
+  const toolContext = { userId: input.userId, isPro, timeZone, locale, memoryMode: plan.memoryMode, origin, photos: input.chatPhotos }
   const endpoints = plan.smartModel ? smartChatEndpoints() : configured
   let lastEndpoint = endpoints[0]
   progress?.({ type: 'status', label: 'thinking' })

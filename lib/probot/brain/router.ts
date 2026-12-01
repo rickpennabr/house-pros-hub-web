@@ -58,6 +58,8 @@ export async function planTurn(input: {
   spoken?: boolean;
   /** The plan allows the smart model. Default true. */
   smartModel?: boolean;
+  /** The chat has photos ProBot can look at again. */
+  hasPhotos?: boolean;
 }): Promise<TurnPlan> {
   // Small talk ("hi", "thanks"): no tools, no playbook, no place record, short history. A fraction of the tokens.
   const smallTalk = isSmallTalk(input.body, input.persona?.firstName);
@@ -79,7 +81,7 @@ export async function planTurn(input: {
     memoryMode,
     memories,
     timeZone: validTimeZone(input.timeZone) ?? DEFAULT_PRO_TIME_ZONE,
-    tools: smallTalk ? [] : toolsFor({ signedIn, crmOwner: isPro }),
+    tools: smallTalk ? [] : toolsFor({ signedIn, crmOwner: isPro, hasPhotos: input.hasPhotos }),
     brief: smallTalk ? '' : input.portalBrief?.trim() ?? '',
     historyTurns: smallTalk ? 4 : 8,
     hubHowTo: !smallTalk && isHubHowTo(input.body, lastQuestion),

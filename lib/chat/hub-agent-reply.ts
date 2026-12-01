@@ -146,6 +146,8 @@ export async function answerHubThread(input: {
   ])
   if (paused) return null
   await supersedePendingDrafts(input.conversationId)
+  // Photos in this chat: ProBot can look at them again with a new question (look_at_photos).
+  const chatPhotos = await recentChatPhotos(input.conversationId, input.chatId).catch(() => [])
 
   const turn = await runProAgentTurn({
     body: input.body,
@@ -159,6 +161,7 @@ export async function answerHubThread(input: {
     spoken: input.spoken,
     smartModel: input.smartModel,
     upgradeHint: input.upgradeHint,
+    chatPhotos,
   })
   await withChatPhotos(turn, { conversationId: input.conversationId, chatId: input.chatId, locale: input.locale })
 

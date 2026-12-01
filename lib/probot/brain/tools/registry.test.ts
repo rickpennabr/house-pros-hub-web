@@ -25,6 +25,12 @@ test('the business owner gets the books and the actions, in skill order', () => 
   assert.ok(at('remind_invoice') < at('remember_fact'));
 });
 
+test('look_at_photos only when the chat has photos, for guests too', () => {
+  assert.ok(!names({ signedIn: true, crmOwner: true }).includes('look_at_photos'));
+  assert.ok(toolsFor({ signedIn: false, crmOwner: false, hasPhotos: true }).some((tool) => tool.function.name === 'look_at_photos'));
+  assert.equal(toolSpec('look_at_photos')?.effect, 'read');
+});
+
 test('the CRM owner flag alone does nothing without a session', () => {
   assert.deepEqual(names({ signedIn: false, crmOwner: true }), names({ signedIn: false, crmOwner: false }));
 });
