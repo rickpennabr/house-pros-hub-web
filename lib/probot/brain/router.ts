@@ -1,5 +1,6 @@
 import { userOwnsCrm } from '@/lib/crm/require-contractor';
-import { DEFAULT_PRO_TIME_ZONE } from '@/lib/agent/pro-tools';
+import { DEFAULT_PRO_TIME_ZONE, todayIn } from '@/lib/agent/pro-tools';
+import { formatBusinessEvents, loadBusinessEvents, type BusinessEvent } from '@/lib/probot/brain/events';
 import { isSmallTalk } from '@/lib/chat/small-talk';
 import { loadMemories } from '@/lib/chat/probot-memory';
 import { jobPlaybookFor, type ProbotTurn } from '@/lib/chat/probot-ai';
@@ -31,6 +32,8 @@ export interface TurnPlan {
   historyTurns: number;
   /** A how-to question about the Hub: attach the Hub Docs guide (about 2,000 tokens). */
   hubHowTo: boolean;
+  /** What happened in the pro's business lately (event memory; '' for others and small talk). */
+  recentEvents: string;
   /** The smart model: any real question from a signed-in person, or a job question (not small talk, not voice, plan allows it). */
   smartModel: boolean;
 }
@@ -69,10 +72,13 @@ export async function planTurn(input: {
   // CRM tools only for the CRM owner (crew members do not see the books), on either profile:
   // a pro on the personal side who asks "who owes me?" gets a real answer, not "no access".
   const memoryMode = input.persona?.mode === 'business' ? 'business' : 'personal';
-  const [isPro, memories] = await Promise.all([
+  const [isPro, memories, events] = await Promise.all([
     !smallTalk && input.userId ? userOwnsCrm(input.userId).catch(() => false) : Promise.resolve(false),
     input.userId ? loadMemories(input.userId, memoryMode).catch(() => []) : Promise.resolve([] as string[]),
+    // Loaded alongside the owner check to save a round trip; used only when they own the CRM.
+    !smallTalk && input.userId ? loadBusinessEvents(input.userId) : Promise.resolve([] as BusinessEvent[]),
   ]);
+  const timeZone = validTimeZone(input.timeZone) ?? DEFAULT_PRO_TIME_ZONE;
   return {
     smallTalk,
     playbook,
@@ -80,10 +86,11 @@ export async function planTurn(input: {
     isPro,
     memoryMode,
     memories,
-    timeZone: validTimeZone(input.timeZone) ?? DEFAULT_PRO_TIME_ZONE,
+    timeZone,
     tools: smallTalk ? [] : toolsFor({ signedIn, crmOwner: isPro, hasPhotos: input.hasPhotos }),
     brief: smallTalk ? '' : input.portalBrief?.trim() ?? '',
     historyTurns: smallTalk ? 4 : 8,
+    recentEvents: isPro ? formatBusinessEvents(events, todayIn(timeZone)) : '',
     hubHowTo: !smallTalk && isHubHowTo(input.body, lastQuestion),
     // The free smart model (Gemini Flash with light thinking) for every real question from a signed-in
     // person and for job questions with trade knowledge; guests' quick questions and small talk stay on

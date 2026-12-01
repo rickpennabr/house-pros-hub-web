@@ -279,7 +279,7 @@ async function runProAgentTurnInner(input: {
   const messages: ChatCompletionMessage[] = [
     {
       role: 'system',
-      content: agentPrompt(input.locale, playbook, brief, signedIn, (isPro ? proPrompt(todayIn(timeZone), timeZone) : '') + personaPrompt(input.persona, signedIn) + memoryPrompt(plan.memories), input.spoken, plan.hubHowTo),
+      content: agentPrompt(input.locale, playbook, brief, signedIn, (isPro ? proPrompt(todayIn(timeZone), timeZone) + plan.recentEvents : '') + personaPrompt(input.persona, signedIn) + memoryPrompt(plan.memories), input.spoken, plan.hubHowTo),
     },
     ...safeHistory
       .map((turn) => ({
@@ -292,7 +292,7 @@ async function runProAgentTurnInner(input: {
   ]
 
   // What the tools gather this turn: steps, pro cards, a shared estimate, and the figures the reply may repeat.
-  const state: ToolRunState = { steps: [], pros: [], grounding: input.portalBrief ?? '' }
+  const state: ToolRunState = { steps: [], pros: [], grounding: `${input.portalBrief ?? ''}${plan.recentEvents}` }
   const { steps } = state
   const toolContext = { userId: input.userId, isPro, timeZone, locale, memoryMode: plan.memoryMode, origin, photos: input.chatPhotos }
   const endpoints = plan.smartModel ? smartChatEndpoints() : configured
