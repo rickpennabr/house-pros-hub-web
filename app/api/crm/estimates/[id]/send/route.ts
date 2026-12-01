@@ -105,7 +105,9 @@ export async function POST(
           },
           toEmail,
           // House Pros Hub block: open it in the Hub, or join free.
-          await loadHubInvite(serviceSupabase, row.customer_id, { businessName, baseUrl, locale })
+          await loadHubInvite(serviceSupabase, row.customer_id, { businessName, baseUrl, locale }),
+          // Delivered or bounced comes back from Resend (lib/email/delivery.ts).
+          { ownerId: user.id, kind: 'estimate', customerId: row.customer_id, estimateId: row.id }
         );
         if (emailResult.success) sentTo = toEmail;
         else {

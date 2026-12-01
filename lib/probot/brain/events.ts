@@ -19,7 +19,9 @@ const MAX_LINES = 8;
 export type BusinessEvent =
   | { type: 'card'; kind: ChatProbotFollowup['kind']; status: 'open' | 'snoozed' | 'sent' | 'done'; at: string; customer: string; label: string }
   | { type: 'payment'; at: string; customer: string; label: string; amountCents: number }
-  | { type: 'viewed'; at: string; customer: string; label: string };
+  | { type: 'viewed'; at: string; customer: string; label: string }
+  /** An email the pro sent did not arrive (bounced) or was marked as spam. */
+  | { type: 'email_problem'; at: string; customer: string; label: string; spam: boolean };
 
 const CARD_WORDS: Partial<Record<ChatProbotFollowup['kind'], string>> = {
   estimate_accepted: 'approved estimate',
@@ -56,6 +58,11 @@ export function formatBusinessEvents(events: BusinessEvent[], today: string): st
     const when = dayWord(event.at, today);
     if (event.type === 'payment') return `- ${when}: ${event.customer} paid ${briefMoney(event.amountCents, 'en')} on invoice ${event.label}.`;
     if (event.type === 'viewed') return `- ${when}: ${event.customer} opened ${event.label}.`;
+    if (event.type === 'email_problem') {
+      return event.spam
+        ? `- ${when}: ${event.customer} marked the email for ${event.label} as spam. Next: reach them by text or the Hub chat.`
+        : `- ${when}: the email for ${event.label} to ${event.customer} bounced (not delivered). Next: check their email address, or send it by text or the Hub chat.`;
+    }
     const what = CARD_WORDS[event.kind] ?? event.kind.replace(/_/g, ' ');
     const open = event.status === 'open' || event.status === 'snoozed';
     const next = open && NEXT_STEP[event.kind] ? ` Card still open, ${NEXT_STEP[event.kind]}.` : event.status === 'done' || event.status === 'sent' ? ' Handled.' : '';
@@ -79,7 +86,7 @@ export async function loadBusinessEvents(ownerId: string, now = new Date()): Pro
     const [cards, payments, views] = await Promise.all([
       db.from('probot_followups').select('kind, status, created_at, acted_at, invoice_id, estimate_id, project_id').eq('owner_id', ownerId).gte('created_at', since).order('created_at', { ascending: false }).limit(20),
       db.from('pro_crm_invoice_payments').select('invoice_id, amount_cents, created_at, voided_at').eq('owner_id', ownerId).gte('created_at', since).order('created_at', { ascending: false }).limit(10),
-      db.from('pro_crm_activity').select('kind, occurred_at, estimate_id, invoice_id, customer_id').eq('owner_id', ownerId).in('kind', ['estimate_viewed', 'invoice_viewed']).gte('occurred_at', since).order('occurred_at', { ascending: false }).limit(10),
+      db.from('pro_crm_activity').select('kind, occurred_at, estimate_id, invoice_id, customer_id').eq('owner_id', ownerId).in('kind', ['estimate_viewed', 'invoice_viewed', 'email_bounced', 'email_complained']).gte('occurred_at', since).order('occurred_at', { ascending: false }).limit(10),
     ]);
     const cardRows = ((cards.data as Row[] | null) ?? []);
     const paymentRows = ((payments.data as Row[] | null) ?? []).filter((row) => !row.voided_at);
@@ -144,7 +151,13 @@ export async function loadBusinessEvents(ownerId: string, now = new Date()): Pro
       const est = estimate.get(str(row.estimate_id));
       if (!inv && !est) continue;
       const label = inv ? `invoice #${str(inv.invoice_number)}` : `estimate #${String(est?.display_id ?? '')}`;
-      events.push({ type: 'viewed', at: str(row.occurred_at), customer: nameOf(row.customer_id ?? (inv ?? est)?.customer_id), label });
+      const customerName = nameOf(row.customer_id ?? (inv ?? est)?.customer_id);
+      const kind = str(row.kind);
+      if (kind === 'email_bounced' || kind === 'email_complained') {
+        events.push({ type: 'email_problem', at: str(row.occurred_at), customer: customerName, label, spam: kind === 'email_complained' });
+      } else {
+        events.push({ type: 'viewed', at: str(row.occurred_at), customer: customerName, label });
+      }
     }
     return events;
   } catch (error) {

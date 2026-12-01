@@ -126,7 +126,8 @@ export async function POST(
         })),
       },
       statement.email,
-      await loadHubInvite(service, id, { businessName: branding?.businessName || statement.businessName, baseUrl, locale })
+      await loadHubInvite(service, id, { businessName: branding?.businessName || statement.businessName, baseUrl, locale }),
+      { ownerId: user.id, kind: 'statement', customerId: id }
     );
     if (!result.success) return NextResponse.json({ error: result.error || 'Could not send the statement' }, { status: 500 });
     await logCrmActivity({ ownerId: user.id, customerId: id, kind: 'statement_sent', detail: statement.email });

@@ -27,6 +27,11 @@ test('a handled card says so and gives no next step', () => {
   assert.doesNotMatch(note, /next:/);
 });
 
+test('a bounced email tells the pro what to do', () => {
+  const note = formatBusinessEvents([{ type: 'email_problem', at: '2026-12-01T08:00:00Z', customer: 'Ana Lima', label: 'estimate #12', spam: false }], today);
+  assert.match(note, /- today: the email for estimate #12 to Ana Lima bounced \(not delivered\)\. Next: check their email address/);
+});
+
 test('at most 8 lines', () => {
   const many: BusinessEvent[] = Array.from({ length: 12 }, (_, index) => ({ type: 'viewed', at: `2026-11-${String(20 + (index % 9)).padStart(2, '0')}T10:00:00Z`, customer: `C${index}`, label: 'invoice #1' }));
   assert.equal(formatBusinessEvents(many, today).split('\n').filter((line) => line.startsWith('- ')).length, 8);

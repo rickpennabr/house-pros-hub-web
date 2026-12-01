@@ -94,7 +94,8 @@ export async function POST(
           toEmail,
           copyEmail,
           // House Pros Hub block: open it in the Hub, or join free.
-          await loadHubInvite(serviceSupabase, customerId, { businessName: branding.businessName, baseUrl, locale, businessId: row.business_id ?? null })
+          await loadHubInvite(serviceSupabase, customerId, { businessName: branding.businessName, baseUrl, locale, businessId: row.business_id ?? null }),
+          { ownerId: user.id, kind: 'invoice', customerId, invoiceId: id }
         );
         if (emailResult.success) sentTo = toEmail;
         else emailError = emailResult.error ?? 'Failed to send email';

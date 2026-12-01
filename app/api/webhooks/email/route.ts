@@ -20,6 +20,7 @@ import { recordAdminBellEvent } from '@/lib/services/adminNotifications';
 import { logger } from '@/lib/utils/logger';
 import { handleError } from '@/lib/utils/errorHandler';
 import { COMPANY_INFO } from '@/lib/constants/company';
+import { handleDeliveryEvent, isDeliveryEvent } from '@/lib/email/delivery';
 
 /**
  * POST /api/webhooks/email
@@ -50,6 +51,13 @@ export async function POST(request: NextRequest) {
         { error: 'Invalid JSON payload' },
         { status: 400 }
       );
+    }
+
+    // Delivery news for emails the Hub sent (delivered, delayed, bounced, marked as spam).
+    // Same Resend webhook and secret; tick these events in the Resend dashboard.
+    if (isDeliveryEvent((payload as { type?: unknown } | null)?.type)) {
+      const known = await handleDeliveryEvent(payload);
+      return NextResponse.json({ ok: true, tracked: known });
     }
 
     // Parse email from webhook payload

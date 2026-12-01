@@ -1,6 +1,14 @@
 import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
 
-export type CrmActivityKind = 'estimate_sent' | 'estimate_viewed' | 'invoice_viewed' | 'statement_sent';
+export type CrmActivityKind =
+  | 'estimate_sent'
+  | 'estimate_viewed'
+  | 'invoice_viewed'
+  | 'statement_sent'
+  /** Resend delivery news (migration 203, lib/email/delivery.ts). */
+  | 'email_delivered'
+  | 'email_bounced'
+  | 'email_complained';
 
 /** A customer opening the same link again within this window counts once. */
 const VIEW_WINDOW_MS = 30 * 60 * 1000;

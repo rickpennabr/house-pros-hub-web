@@ -8,6 +8,7 @@ import { buildVisitIcs } from '@/lib/booking/visitIcs';
 import { ADMIN_EMAIL } from '@/lib/constants/admin';
 import { COMPANY_INFO } from '@/lib/constants/company';
 import type { ParsedEmail } from '@/lib/utils/emailParser';
+import { recordEmailSent, type EmailTrack } from '@/lib/email/delivery';
 
 /**
  * Send estimate confirmation email to customer
@@ -602,7 +603,9 @@ export async function sendInvoiceEmail(
   /** A copy (a company's main email when the invoice goes to accounts payable). */
   ccEmail?: string | null,
   /** House Pros Hub block under the email (open it in the Hub, or join). */
-  invite?: HubInvite | null
+  invite?: HubInvite | null,
+  /** Which document this is, so Resend's delivery news reaches it (lib/email/delivery.ts). */
+  track?: EmailTrack | null
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const resend = getResendClient();
@@ -622,6 +625,7 @@ export async function sendInvoiceEmail(
       return { success: false, error: error.message };
     }
     logger.info('Invoice email sent', { toEmail, emailId: res?.id });
+    await recordEmailSent(track, res?.id, toEmail);
     return { success: true };
   } catch (err) {
     logger.error('Error sending invoice email', { toEmail }, err as Error);
@@ -636,12 +640,13 @@ export async function sendInvoiceReminderEmail(
   data: InvoiceReminderEmailData,
   toEmail: string,
   replyTo?: string | null,
-  invite?: HubInvite | null
+  invite?: HubInvite | null,
+  track?: EmailTrack | null
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const resend = getResendClient();
     const fromEmail = getResendFromEmail();
-    const { error } = await resend.emails.send({
+    const { data: res, error } = await resend.emails.send({
       from: fromEmail,
       to: toEmail,
       ...(replyTo ? { replyTo } : {}),
@@ -652,6 +657,7 @@ export async function sendInvoiceReminderEmail(
       logger.error('Failed to send invoice reminder', { toEmail, error: error.message }, error as Error);
       return { success: false, error: error.message };
     }
+    await recordEmailSent(track, res?.id, toEmail);
     return { success: true };
   } catch (err) {
     logger.error('Error sending invoice reminder', { toEmail }, err as Error);
@@ -695,12 +701,13 @@ export async function sendPaymentReceiptEmail(
 export async function sendStatementEmail(
   data: StatementEmailData,
   toEmail: string,
-  invite?: HubInvite | null
+  invite?: HubInvite | null,
+  track?: EmailTrack | null
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const resend = getResendClient();
     const fromEmail = getResendFromEmail();
-    const { error } = await resend.emails.send({
+    const { data: res, error } = await resend.emails.send({
       from: fromEmail,
       to: toEmail,
       subject: `Statement from ${data.businessName}`,
@@ -710,6 +717,7 @@ export async function sendStatementEmail(
       logger.error('Failed to send statement', { toEmail, error: error.message }, error as Error);
       return { success: false, error: error.message };
     }
+    await recordEmailSent(track, res?.id, toEmail);
     return { success: true };
   } catch (err) {
     logger.error('Error sending statement', { toEmail }, err as Error);
@@ -723,7 +731,8 @@ export async function sendStatementEmail(
 export async function sendEstimateReviewEmail(
   data: EstimateReviewEmailData,
   toEmail: string,
-  invite?: HubInvite | null
+  invite?: HubInvite | null,
+  track?: EmailTrack | null
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const resend = getResendClient();
@@ -742,6 +751,7 @@ export async function sendEstimateReviewEmail(
       return { success: false, error: error.message };
     }
     logger.info('Estimate review email sent', { toEmail, emailId: res?.id });
+    await recordEmailSent(track, res?.id, toEmail);
     return { success: true };
   } catch (err) {
     logger.error('Error sending estimate review email', { toEmail }, err as Error);

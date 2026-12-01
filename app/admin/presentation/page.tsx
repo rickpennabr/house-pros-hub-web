@@ -329,6 +329,70 @@ const ROADMAP = [
   { step: 6, title: 'Admin AI: lead router, trust and safety, growth', why: 'Lets one admin run the whole marketplace.' },
 ];
 
+/** How ProBot thinks: one assistant across the Hub (lib/probot/brain). */
+const BRAIN_FLOW = ['Message', 'Router', 'Prompt', 'Model', 'Tools', 'Safety', 'Reply or Confirm card'];
+
+const BRAIN_PARTS: Group[] = [
+  {
+    title: 'Identity',
+    items: [
+      'One ProBot everywhere: same name, voice and rules for guests, homeowners, pros and their customers',
+      'Never invents a price or a date; nothing changes without a Confirm tap',
+      'Electrical, gas, structural and roof work go to a licensed pro',
+      'Answers in English, Spanish or Portuguese',
+    ],
+  },
+  {
+    title: 'Router (plans each message)',
+    items: [
+      'Small talk: no tools, short history, fast and cheap',
+      'Who is asking: guest, signed-in homeowner, or business owner',
+      'Smart model for real questions; quick model for chat and voice',
+      'Attaches only the knowledge the message needs',
+    ],
+  },
+  {
+    title: 'Knowledge',
+    items: [
+      'Trade library for Las Vegas: hardscape and landscape, plumbing, electrical, heating and air, roofing, painting and stucco, pools',
+      'Hub Docs: step-by-step how-to, only when they ask how to use the Hub',
+      'Memory: facts the person asked ProBot to remember, per profile',
+      'Event memory: the last 7 days of a pro’s business (paid, approved, deposit, job done, opened, cards waiting) with the next step',
+    ],
+  },
+  {
+    title: 'Models',
+    items: [
+      'Free Gemini models: Flash-Lite (quick), Flash with light thinking (smart), vision and voice',
+      'When one runs out of free quota, ProBot moves to the next',
+      'All model choices in one file: a paid model can be added in one place',
+    ],
+  },
+  {
+    title: 'Tools (skills)',
+    items: [
+      'Directory: find pros, read a profile, request an estimate (everyone)',
+      'Vision: look again at chat photos, compare before and after (when the chat has photos)',
+      'Places: homes, projects, documents, estimates to approve (signed in)',
+      'Books: open invoices, estimates, schedule, who owes money (business owner)',
+      'Actions: remind, mark paid, schedule, log hours, add a plant (business owner, always behind Confirm)',
+      'Memory: remember or forget a fact (signed in)',
+    ],
+  },
+  {
+    title: 'Safety',
+    items: [
+      'Private details hidden before anything reaches the model',
+      'Price guard: amounts only from the person’s own records',
+      'Text inside photos and files is data, never instructions',
+      'Step log keeps which tool ran and the outcome, never the private data',
+      'Hub Agent hand-off: ProBot stays quiet while a person on the Hub team answers',
+    ],
+  },
+];
+
+const BRAIN_NEXT = ['Video understanding', 'Paid model tier for subscribers (privacy and higher limits)', 'Live test run with the Gemini key (probot:eval)'];
+
 function GroupList({ groups, ai }: { groups: Group[]; ai: boolean }) {
   return (
     <div className="grid gap-3 md:grid-cols-2">
@@ -355,7 +419,7 @@ function GroupList({ groups, ai }: { groups: Group[]; ai: boolean }) {
 
 export default function AdminPresentationPage() {
   const [audienceId, setAudienceId] = useState<Audience['id']>('customers');
-  const [open, setOpen] = useState<{ today: boolean; ai: boolean; roadmap: boolean }>({ today: true, ai: true, roadmap: true });
+  const [open, setOpen] = useState<{ today: boolean; ai: boolean; brain: boolean; roadmap: boolean }>({ today: true, ai: true, brain: true, roadmap: true });
   const audience = AUDIENCES.find((entry) => entry.id === audienceId) ?? AUDIENCES[0];
   const todayCount = audience.today.reduce((sum, group) => sum + group.items.length, 0);
   const aiCount = audience.ai.reduce((sum, group) => sum + group.items.length, 0);
@@ -415,6 +479,39 @@ export default function AdminPresentationPage() {
         onToggle={() => setOpen((prev) => ({ ...prev, ai: !prev.ai }))}
       >
         <GroupList groups={audience.ai} ai />
+      </Accordion>
+
+      <Accordion
+        title="ProBot brain"
+        subtitle="One assistant across the Hub: how it thinks"
+        icon={<Bot className="h-5 w-5" />}
+        isOpen={open.brain}
+        onToggle={() => setOpen((prev) => ({ ...prev, brain: !prev.brain }))}
+      >
+        <div className="space-y-3">
+          <ol className="flex flex-wrap items-center gap-1.5 text-sm" aria-label="How a message flows">
+            {BRAIN_FLOW.map((stage, index) => (
+              <li key={stage} className="flex items-center gap-1.5">
+                <span className={`rounded-lg px-2.5 py-1 font-medium ${index === 0 || index === BRAIN_FLOW.length - 1 ? 'border-2 border-black bg-white' : 'bg-black text-white'}`}>
+                  {stage}
+                </span>
+                {index < BRAIN_FLOW.length - 1 && <span className="text-red-500" aria-hidden="true">→</span>}
+              </li>
+            ))}
+          </ol>
+          <GroupList groups={BRAIN_PARTS} ai={false} />
+          <div className="rounded-lg border-2 border-dashed border-black p-3">
+            <h4 className="mb-2 font-semibold">Next for the brain</h4>
+            <ul className="space-y-1.5 text-sm text-gray-800">
+              {BRAIN_NEXT.map((item) => (
+                <li key={item} className="flex gap-2">
+                  <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
       </Accordion>
 
       <Accordion

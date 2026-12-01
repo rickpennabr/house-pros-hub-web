@@ -97,7 +97,8 @@ export async function deliverDepositInvoice(
     },
     toEmail,
     null,
-    await loadHubInvite(supabase, invoice.customer_id, { businessName: invoice.business_id ? branding.businessName : businessName, baseUrl: options.baseUrl, locale: options.locale })
+    await loadHubInvite(supabase, invoice.customer_id, { businessName: invoice.business_id ? branding.businessName : businessName, baseUrl: options.baseUrl, locale: options.locale }),
+    { ownerId: invoice.owner_id, kind: 'invoice', customerId: invoice.customer_id, invoiceId: invoice.id }
   );
   if (!email.success) return { emailed: false, viewUrl, error: email.error };
   return { emailed: true, viewUrl };

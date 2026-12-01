@@ -257,7 +257,8 @@ async function emailInvoice(
     },
     toEmail,
     null,
-    await loadHubInvite(supabase, input.customerId, { businessName: branding.businessName, baseUrl: input.baseUrl, locale: 'en' })
+    await loadHubInvite(supabase, input.customerId, { businessName: branding.businessName, baseUrl: input.baseUrl, locale: 'en' }),
+    { ownerId: input.ownerId, kind: 'invoice', customerId: input.customerId, invoiceId: input.invoiceId }
   );
   return emailResult.success;
 }

@@ -76,7 +76,8 @@ export async function GET(request: Request) {
     .from('pro_crm_activity')
     .select('id', { count: 'exact', head: true })
     .eq('owner_id', user.id)
-    .in('kind', ['estimate_viewed', 'invoice_viewed'])
+    // A bounced or spam-flagged email needs the pro too (lib/email/delivery.ts).
+    .in('kind', ['estimate_viewed', 'invoice_viewed', 'email_bounced', 'email_complained'])
     .gt('occurred_at', crmSince)
     .then((res: { count: number | null }) => res, () => ({ count: 0 }));
   const { count: approvals } = await supabase
@@ -139,20 +140,34 @@ export async function GET(request: Request) {
     if (wantRecent) {
       const { data: views } = await db
         .from('pro_crm_activity')
-        .select('id, kind, customer_id, estimate_id, invoice_id, occurred_at')
+        .select('id, kind, customer_id, estimate_id, invoice_id, occurred_at, detail')
         .eq('owner_id', user.id)
-        .in('kind', ['estimate_viewed', 'invoice_viewed'])
+        .in('kind', ['estimate_viewed', 'invoice_viewed', 'email_bounced', 'email_complained'])
         .gt('occurred_at', listSince)
         .order('occurred_at', { ascending: false })
         .limit(listLimit)
         .then((res: { data: unknown }) => res, () => ({ data: [] }));
-      const viewRows = (views ?? []) as Array<{ id: string; kind: string; customer_id: string | null; estimate_id: string | null; invoice_id: string | null; occurred_at: string }>;
+      const viewRows = (views ?? []) as Array<{ id: string; kind: string; customer_id: string | null; estimate_id: string | null; invoice_id: string | null; occurred_at: string; detail?: string | null }>;
       const estimateIds = [...new Set(viewRows.map((row) => row.estimate_id).filter(Boolean))] as string[];
       const { data: estimates } = estimateIds.length
         ? await supabase.from('pro_crm_estimates').select('id, display_id').in('id', estimateIds)
         : { data: [] };
       const estimateNumber = new Map((estimates ?? []).map((row) => [row.id, row.display_id]));
       for (const row of viewRows) {
+        if (row.kind === 'email_bounced' || row.kind === 'email_complained') {
+          const onEstimate = Boolean(row.estimate_id);
+          recent.push({
+            id: `v-${row.id}`,
+            title: row.kind === 'email_bounced' ? 'Email bounced' : 'Email marked as spam',
+            detail: row.detail ?? null,
+            at: row.occurred_at,
+            href: onEstimate ? `/crm/estimates?id=${row.estimate_id}` : row.invoice_id ? `/crm/invoices/${row.invoice_id}` : '/crm/customers',
+            who: 'customer',
+            customerId: row.customer_id ?? (row.invoice_id ? `invoice:${row.invoice_id}` : null),
+            tab: onEstimate ? 'estimates' : 'invoices',
+          });
+          continue;
+        }
         const estimate = row.kind === 'estimate_viewed';
         const number = estimate && row.estimate_id ? estimateNumber.get(row.estimate_id) : null;
         recent.push({

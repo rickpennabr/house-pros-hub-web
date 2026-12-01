@@ -77,7 +77,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       built.email,
       built.to,
       built.replyTo,
-      await reminderInvite(request, built.customerId, built.email.businessName)
+      await reminderInvite(request, built.customerId, built.email.businessName),
+      { ownerId: user.id, kind: 'reminder', customerId: built.customerId, invoiceId: id }
     );
     if (!sent.success) return NextResponse.json({ error: sent.error ?? 'Failed to send email' }, { status: 500 });
 

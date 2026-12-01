@@ -405,6 +405,11 @@ export function buildProPropertyTimeline(data: ProHistory, crmBase: string): Tim
       steps.push({ ...base, kind: 'viewed', title: 'Customer opened the estimate', detail: `#${estimateNumber.get(row.estimate_id) ?? ''}`, href: `${crmBase}/estimates?id=${row.estimate_id}`, customerSees: true, by: 'customer', tab: 'estimates' });
     } else if (row.kind === 'invoice_viewed' && row.invoice_id) {
       steps.push({ ...base, kind: 'viewed', title: 'Customer opened the invoice', detail: invoiceNumber.get(row.invoice_id) ?? '', href: `${crmBase}/invoices/${row.invoice_id}`, customerSees: true, by: 'customer', tab: 'invoices' });
+    } else if (row.kind === 'email_delivered') {
+      steps.push({ ...base, kind: row.invoice_id ? 'invoice' : 'estimate', title: 'Email delivered', detail: row.detail ?? null, customerSees: false });
+    } else if (row.kind === 'email_bounced' || row.kind === 'email_complained') {
+      const bounced = row.kind === 'email_bounced';
+      steps.push({ ...base, kind: row.invoice_id ? 'invoice' : 'estimate', title: bounced ? 'Email bounced: not delivered' : 'Customer marked the email as spam', detail: row.detail ?? null, customerSees: false, ...(row.estimate_id ? { href: `${crmBase}/estimates?id=${row.estimate_id}` } : row.invoice_id ? { href: `${crmBase}/invoices/${row.invoice_id}` } : {}) });
     } else if (row.kind === 'statement_sent') {
       steps.push({ ...base, kind: 'invoice', title: 'Statement emailed', detail: row.detail ? `to ${row.detail}` : null, customerSees: true, emailed: true });
     }
