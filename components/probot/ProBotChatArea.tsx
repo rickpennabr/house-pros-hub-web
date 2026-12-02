@@ -7,7 +7,6 @@ import { ensureProbotChat, loadProbotChats, touchProbotChat, useProbotChats } fr
 import { ProBotStart } from '@/components/probot/ProBotStart';
 import { autoPlayVoiceUrls } from '@/components/chat/VoiceNotePlayer';
 import { useState, useEffect, useRef, useCallback } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations, useLocale } from 'next-intl';
 import Image from 'next/image';
@@ -23,7 +22,7 @@ const ProEstimateBookingFlow = dynamic(() => import('@/components/probot/ProEsti
 const ProBotCrmViews = dynamic(() => import('./ProBotCrmViews').then((m) => m.ProBotCrmViews), { ssr: false });
 import { ChatMediaComposer } from '@/components/chat/ChatMediaComposer';
 import { ProBotUsageIndicator } from '@/components/probot/ProBotUsageIndicator';
-import { Building2, CreditCard, FileText, FolderOpen, Receipt, Trash2, ArrowLeft, User, CalendarDays, Check, UserPlus, Home as HomeIcon, Loader2, Volume2, X } from 'lucide-react';
+import { Building2, CreditCard, FileText, FolderOpen, Receipt, Trash2, ArrowLeft, User, CalendarDays, Check, UserPlus, Home as HomeIcon, Volume2, X } from 'lucide-react';
 import { useChat } from '@/contexts/ChatContext';
 import { SimpleConfirmDialog } from '@/components/ui/SimpleConfirmDialog';
 import Modal from '@/components/ui/Modal';
@@ -54,6 +53,9 @@ import {
   sendMessage as sendMessageApi,
 } from '@/lib/api/chat';
 import { useChatThreadRefresh } from '@/hooks/useChatThreadRefresh';
+import { useWelcomeAnimation } from './useWelcomeAnimation';
+import { SharePlacePicker, sharePlaceAddress, type SharePlaceOption } from './SharePlacePicker';
+import { ProBotWelcomeChoices, ProBotWelcomeGreeting, type ProBotWelcomeFlow } from './ProBotWelcome';
 
 export type { ChatMessage, ChatAttachment };
 
@@ -106,14 +108,12 @@ interface ProBotChatAreaProps {
   onAutoShareDone?: () => void;
 }
 
-const TYPING_MS = 60;
 /**
  * Kept for the browser tab (module scope survives client navigation), so reopening ProBot paints the
  * last thread at once and refreshes it in the background instead of starting from an empty screen.
  */
 const conversationIdCache = new Map<string, string>();
 const threadCache = new Map<string, { messages: ChatMessage[]; hubAgent: unknown }>();
-const WHERE_START_TYPING_MS = 45;
 
 /** Persisted so welcome (hi, how do you want to start) shows only once per device. Bump version to re-show. */
 const PROBOT_WELCOME_SEEN_KEY = 'probot_has_seen_welcome';
@@ -182,7 +182,6 @@ export default function ProBotChatArea({
   const [confirmDeleteChat, setConfirmDeleteChat] = useState(false);
   const [deletingChat, setDeletingChat] = useState(false);
   const [crmAdd, setCrmAdd] = useState<{ status: 'idle' | 'adding' | 'done' | 'error'; error?: string; conversationId?: string }>({ status: 'idle' });
-  type SharePlaceOption = { id: string; name: string; street: string | null; city: string | null; state: string | null; zipCode: string | null; photoUrl: string | null };
   const [placePickerOpen, setPlacePickerOpen] = useState(false);
   const [myPlaces, setMyPlaces] = useState<SharePlaceOption[] | null>(null);
   const [myPlacesError, setMyPlacesError] = useState<string | null>(null);
@@ -224,8 +223,6 @@ export default function ProBotChatArea({
     user?.firstName ? `OK ${user.firstName}, ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hiTypedLength, setHiTypedLength] = useState(0);
-  const [whereStartTypedLength, setWhereStartTypedLength] = useState(0);
   const [messagesLoadedOnce, setMessagesLoadedOnce] = useState(false);
   const [hasChosenThisVisit, setHasChosenThisVisit] = useState(false);
   const [hasSeenWelcomePersisted] = useState(() => {
@@ -269,15 +266,8 @@ export default function ProBotChatArea({
   } | null>(null);
   const [clearingMessages, setClearingMessages] = useState(false);
   const [showClearModal, setShowClearModal] = useState(false);
-  /** 0–3: segment of welcome animation (0,2 = first GIF; 1,3 = second GIF). After 2 cycles show static. */
-  const [welcomeGifStep, setWelcomeGifStep] = useState(0);
-  const [welcomeShowStaticImage, setWelcomeShowStaticImage] = useState(false);
   /** When set, show this CRM flow inline in ProBot (contractor only). */
   const [probotCrmView, setProbotCrmView] = useState<ProBotCrmViewType | null>(null);
-
-  /** Duration each welcome GIF shows before switching. Animation runs 2 full cycles then shows static image. */
-  const WELCOME_GIF_0_MS = 5000;
-  const WELCOME_GIF_1_MS = 5000;
 
   const showSignupForm = userChoice === 'create_account' && !estimateSubmitted && !showProjectInfoForm;
   const showEstimateSuccess = userChoice === 'create_account' && estimateSubmitted && !showProjectInfoForm && !projectEstimateSubmitted;
@@ -677,10 +667,12 @@ export default function ProBotChatArea({
     onChatViewChange?.(inChatView);
   }, [inChatView, onChatViewChange]);
 
-  useEffect(() => {
-    setHiTypedLength(0);
-    setWhereStartTypedLength(0);
-  }, [selectedContact?.id]);
+  const { hiTypedLength, whereStartTypedLength, welcomeGifStep, welcomeShowStaticImage } = useWelcomeAnimation({
+    showWelcome,
+    contactId: selectedContact?.id,
+    hiLength: hiText.length,
+    whereStartLength: howDoYouWantToStartText.length,
+  });
 
   // When switching away from ProBot, clear inline CRM view so returning shows welcome.
   useEffect(() => {
@@ -696,46 +688,6 @@ export default function ProBotChatArea({
     }, 200);
     return () => clearTimeout(t);
   }, [focusInputTrigger, showSignupForm, showGuestContactForm, showProjectInfoFormView, showWelcome, showBusinessEmptyChat]);
-
-  useEffect(() => {
-    if (!showWelcome) {
-      setWelcomeGifStep(0);
-      setWelcomeShowStaticImage(false);
-      return;
-    }
-    setWelcomeGifStep(0);
-    setWelcomeShowStaticImage(false);
-  }, [showWelcome]);
-
-  useEffect(() => {
-    if (!showWelcome || welcomeShowStaticImage) return;
-    const duration = welcomeGifStep === 0 || welcomeGifStep === 2 ? WELCOME_GIF_0_MS : WELCOME_GIF_1_MS;
-    const id = setTimeout(() => {
-      if (welcomeGifStep < 3) {
-        setWelcomeGifStep((s) => s + 1);
-      } else {
-        setWelcomeShowStaticImage(true);
-      }
-    }, duration);
-    return () => clearTimeout(id);
-  }, [showWelcome, welcomeGifStep, welcomeShowStaticImage]);
-
-  useEffect(() => {
-    if (!showWelcome) return;
-    if (hiTypedLength >= hiText.length) return;
-    const id = setTimeout(() => setHiTypedLength((n) => n + 1), TYPING_MS);
-    return () => clearTimeout(id);
-  }, [showWelcome, hiTypedLength, hiText.length]);
-
-  useEffect(() => {
-    if (!showWelcome || hiTypedLength < hiText.length) return;
-    if (whereStartTypedLength >= howDoYouWantToStartText.length) return;
-    const id = setTimeout(
-      () => setWhereStartTypedLength((n) => n + 1),
-      WHERE_START_TYPING_MS
-    );
-    return () => clearTimeout(id);
-  }, [showWelcome, hiTypedLength, hiText.length, whereStartTypedLength, howDoYouWantToStartText.length]);
 
   const sendMessage = useCallback(
     async (body: string, extra?: { placeShareId?: string; attachments?: ChatAttachment[] }) => {
@@ -1556,12 +1508,9 @@ export default function ProBotChatArea({
       .catch((err) => setMyPlacesError(err instanceof Error ? err.message : t('sharePlaceLoadFailed')));
   };
 
-  const placeAddress = (place: SharePlaceOption) =>
-    [place.street, [place.city, place.state].filter(Boolean).join(', '), place.zipCode].filter(Boolean).join(' ');
-
   const shareMyPlace = (place: SharePlaceOption) => {
     setPlacePickerOpen(false);
-    void sendMessage(tPlaces('shareMessage', { name: place.name, address: placeAddress(place) }), { placeShareId: place.id });
+    void sendMessage(tPlaces('shareMessage', { name: place.name, address: sharePlaceAddress(place) }), { placeShareId: place.id });
   };
 
   /** Customers chatting with a pro can send one of their My Places. */
@@ -1645,6 +1594,53 @@ export default function ProBotChatArea({
       </div>
     );
   }
+
+  /** Welcome buttons: open a CRM view in the chat, or start a flow. */
+  const chooseWelcomeCrmView = (view: ProBotCrmViewType) => {
+    markProBotWelcomeSeen();
+    onWelcomeChoiceMade?.();
+    setProbotCrmView(view);
+  };
+  const chooseWelcomeFlow = (flow: ProBotWelcomeFlow) => {
+    setHasChosenThisVisit(true);
+    markProBotWelcomeSeen();
+    setUserChoice(flow);
+    onWelcomeChoiceMade?.();
+  };
+  const chatWithProFromWelcome = onOpenSidebar
+    ? () => {
+        markProBotWelcomeSeen();
+        onOpenSidebar();
+        onWelcomeChoiceMade?.();
+      }
+    : undefined;
+
+  /** The message box (same everywhere in this chat; only the placeholder changes). */
+  const renderInputBar = (placeholder: string) => (
+    <ChatInputBar
+      attachments={pendingAttachmentsView}
+      wrapperClassName="flex items-center gap-0 w-full"
+      replyPreview={replyPreview}
+      onCancelReply={() => setReplyTarget(null)}
+      onRecorderError={setError}
+      onSendVoice={handleSendVoice}
+      value={inputValue}
+      onChange={(e) => setInputValue(e.target.value)}
+      placeholder={placeholder}
+      disabled={sending}
+      maxLength={2000}
+      inputRef={messageInputRef}
+      fileInputRef={fileInputRef}
+      onFileSelect={handleFileSelect}
+      attachMenuOpen={attachMenuOpen}
+      setAttachMenuOpen={setAttachMenuOpen}
+      attachDisabled={uploadingAttach || pendingAttachments.length >= 10}
+      sendDisabled={(!inputValue.trim() && pendingAttachments.length === 0) || sending}
+      hasText={!!(inputValue.trim() || pendingAttachments.length > 0)}
+      labels={chatInputLabels}
+      crmActions={crmActions}
+    />
+  );
 
   return (
     <div className={`relative flex flex-col min-h-0 overflow-hidden h-full ${PROBOT_CHAT_BG} probot-chat-area-pc-transparent`}>
@@ -1887,29 +1883,7 @@ export default function ProBotChatArea({
                           onSubmit={handleSubmit}
                           className="w-full rounded-2xl border-2 border-black bg-gray-50/80 hover:bg-gray-50 focus-within:bg-white focus-within:ring-2 focus-within:ring-black/10 transition-all py-1.5 pl-1.5 pr-1.5"
                         >
-                          <ChatInputBar
-                            attachments={pendingAttachmentsView}
-                            wrapperClassName="flex items-center gap-0 w-full"
-                            replyPreview={replyPreview}
-                            onCancelReply={() => setReplyTarget(null)}
-                            onRecorderError={setError}
-                            onSendVoice={handleSendVoice}
-                            value={inputValue}
-                            onChange={(e) => setInputValue(e.target.value)}
-                            placeholder={isAdminView ? t('replyToCustomer') : t('messagePlaceholder')}
-                            disabled={sending}
-                            maxLength={2000}
-                            inputRef={messageInputRef}
-                            fileInputRef={fileInputRef}
-                            onFileSelect={handleFileSelect}
-                            attachMenuOpen={attachMenuOpen}
-                            setAttachMenuOpen={setAttachMenuOpen}
-                            attachDisabled={uploadingAttach || pendingAttachments.length >= 10}
-                            sendDisabled={(!inputValue.trim() && pendingAttachments.length === 0) || sending}
-                            hasText={!!(inputValue.trim() || pendingAttachments.length > 0)}
-                            labels={chatInputLabels}
-                            crmActions={crmActions}
-                          />
+                          {renderInputBar(isAdminView ? t('replyToCustomer') : t('messagePlaceholder'))}
                         </form>
                         </ChatCamFrame>
                       </div>
@@ -1917,189 +1891,24 @@ export default function ProBotChatArea({
                   </>
                 ) : (
                 <div className={`flex flex-col items-center text-center w-full md:w-[90%] ${isContractor ? 'flex-1 min-h-0' : ''}`}>
-                  {!isContractor && (
-                    <div className="flex items-center justify-center w-24 h-24 rounded-lg bg-white shadow-sm overflow-hidden shrink-0 mb-4">
-                      {welcomeShowStaticImage || showAdminInitialWelcome ? (
-                        <img
-                          src="/pro-bot-solo.png"
-                          alt="ProBot"
-                          width={96}
-                          height={96}
-                          className="w-full h-full object-contain"
-                        />
-                      ) : (
-                        <img
-                          src={welcomeGifStep % 2 === 0 ? PROBOT_ASSETS.avatarWelcome : PROBOT_ASSETS.avatarWelcomeSecond}
-                          alt="ProBot"
-                          width={96}
-                          height={96}
-                          className="w-full h-full object-contain"
-                        />
-                      )}
-                    </div>
-                  )}
-                  <p className="text-lg text-gray-800 font-medium min-h-[1.75rem] shrink-0">
-                    {showAdminInitialWelcome ? hiText : hiText.slice(0, hiTypedLength)}
-                    {!showAdminInitialWelcome && hiTypedLength < hiText.length && (
-                      <span className="animate-pulse">|</span>
-                    )}
-                  </p>
-                  {!isContractor && (
-                    <>
-                      <p className="text-[1.95rem] md:text-[2.7rem] text-gray-700 mt-1 whitespace-nowrap">{t('welcomeToMyPage')}</p>
-                      {showAdminInitialWelcome ? (
-                        <>
-                          <p className="text-[1.95rem] md:text-[2.7rem] font-medium text-gray-800 mt-0.5">{t('letsConnect')}</p>
-                          <p className="text-[1.95rem] md:text-[2.7rem] font-medium text-gray-800 mt-0.5">{t('customerWithPros')}</p>
-                        </>
-                      ) : (
-                        <p className="text-[1.95rem] md:text-[2.7rem] font-medium text-gray-800 mt-0.5">{t('letsGetItDone')}</p>
-                      )}
-                    </>
-                  )}
-                  {!showAdminInitialWelcome && (
-                  <div className="flex justify-center w-full mt-4 mb-4 min-h-[1.5em] shrink-0">
-                    <div className="flex items-center justify-center gap-2">
-                      <div className="shrink-0 w-12 h-12 rounded-lg bg-white shadow-sm flex items-center justify-center overflow-hidden" aria-hidden>
-                        <img
-                          src={whereStartTypedLength < howDoYouWantToStartText.length ? PROBOT_ASSETS.avatarAnimated : PROBOT_ASSETS.avatar}
-                          alt=""
-                          width={48}
-                          height={48}
-                          className="w-full h-full object-contain"
-                        />
-                      </div>
-                      <p className="text-xl md:text-2xl font-bold text-gray-900 text-center whitespace-nowrap">
-                        {howDoYouWantToStartText.slice(0, whereStartTypedLength)}
-                        {whereStartTypedLength < howDoYouWantToStartText.length && (
-                          <span className="animate-pulse">|</span>
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                  )}
-                  {!showAdminInitialWelcome && (
-                  <div className={isContractor ? 'flex-1 min-h-0 overflow-y-auto overflow-x-hidden w-full flex flex-col items-center' : 'flex flex-wrap justify-center gap-2 mb-4'}>
-                    {isContractor ? (
-                      <div className="flex flex-wrap justify-center gap-2 mb-4 py-2 w-full" style={{ WebkitOverflowScrolling: 'touch' }}>
-                        <button
-                          type="button"
-                          onClick={() => { markProBotWelcomeSeen(); onWelcomeChoiceMade?.(); setProbotCrmView('calendar'); }}
-                          className="probot-sky-btn px-4 py-2.5 rounded-lg bg-white border-2 border-black text-sm font-medium text-gray-900 hover:bg-gray-50 transition-colors cursor-pointer"
-                        >
-                          {tBot('crmCalendar')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => { markProBotWelcomeSeen(); onWelcomeChoiceMade?.(); setProbotCrmView('customers'); }}
-                          className="probot-sky-btn px-4 py-2.5 rounded-lg bg-white border-2 border-black text-sm font-medium text-gray-900 hover:bg-gray-50 transition-colors cursor-pointer"
-                        >
-                          {tBot('crmCustomers')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => { markProBotWelcomeSeen(); onWelcomeChoiceMade?.(); setProbotCrmView('estimates'); }}
-                          className="probot-sky-btn px-4 py-2.5 rounded-lg bg-white border-2 border-black text-sm font-medium text-gray-900 hover:bg-gray-50 transition-colors cursor-pointer"
-                        >
-                          {tBot('crmEstimates')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => { markProBotWelcomeSeen(); onWelcomeChoiceMade?.(); setProbotCrmView('invoices'); }}
-                          className="probot-sky-btn px-4 py-2.5 rounded-lg bg-white border-2 border-black text-sm font-medium text-gray-900 hover:bg-gray-50 transition-colors cursor-pointer"
-                        >
-                          {tBot('crmInvoices')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => { markProBotWelcomeSeen(); onWelcomeChoiceMade?.(); setProbotCrmView('projects'); }}
-                          className="probot-sky-btn px-4 py-2.5 rounded-lg bg-white border-2 border-black text-sm font-medium text-gray-900 hover:bg-gray-50 transition-colors cursor-pointer"
-                        >
-                          {tBot('crmProjects')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => { markProBotWelcomeSeen(); onWelcomeChoiceMade?.(); setProbotCrmView('expenses'); }}
-                          className="probot-sky-btn px-4 py-2.5 rounded-lg bg-white border-2 border-black text-sm font-medium text-gray-900 hover:bg-gray-50 transition-colors cursor-pointer"
-                        >
-                          {tBot('crmExpenses')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => { markProBotWelcomeSeen(); onWelcomeChoiceMade?.(); setProbotCrmView('add_task'); }}
-                          className="probot-sky-btn px-4 py-2.5 rounded-lg bg-white border-2 border-black text-sm font-medium text-gray-900 hover:bg-gray-50 transition-colors cursor-pointer"
-                        >
-                          {tBot('addTask')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHasChosenThisVisit(true);
-                            markProBotWelcomeSeen();
-                            setUserChoice('add_customer');
-                            onWelcomeChoiceMade?.();
-                          }}
-                          className="probot-sky-btn px-4 py-2.5 rounded-lg bg-white border-2 border-black text-sm font-medium text-gray-900 hover:bg-gray-50 transition-colors cursor-pointer"
-                        >
-                          {tBot('addCustomer')}
-                        </button>
-                      </div>
-                    ) : isAuthenticated ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHasChosenThisVisit(true);
-                          markProBotWelcomeSeen();
-                          setUserChoice('free_estimate');
-                          onWelcomeChoiceMade?.();
-                        }}
-                        className="probot-sky-btn px-4 py-2.5 rounded-lg bg-white border-2 border-black text-sm font-medium text-gray-900 hover:bg-gray-50 transition-colors cursor-pointer"
-                      >
-                        {tBot('getFreeEstimate')}
-                      </button>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHasChosenThisVisit(true);
-                            markProBotWelcomeSeen();
-                            setUserChoice('create_account');
-                            onWelcomeChoiceMade?.();
-                          }}
-                          className="probot-sky-btn px-4 py-2.5 rounded-lg bg-white border-2 border-black text-sm font-medium text-gray-900 hover:bg-gray-50 transition-colors cursor-pointer"
-                        >
-                          {tBot('createAccount')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setHasChosenThisVisit(true);
-                            markProBotWelcomeSeen();
-                            setUserChoice('free_estimate');
-                            onWelcomeChoiceMade?.();
-                          }}
-                          className="probot-sky-btn px-4 py-2.5 rounded-lg bg-white border-2 border-black text-sm font-medium text-gray-900 hover:bg-gray-50 transition-colors cursor-pointer"
-                        >
-                          {tBot('getFreeEstimate')}
-                        </button>
-                        {onOpenSidebar && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              markProBotWelcomeSeen();
-                              onOpenSidebar();
-                              onWelcomeChoiceMade?.();
-                            }}
-                            className="probot-sky-btn md:hidden px-4 py-2.5 rounded-lg bg-white border-2 border-black text-sm font-medium text-black hover:bg-gray-50 transition-colors cursor-pointer"
-                          >
-                            {tBot('chatWithAPro')}
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                  )}
+                  <ProBotWelcomeGreeting
+                    isContractor={isContractor}
+                    showAdminInitialWelcome={showAdminInitialWelcome}
+                    welcomeShowStaticImage={welcomeShowStaticImage}
+                    welcomeGifStep={welcomeGifStep}
+                    hiText={hiText}
+                    hiTypedLength={hiTypedLength}
+                    howDoYouWantToStartText={howDoYouWantToStartText}
+                    whereStartTypedLength={whereStartTypedLength}
+                  />
+                  <ProBotWelcomeChoices
+                    isContractor={isContractor}
+                    isAuthenticated={isAuthenticated}
+                    showAdminInitialWelcome={showAdminInitialWelcome}
+                    onCrmView={chooseWelcomeCrmView}
+                    onChoose={chooseWelcomeFlow}
+                    onChatWithPro={chatWithProFromWelcome}
+                  />
                   {!showProBotWizardFlow && !showAdminInitialWelcome && (
                     <div className="w-full max-w-[960px] mx-auto shrink-0 md:mb-[50px]">
                       <ChatCamFrame>
@@ -2107,29 +1916,7 @@ export default function ProBotChatArea({
                         onSubmit={handleSubmit}
                         className="w-full rounded-2xl border-2 border-black bg-gray-50/80 hover:bg-gray-50 focus-within:bg-white focus-within:ring-2 focus-within:ring-black/10 transition-all py-1.5 pl-1.5 pr-1.5"
                       >
-                        <ChatInputBar
-                          attachments={pendingAttachmentsView}
-                          wrapperClassName="flex items-center gap-0 w-full"
-                          replyPreview={replyPreview}
-                            onCancelReply={() => setReplyTarget(null)}
-                            onRecorderError={setError}
-                            onSendVoice={handleSendVoice}
-                            value={inputValue}
-                          onChange={(e) => setInputValue(e.target.value)}
-                          placeholder={isAdminView ? t('replyToCustomer') : t('messagePlaceholder')}
-                          disabled={sending}
-                          maxLength={2000}
-                          inputRef={messageInputRef}
-                          fileInputRef={fileInputRef}
-                          onFileSelect={handleFileSelect}
-                          attachMenuOpen={attachMenuOpen}
-                          setAttachMenuOpen={setAttachMenuOpen}
-                          attachDisabled={uploadingAttach || pendingAttachments.length >= 10}
-                          sendDisabled={(!inputValue.trim() && pendingAttachments.length === 0) || sending}
-                          hasText={!!(inputValue.trim() || pendingAttachments.length > 0)}
-                          labels={chatInputLabels}
-                          crmActions={crmActions}
-                        />
+                        {renderInputBar(isAdminView ? t('replyToCustomer') : t('messagePlaceholder'))}
                       </form>
                       </ChatCamFrame>
                     </div>
@@ -2393,29 +2180,7 @@ export default function ProBotChatArea({
                       onSubmit={handleSubmit}
                       className="w-full rounded-2xl border-2 border-black bg-gray-50/80 py-1.5 pl-1.5 pr-1.5 transition-all hover:bg-gray-50 focus-within:bg-white focus-within:ring-2 focus-within:ring-black/10"
                     >
-                      <ChatInputBar
-                        attachments={pendingAttachmentsView}
-                        wrapperClassName="flex items-center gap-0 w-full"
-                        replyPreview={replyPreview}
-                        onCancelReply={() => setReplyTarget(null)}
-                        onRecorderError={setError}
-                        onSendVoice={handleSendVoice}
-                        value={inputValue}
-                        onChange={(e) => setInputValue(e.target.value)}
-                        placeholder="Ask ProBot"
-                        disabled={sending}
-                        maxLength={2000}
-                        inputRef={messageInputRef}
-                        fileInputRef={fileInputRef}
-                        onFileSelect={handleFileSelect}
-                        attachMenuOpen={attachMenuOpen}
-                        setAttachMenuOpen={setAttachMenuOpen}
-                        attachDisabled={uploadingAttach || pendingAttachments.length >= 10}
-                        sendDisabled={(!inputValue.trim() && pendingAttachments.length === 0) || sending}
-                        hasText={!!(inputValue.trim() || pendingAttachments.length > 0)}
-                        labels={chatInputLabels}
-                        crmActions={crmActions}
-                      />
+                      {renderInputBar("Ask ProBot")}
                     </form>
                   </ChatCamFrame>
                 </div>
@@ -2452,29 +2217,7 @@ export default function ProBotChatArea({
                     onSubmit={handleSubmit}
                     className="w-full rounded-2xl border-2 border-black bg-white py-1.5 pl-1.5 pr-1.5 shadow-sm transition-all focus-within:ring-2 focus-within:ring-black/10"
                   >
-                    <ChatInputBar
-                      attachments={pendingAttachmentsView}
-                      wrapperClassName="flex items-center gap-0 w-full"
-                      replyPreview={replyPreview}
-                      onCancelReply={() => setReplyTarget(null)}
-                      onRecorderError={setError}
-                      onSendVoice={handleSendVoice}
-                      value={inputValue}
-                      onChange={(e) => setInputValue(e.target.value)}
-                      placeholder="Ask ProBot"
-                      disabled={sending}
-                      maxLength={2000}
-                      inputRef={messageInputRef}
-                      fileInputRef={fileInputRef}
-                      onFileSelect={handleFileSelect}
-                      attachMenuOpen={attachMenuOpen}
-                      setAttachMenuOpen={setAttachMenuOpen}
-                      attachDisabled={uploadingAttach || pendingAttachments.length >= 10}
-                      sendDisabled={(!inputValue.trim() && pendingAttachments.length === 0) || sending}
-                      hasText={!!(inputValue.trim() || pendingAttachments.length > 0)}
-                      labels={chatInputLabels}
-                      crmActions={crmActions}
-                    />
+                    {renderInputBar("Ask ProBot")}
                   </form>
                 </ChatCamFrame>
               </ProBotStart>
@@ -2505,29 +2248,7 @@ export default function ProBotChatArea({
                     onSubmit={handleSubmit}
                     className="w-full rounded-2xl border-2 border-black bg-gray-50/80 hover:bg-gray-50 focus-within:bg-white focus-within:ring-2 focus-within:ring-black/10 transition-all py-1.5 pl-1.5 pr-1.5"
                   >
-                    <ChatInputBar
-                      attachments={pendingAttachmentsView}
-                        wrapperClassName="flex items-center gap-0 w-full"
-                        replyPreview={replyPreview}
-                            onCancelReply={() => setReplyTarget(null)}
-                            onRecorderError={setError}
-                            onSendVoice={handleSendVoice}
-                            value={inputValue}
-                        onChange={(e) => setInputValue(e.target.value)}
-                        placeholder={t('messagePlaceholder')}
-                        disabled={sending}
-                        maxLength={2000}
-                        inputRef={messageInputRef}
-                        fileInputRef={fileInputRef}
-                        onFileSelect={handleFileSelect}
-                        attachMenuOpen={attachMenuOpen}
-                        setAttachMenuOpen={setAttachMenuOpen}
-                        attachDisabled={uploadingAttach || pendingAttachments.length >= 10}
-                        sendDisabled={(!inputValue.trim() && pendingAttachments.length === 0) || sending}
-                        hasText={!!(inputValue.trim() || pendingAttachments.length > 0)}
-                        labels={chatInputLabels}
-                        crmActions={crmActions}
-                      />
+                    {renderInputBar(t('messagePlaceholder'))}
                   </form>
                   </ChatCamFrame>
                 </div>
@@ -2637,57 +2358,14 @@ export default function ProBotChatArea({
                     });
                   }}
                 />
-                <Modal
+                <SharePlacePicker
                   isOpen={placePickerOpen}
                   onClose={() => setPlacePickerOpen(false)}
-                  title={t('sharePlaceTitle')}
-                  showHeader
-                  maxWidth="md"
-                  contentClassName="max-h-[70vh] overflow-y-auto p-3"
-                >
-                  {myPlacesError ? (
-                    <p className="p-2 text-sm text-red-600">{myPlacesError}</p>
-                  ) : myPlaces === null ? (
-                    <div className="flex justify-center p-6">
-                      <Loader2 className="h-6 w-6 animate-spin text-gray-400" aria-label={t('sharePlaceLoading')} />
-                    </div>
-                  ) : myPlaces.length === 0 ? (
-                    <div className="p-3 text-center">
-                      <p className="text-sm text-gray-600">{t('sharePlaceEmpty')}</p>
-                      <Link
-                        href={`/${locale}/myplaces`}
-                        className="mt-3 inline-flex h-10 items-center justify-center rounded-lg bg-black px-4 text-sm font-medium text-white"
-                      >
-                        {t('sharePlaceAdd')}
-                      </Link>
-                    </div>
-                  ) : (
-                    <ul className="space-y-2">
-                      {myPlaces.map((place) => (
-                        <li key={place.id}>
-                          <button
-                            type="button"
-                            onClick={() => shareMyPlace(place)}
-                            disabled={sending}
-                            className="flex w-full items-center gap-3 rounded-lg border-2 border-black p-2 text-left hover:bg-gray-50 disabled:opacity-60"
-                          >
-                            <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-100">
-                              {place.photoUrl ? (
-                                <img src={place.photoUrl} alt="" className="h-full w-full object-cover" />
-                              ) : (
-                                <HomeIcon className="h-6 w-6 text-gray-400" aria-hidden />
-                              )}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-semibold text-gray-900">{place.name}</span>
-                              <span className="block truncate text-xs text-gray-500">{placeAddress(place)}</span>
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </Modal>
+                  places={myPlaces}
+                  error={myPlacesError}
+                  disabled={sending}
+                  onPick={shareMyPlace}
+                />
                 <Modal
                   isOpen={Boolean(bookingInvite)}
                   onClose={() => setBookingInvite(null)}
@@ -2780,29 +2458,7 @@ export default function ProBotChatArea({
               {/* Same centered column as the messages (ProBotMessageList). */}
               <ChatCamFrame className="w-full md:mx-auto md:max-w-3xl">
               <div className="w-full flex items-center gap-0 rounded-2xl border-2 border-black bg-gray-50/80 hover:bg-gray-50 focus-within:bg-white focus-within:ring-2 focus-within:ring-black/10 focus-within:ring-offset-0 transition-all py-1.5 pl-1.5 pr-1.5">
-                <ChatInputBar
-                  attachments={pendingAttachmentsView}
-                  wrapperClassName="flex items-center gap-0 w-full"
-                  replyPreview={replyPreview}
-                            onCancelReply={() => setReplyTarget(null)}
-                            onRecorderError={setError}
-                            onSendVoice={handleSendVoice}
-                            value={inputValue}
-                  onChange={(e) => setInputValue(e.target.value)}
-                  placeholder={isAdminView ? t('replyToCustomer') : t('messagePlaceholder')}
-                  disabled={sending}
-                  maxLength={2000}
-                  inputRef={messageInputRef}
-                  fileInputRef={fileInputRef}
-                  onFileSelect={handleFileSelect}
-                  attachMenuOpen={attachMenuOpen}
-                  setAttachMenuOpen={setAttachMenuOpen}
-                  attachDisabled={uploadingAttach || pendingAttachments.length >= 10}
-                  sendDisabled={(!inputValue.trim() && pendingAttachments.length === 0) || sending}
-                  hasText={!!(inputValue.trim() || pendingAttachments.length > 0)}
-                  labels={chatInputLabels}
-                  crmActions={crmActions}
-                />
+                {renderInputBar(isAdminView ? t('replyToCustomer') : t('messagePlaceholder'))}
               </div>
               </ChatCamFrame>
             </form>
