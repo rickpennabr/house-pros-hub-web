@@ -51,9 +51,18 @@ async function runRecurring(
     .limit(100);
   if (error || !due) return created;
 
+  // A run date more than a week old was missed (the job was not scheduled, or was down): move past it
+  // without creating or emailing the invoice, so customers never get a burst of old invoices at once.
+  const staleBefore = new Date(Date.parse(`${today}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
+
   for (const schedule of due) {
     let cursor = schedule.next_run_date;
     let steps = 0;
+    while (cursor < staleBefore && steps < 400) {
+      cursor = nextRecurringDate(cursor, schedule.frequency as RecurringFrequency);
+      steps += 1;
+    }
+    steps = 0;
     while (cursor <= today && steps < 12) {
       if (schedule.end_date && cursor > schedule.end_date) break;
       const invoiceNumber = await getNextInvoiceNumber(supabase, schedule.owner_id);
