@@ -1,7 +1,6 @@
 /** Estimate emails: the request confirmation, the estimate to review, and the approved notices. Server only. */
 import { EstimateSchema } from '@/lib/schemas/estimate';
-import { brandedEmail, emailMoneyText, hubEmailBrand, type EmailBrand } from '@/lib/email/branded-layout';
-import { escapeHtml, getFooterContactCta } from './shared';
+import { brandedEmail, emailMoneyText, escapeEmail, hubEmailBrand, type EmailBrand } from '@/lib/email/branded-layout';
 
 export interface EmailTranslations {
   subject: string;
@@ -74,7 +73,7 @@ function formatValue(value: string | boolean | undefined | null, translations: E
 function estimateSourceLabel(estimate: EstimateEmailData, translations: EmailTranslations): string {
   if (estimate.source === 'quick_repair') return translations.admin.viaQuickRepair;
   if (estimate.agentAppName) {
-    return translations.admin.viaAgent.replace('%%APP%%', escapeHtml(estimate.agentAppName));
+    return translations.admin.viaAgent.replace('%%APP%%', estimate.agentAppName);
   }
   return translations.admin.viaWebsite;
 }
@@ -150,158 +149,61 @@ export function generateEstimateConfirmationEmail(
     ? estimate.trades.join(', ')
     : translations.noneSelected;
 
-  // Format images
-  const imagesHtml = estimate.projectImages && estimate.projectImages.length > 0
-    ? estimate.projectImages.map((url, index) => `
-        <div style="margin-bottom: 10px;">
-          <a href="${url}" style="color: #dc2626; text-decoration: underline;">Image ${index + 1}</a>
-        </div>
-      `).join('')
-    : `<p style="color: #666; margin: 0;">${translations.noImagesProvided}</p>`;
+  // Everything the visitor typed is escaped: this form is public.
+  const row = (label: string, value: string) =>
+    '<tr><td style="padding:10px 12px 10px 0;border-bottom:1px solid #e5e7eb;font-size:14px;color:#374151;width:40%;vertical-align:top;">' + escapeEmail(label) + '</td>' +
+    '<td style="padding:10px 0;border-bottom:1px solid #e5e7eb;font-size:14px;color:#111827;white-space:pre-line;">' + value + '</td></tr>';
+  const text = (value: string) => escapeEmail(value);
+  const section = (title: string, rows: string) =>
+    '<p style="margin:22px 0 4px 0;font-size:15px;font-weight:bold;color:#111827;">' + escapeEmail(title) + '</p>' +
+    '<table width="100%" cellpadding="0" cellspacing="0">' + rows + '</table>';
 
-  // Admin metadata
-  const adminMetadata = isAdmin ? `
-    <tr>
-      <td colspan="2" style="padding: 15px; background-color: #f9fafb; border-top: 2px solid #000;">
-        <h3 style="margin: 0 0 10px 0; font-size: 16px; font-weight: bold; color: #000;">${translations.admin.estimateId}</h3>
-        <p style="margin: 0 0 10px 0; color: #333;">${estimate.estimateId || 'N/A'}</p>
-        <h3 style="margin: 0 0 10px 0; font-size: 16px; font-weight: bold; color: #000;">${translations.admin.submittedAt}</h3>
-        <p style="margin: 0 0 10px 0; color: #333;">${estimate.submittedAt || 'N/A'}</p>
-        <h3 style="margin: 0 0 10px 0; font-size: 16px; font-weight: bold; color: #000;">${translations.admin.userId}</h3>
-        <p style="margin: 0 0 10px 0; color: #333;">${estimate.userId || translations.admin.anonymous}</p>
-        <h3 style="margin: 0 0 10px 0; font-size: 16px; font-weight: bold; color: #000;">${translations.admin.source}</h3>
-        <p style="margin: 0; color: #333;">${estimateSourceLabel(estimate, translations)}</p>
-      </td>
-    </tr>
-  ` : '';
+  const images = (estimate.projectImages ?? []).filter((url) => /^https?:\/\//i.test(url));
+  const imagesHtml = images.length
+    ? images.map((url, index) => '<a href="' + escapeEmail(url) + '" style="color:#dc2626;text-decoration:underline;">Image ' + (index + 1) + '</a>').join('<br>')
+    : '<span style="color:#6b7280;">' + escapeEmail(translations.noImagesProvided) + '</span>';
 
-  return `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${subject}</title>
-</head>
-<body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f5f5f5;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f5f5; padding: 20px;">
-    <tr>
-      <td align="center">
-        <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border: 2px solid #000000; border-radius: 8px; overflow: hidden;">
-          <!-- Header -->
-          <tr>
-            <td style="padding: 20px; background-color: #ffffff; border-bottom: 2px solid #000000; text-align: center;">
-              <img src="https://houseproshub.com/hph-logo-2.3.png" alt="House Pros Hub" height="56" style="display:block;margin:0 auto;max-height:56px;max-width:240px;" />
-            </td>
-          </tr>
-          
-          <!-- Content -->
-          <tr>
-            <td style="padding: 30px;">
-              <p style="margin: 0 0 20px 0; font-size: 16px; color: #333;">${translations.greeting},</p>
-              <p style="margin: 0 0 20px 0; font-size: 16px; color: #333;">${thankYou}</p>
-              ${!isAdmin && estimate.agentAppName ? `<p style="margin: 0 0 20px 0; font-size: 16px; color: #333;">${translations.agentNotice.replace('%%APP%%', escapeHtml(estimate.agentAppName))}</p>` : ''}
-              ${!isAdmin ? `<p style="margin: 0 0 20px 0; font-size: 16px; color: #333;">${translations.proWillContact}</p>
-              <p style="margin: 0 0 30px 0; font-size: 16px; color: #333;">${translations.copyBelow}</p>` : ''}
-              
-              <!-- Estimate Details Table -->
-              <table width="100%" cellpadding="0" cellspacing="0" style="border: 2px solid #000000; border-radius: 4px; overflow: hidden;">
-                <!-- Customer Information -->
-                <tr>
-                  <td colspan="2" style="padding: 15px; background-color: #000000; color: #ffffff;">
-                    <h2 style="margin: 0; font-size: 18px; font-weight: bold;">${translations.sections.customerInfo}</h2>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; width: 40%; font-weight: bold; color: #000;">Name:</td>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; color: #333;">${estimate.firstName} ${estimate.lastName}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; font-weight: bold; color: #000;">Email:</td>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; color: #333;">${estimate.email}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; font-weight: bold; color: #000;">Phone:</td>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; color: #333;">${estimate.phone}</td>
-                </tr>
-                
-                <!-- Project Address -->
-                <tr>
-                  <td colspan="2" style="padding: 15px; background-color: #f9fafb; border-top: 2px solid #000000;">
-                    <h2 style="margin: 0 0 10px 0; font-size: 18px; font-weight: bold; color: #000;">${translations.sections.projectAddress}</h2>
-                    <p style="margin: 0; color: #333;">${fullAddress}</p>
-                  </td>
-                </tr>
-                
-                <!-- Project Details -->
-                <tr>
-                  <td colspan="2" style="padding: 15px; background-color: #000000; color: #ffffff;">
-                    <h2 style="margin: 0; font-size: 18px; font-weight: bold;">${translations.sections.projectDetails}</h2>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; font-weight: bold; color: #000;">${translations.sections.projectType}:</td>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; color: #333;">${projectTypeDisplay}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; font-weight: bold; color: #000;">${translations.sections.trades}:</td>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; color: #333;">${tradesDisplay}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; font-weight: bold; color: #000;">${translations.sections.description}:</td>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; color: #333;">${estimate.projectDescription}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; font-weight: bold; color: #000;">${translations.sections.images}:</td>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; color: #333;">${imagesHtml}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; font-weight: bold; color: #000;">${translations.sections.budget}:</td>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; color: #333;">${budgetDisplay}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; font-weight: bold; color: #000;">${translations.sections.timeline}:</td>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; color: #333;">${timelineDisplay}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; font-weight: bold; color: #000;">${translations.sections.contactPreference}:</td>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; color: #333;">${contactDisplay}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; font-weight: bold; color: #000;">${translations.sections.hoaApproval}:</td>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; color: #333;">${formatValue(estimate.requiresHoaApproval, translations)}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; font-weight: bold; color: #000;">${translations.sections.wants3D}:</td>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; color: #333;">${formatValue(estimate.wants3D, translations)}</td>
-                </tr>
-                ${estimate.additionalNotes ? `
-                <tr>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; font-weight: bold; color: #000;">${translations.sections.additionalNotes}:</td>
-                  <td style="padding: 15px; border-bottom: 1px solid #e5e5e5; color: #333;">${estimate.additionalNotes}</td>
-                </tr>
-                ` : ''}
-                ${adminMetadata}
-              </table>
-            </td>
-          </tr>
-          
-          <!-- Footer -->
-          <tr>
-            <td style="padding: 20px; background-color: #f9fafb; border-top: 2px solid #000000; text-align: center;">
-              <p style="margin: 0 0 10px 0; font-size: 14px; color: #666;">${translations.footer.companyName}</p>
-              <p style="margin: 0 0 10px 0; font-size: 12px; color: #666;">${translations.footer.contactInfo}</p>
-              ${getFooterContactCta()}
-              <p style="margin: 0; font-size: 11px; color: #999;">${translations.footer.unsubscribe}</p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-  `.trim();
+  const customerRows =
+    row('Name', text(`${estimate.firstName} ${estimate.lastName}`)) +
+    row('Email', text(estimate.email)) +
+    row('Phone', text(estimate.phone));
+  const projectRows =
+    row(translations.sections.projectType, text(projectTypeDisplay)) +
+    row(translations.sections.trades, text(tradesDisplay)) +
+    row(translations.sections.description, text(estimate.projectDescription ?? '')) +
+    row(translations.sections.images, imagesHtml) +
+    row(translations.sections.budget, text(budgetDisplay)) +
+    row(translations.sections.timeline, text(timelineDisplay)) +
+    row(translations.sections.contactPreference, text(contactDisplay)) +
+    row(translations.sections.hoaApproval, text(formatValue(estimate.requiresHoaApproval, translations))) +
+    row(translations.sections.wants3D, text(formatValue(estimate.wants3D, translations))) +
+    (estimate.additionalNotes ? row(translations.sections.additionalNotes, text(estimate.additionalNotes)) : '');
+  const adminRows = isAdmin
+    ? row(translations.admin.estimateId, text(estimate.estimateId || 'N/A')) +
+      row(translations.admin.submittedAt, text(estimate.submittedAt || 'N/A')) +
+      row(translations.admin.userId, text(estimate.userId || translations.admin.anonymous)) +
+      row(translations.admin.source, text(estimateSourceLabel(estimate, translations)))
+    : '';
+
+  return brandedEmail({
+    brand: hubEmailBrand(),
+    heading: subject,
+    subheading: projectTypeDisplay || null,
+    preheader: thankYou,
+    paragraphs: [
+      `${translations.greeting},`,
+      thankYou,
+      !isAdmin && estimate.agentAppName ? translations.agentNotice.replace('%%APP%%', estimate.agentAppName) : null,
+      !isAdmin ? translations.proWillContact : null,
+      !isAdmin ? translations.copyBelow : null,
+    ],
+    bodyHtml:
+      section(translations.sections.customerInfo, customerRows) +
+      section(translations.sections.projectAddress, row(translations.sections.projectAddress, text(fullAddress))) +
+      section(translations.sections.projectDetails, projectRows) +
+      (adminRows ? section('Admin', adminRows) : ''),
+    finePrint: [translations.footer.contactInfo, translations.footer.unsubscribe].filter(Boolean).join(' '),
+  });
 }
 
 export interface EstimateReviewEmailData {

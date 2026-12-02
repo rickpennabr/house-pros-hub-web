@@ -1,4 +1,4 @@
-import { COMPANY_INFO } from '@/lib/constants/company';
+import { COMPANY_INFO, COMPANY_WHATSAPP_URL } from '@/lib/constants/company';
 import { PRODUCTION_SITE_URL } from '@/lib/utils/publicSiteUrl';
 
 /**
@@ -17,6 +17,8 @@ export interface EmailBrand {
   businessPhone?: string | null;
   businessWebsite?: string | null;
   footerText?: string | null;
+  /** A WhatsApp chat link, shown with the contact details. */
+  whatsappUrl?: string | null;
 }
 
 export interface BrandedEmailOptions {
@@ -79,6 +81,7 @@ export function hubEmailBrand(): EmailBrand {
     businessEmail: COMPANY_INFO.email.contact,
     businessPhone: COMPANY_INFO.phone || null,
     businessWebsite: PRODUCTION_SITE_URL.replace(/^https?:\/\//, ''),
+    whatsappUrl: COMPANY_WHATSAPP_URL || null,
   };
 }
 
@@ -140,6 +143,7 @@ export function brandedEmail(options: BrandedEmailOptions): string {
     brand.businessEmail?.trim() ? link('mailto:' + brand.businessEmail.trim(), brand.businessEmail.trim()) : '',
     brand.businessPhone?.trim() ? link('tel:' + brand.businessPhone.replace(/[^\d+]/g, ''), brand.businessPhone.trim()) : '',
     website ? link(websiteHref, website) : '',
+    brand.whatsappUrl?.trim() ? link(brand.whatsappUrl.trim(), 'WhatsApp') : '',
   ].filter(Boolean);
   const footer = brand.footerText?.trim()
     ? '<p style="margin:16px 0 0 0;font-size:12px;line-height:1.5;color:#6b7280;white-space:pre-line;">' + escapeEmail(brand.footerText.trim()) + '</p>'

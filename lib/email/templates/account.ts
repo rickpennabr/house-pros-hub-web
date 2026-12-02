@@ -1,6 +1,5 @@
 /** Account emails: welcome, set password, password reset and changed, and the admin new-signup notice. Server only. */
-import { COMPANY_INFO } from '@/lib/constants/company';
-import { getFooterContactCta } from './shared';
+import { brandedEmail, hubEmailBrand } from '@/lib/email/branded-layout';
 
 export interface WelcomeEmailTranslations {
   subject: string;
@@ -78,60 +77,18 @@ export function generateNewSignupAdminNotification(data: NewSignupAdminNotificat
               ? 'Handyman'
               : 'Business';
 
-  return `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title}</title>
-</head>
-<body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f5f5f5;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f5f5; padding: 20px;">
-    <tr>
-      <td align="center">
-        <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border: 2px solid #000000; border-radius: 8px; overflow: hidden;">
-          <tr>
-            <td style="padding: 20px; background-color: #ffffff; border-bottom: 2px solid #000000; text-align: center;">
-              <img src="https://houseproshub.com/hph-logo-2.3.png" alt="House Pros Hub" height="48" style="display:block;margin:0 auto 12px auto;max-height:48px;max-width:200px;" /><h1 style="margin: 0; font-size: 24px; font-weight: bold; color: #000000;">${title}</h1>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 24px 30px;">
-              <table width="100%" cellpadding="0" cellspacing="0" style="font-size: 15px; color: #333;">
-                <tr>
-                  <td style="padding: 8px 0;"><strong>Type:</strong></td>
-                  <td style="padding: 8px 0;">${typeLabel}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 8px 0;"><strong>Name:</strong></td>
-                  <td style="padding: 8px 0;">${data.name}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 8px 0;"><strong>Email:</strong></td>
-                  <td style="padding: 8px 0;">${data.email}</td>
-                </tr>
-                ${data.phone ? `
-                <tr>
-                  <td style="padding: 8px 0;"><strong>Phone:</strong></td>
-                  <td style="padding: 8px 0;">${data.phone}</td>
-                </tr>
-                ` : ''}
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 16px; background-color: #f9fafb; border-top: 2px solid #e5e7eb; text-align: center;">
-              <p style="margin: 0; font-size: 12px; color: #666;">House Pros Hub – Admin notification</p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-  `.trim();
+  return brandedEmail({
+    brand: hubEmailBrand(),
+    heading: title,
+    preheader: `${typeLabel}: ${data.name}`,
+    details: [
+      { label: 'Type', value: typeLabel },
+      { label: 'Name', value: data.name, strong: true },
+      { label: 'Email', value: data.email },
+      ...(data.phone ? [{ label: 'Phone', value: data.phone }] : []),
+    ],
+    finePrint: 'House Pros Hub – Admin notification',
+  });
 }
 
 /**
@@ -144,16 +101,13 @@ export function generateWelcomeEmail(
   // Determine welcome message and next steps based on user type
   let welcomeMessage: string;
   let nextStepsContent: string;
-  
+
   switch (userData.userType) {
     case 'customer':
       welcomeMessage = translations.customerWelcomeMessage;
       nextStepsContent = translations.customerNextSteps;
       break;
     case 'contractor':
-      welcomeMessage = translations.contractorWelcomeMessage;
-      nextStepsContent = translations.contractorNextSteps;
-      break;
     case 'realtor':
     case 'installer':
     case 'handyman':
@@ -169,74 +123,21 @@ export function generateWelcomeEmail(
       nextStepsContent = translations.customerNextSteps;
   }
 
-  return `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${translations.subject}</title>
-</head>
-<body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f5f5f5;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f5f5; padding: 20px;">
-    <tr>
-      <td align="center">
-        <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border: 2px solid #000000; border-radius: 8px; overflow: hidden;">
-          <!-- Header -->
-          <tr>
-            <td style="padding: 20px; background-color: #ffffff; border-bottom: 2px solid #000000; text-align: center;">
-              <img src="https://houseproshub.com/hph-logo-2.3.png" alt="House Pros Hub" height="56" style="display:block;margin:0 auto;max-height:56px;max-width:240px;" />
-            </td>
-          </tr>
-          
-          <!-- Content -->
-          <tr>
-            <td style="padding: 30px;">
-              <p style="margin: 0 0 20px 0; font-size: 16px; color: #333;">${translations.greeting} ${userData.firstName},</p>
-              <p style="margin: 0 0 20px 0; font-size: 16px; color: #333;">${welcomeMessage}</p>
-              
-              <!-- Next Steps Section -->
-              <div style="margin: 30px 0;">
-                <h2 style="margin: 0 0 15px 0; font-size: 18px; font-weight: bold; color: #000;">${translations.nextSteps}</h2>
-                <div style="padding: 20px; background-color: #f9fafb; border: 2px solid #000000; border-radius: 4px;">
-                  <div style="font-size: 16px; color: #333; line-height: 1.6;">
-                    ${nextStepsContent}
-                  </div>
-                </div>
-                ${translations.siteUrl ? `
-                <table cellpadding="0" cellspacing="0" style="margin: 20px 0 0 0;">
-                  <tr>
-                    <td style="border-radius: 8px; background-color: #000000; padding: 0;">
-                      <a href="${translations.siteUrl}/businesslist" style="display: inline-block; padding: 14px 28px; color: #ffffff; font-size: 16px; font-weight: bold; text-decoration: none;">GO SEE THE PROS</a>
-                    </td>
-                  </tr>
-                </table>
-                <div style="margin-top: 24px; padding: 20px; background-color: #f9fafb; border: 2px solid #000000; border-radius: 4px;">
-                  <div style="font-size: 16px; color: #333; line-height: 1.6;">
-                    ${nextStepsContent}
-                  </div>
-                </div>
-                ` : ''}
-              </div>
-            </td>
-          </tr>
-          
-          <!-- Footer -->
-          <tr>
-            <td style="padding: 20px; background-color: #f9fafb; border-top: 2px solid #000000; text-align: center;">
-              <p style="margin: 0 0 10px 0; font-size: 14px; color: #666;">${translations.footer.companyName}</p>
-              <p style="margin: 0 0 10px 0; font-size: 12px; color: #666;">${translations.footer.contactInfo}</p>
-              ${getFooterContactCta()}
-              <p style="margin: 0; font-size: 11px; color: #999;">${translations.footer.unsubscribe}</p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-  `.trim();
+  // The next-steps text comes from our own message files and is HTML (a short list).
+  const nextSteps = nextStepsContent
+    ? '<p style="margin:10px 0 10px 0;font-size:15px;font-weight:bold;color:#111827;">' + translations.nextSteps + '</p>' +
+      '<div style="padding:16px 18px;border:1px solid #e5e7eb;border-radius:8px;font-size:14px;line-height:1.55;color:#374151;">' + nextStepsContent + '</div>'
+    : '';
+
+  return brandedEmail({
+    brand: hubEmailBrand(),
+    heading: translations.subject,
+    preheader: welcomeMessage,
+    paragraphs: [`${translations.greeting} ${userData.firstName},`, welcomeMessage],
+    bodyHtml: nextSteps,
+    button: translations.siteUrl ? { label: 'GO SEE THE PROS', url: `${translations.siteUrl}/businesslist` } : null,
+    finePrint: [translations.footer.contactInfo, translations.footer.unsubscribe].filter(Boolean).join(' '),
+  });
 }
 
 /**
@@ -247,55 +148,14 @@ export function generateSetPasswordEmail(
   setPasswordLink: string,
   translations: SetPasswordEmailTranslations
 ): string {
-  return `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${translations.subject}</title>
-</head>
-<body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f5f5f5;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f5f5; padding: 20px;">
-    <tr>
-      <td align="center">
-        <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border: 2px solid #000000; border-radius: 8px; overflow: hidden;">
-          <!-- Header -->
-          <tr>
-            <td style="padding: 20px; background-color: #ffffff; border-bottom: 2px solid #000000; text-align: center;">
-              <img src="https://houseproshub.com/hph-logo-2.3.png" alt="House Pros Hub" height="56" style="display:block;margin:0 auto;max-height:56px;max-width:240px;" />
-            </td>
-          </tr>
-          <!-- Content -->
-          <tr>
-            <td style="padding: 30px;">
-              <p style="margin: 0 0 20px 0; font-size: 16px; color: #333;">${translations.greeting} ${firstName},</p>
-              <p style="margin: 0 0 20px 0; font-size: 16px; color: #333;">${translations.body}</p>
-              <table cellpadding="0" cellspacing="0" style="margin: 24px 0 0 0;">
-                <tr>
-                  <td style="border-radius: 8px; background-color: #000000; padding: 0;">
-                    <a href="${setPasswordLink}" style="display: inline-block; padding: 14px 28px; color: #ffffff; font-size: 16px; font-weight: bold; text-decoration: none;">${translations.cta}</a>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <!-- Footer -->
-          <tr>
-            <td style="padding: 20px; background-color: #f9fafb; border-top: 2px solid #000000; text-align: center;">
-              <p style="margin: 0 0 10px 0; font-size: 14px; color: #666;">${translations.footer.companyName}</p>
-              <p style="margin: 0 0 10px 0; font-size: 12px; color: #666;">${translations.footer.contactInfo}</p>
-              ${getFooterContactCta()}
-              <p style="margin: 0; font-size: 11px; color: #999;">${translations.footer.unsubscribe}</p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-  `.trim();
+  return brandedEmail({
+    brand: hubEmailBrand(),
+    heading: translations.subject.replace(/\s*[–-]\s*House Pros Hub$/, ''),
+    preheader: translations.body,
+    paragraphs: [`${translations.greeting} ${firstName},`, translations.body],
+    button: { label: translations.cta, url: setPasswordLink },
+    finePrint: [translations.footer.contactInfo, translations.footer.unsubscribe].filter(Boolean).join(' '),
+  });
 }
 
 export interface PasswordResetEmailData {
@@ -351,60 +211,14 @@ const passwordResetTranslations = {
  */
 export function generatePasswordResetEmail(data: PasswordResetEmailData): string {
   const t = passwordResetTranslations[data.language];
-  const greeting = t.greeting(data.userName);
-  return `
-<!DOCTYPE html>
-<html lang="${data.language}">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${t.title} - House Pros Hub</title>
-</head>
-<body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f5f5f5;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f5f5; padding: 20px;">
-    <tr>
-      <td align="center">
-        <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border: 2px solid #000000; border-radius: 8px; overflow: hidden;">
-          <tr>
-            <td style="padding: 20px; background-color: #ffffff; border-bottom: 2px solid #000000; text-align: center;">
-              <img src="https://houseproshub.com/hph-logo-2.3.png" alt="House Pros Hub" height="56" style="display:block;margin:0 auto;max-height:56px;max-width:240px;" />
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 30px;">
-              <p style="margin: 0 0 16px 0; font-size: 16px; color: #333;">${greeting}</p>
-              <p style="margin: 0 0 16px 0; font-size: 16px; color: #333;">${t.subtitle}</p>
-              <p style="margin: 0 0 20px 0; font-size: 16px; color: #333;">${t.instruction}</p>
-              <table cellpadding="0" cellspacing="0" style="margin: 24px 0 0 0;">
-                <tr>
-                  <td style="border-radius: 8px; background-color: #000000; padding: 0;">
-                    <a href="${data.resetLink}" style="display: inline-block; padding: 14px 28px; color: #ffffff; font-size: 16px; font-weight: bold; text-decoration: none;">${t.buttonText}</a>
-                  </td>
-                </tr>
-              </table>
-              <p style="margin: 20px 0 8px 0; font-size: 14px; color: #666;">${t.alternativeText}</p>
-              <p style="margin: 0 0 20px 0; font-size: 13px; color: #666; word-break: break-all;">${data.resetLink}</p>
-              <p style="margin: 0 0 20px 0; font-size: 13px; color: #666; font-style: italic;">${t.expiryNote}</p>
-              <div style="background-color: #f9fafb; border-left: 4px solid #000000; padding: 16px; margin: 20px 0 0 0;">
-                <p style="margin: 0 0 8px 0; font-size: 14px; font-weight: bold; color: #333;">${t.securityNote}</p>
-                <p style="margin: 0; font-size: 14px; color: #333;">${t.securityText}</p>
-              </div>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 20px; background-color: #f9fafb; border-top: 2px solid #000000; text-align: center;">
-              <p style="margin: 0 0 10px 0; font-size: 14px; color: #666;">House Pros Hub</p>
-              <p style="margin: 0 0 10px 0; font-size: 12px; color: #666;">${t.questions} <a href="mailto:${COMPANY_INFO.email.contact}" style="color: #000000;">${COMPANY_INFO.email.contact}</a></p>
-              ${getFooterContactCta()}
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-  `.trim();
+  return brandedEmail({
+    brand: hubEmailBrand(),
+    heading: t.title,
+    preheader: t.subtitle,
+    paragraphs: [t.greeting(data.userName), t.subtitle, t.instruction, `${t.securityNote} ${t.securityText}`],
+    button: { label: t.buttonText, url: data.resetLink },
+    finePrint: `${t.expiryNote} ${t.thankYou}`,
+  });
 }
 
 export interface PasswordChangedEmailData {
@@ -450,44 +264,11 @@ const passwordChangedTranslations = {
  */
 export function generatePasswordChangedEmail(data: PasswordChangedEmailData): string {
   const t = passwordChangedTranslations[data.language];
-  const greeting = t.greeting(data.userName);
-  const supportPhone = data.supportPhoneDisplay;
-  return `
-<!DOCTYPE html>
-<html lang="${data.language}">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${t.subject} - House Pros Hub</title>
-</head>
-<body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f5f5f5;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f5f5; padding: 20px;">
-    <tr>
-      <td align="center">
-        <table width="600" cellpadding="0" cellspacing="0" style="background-color: #ffffff; border: 2px solid #000000; border-radius: 8px; overflow: hidden;">
-          <tr>
-            <td style="padding: 20px; background-color: #ffffff; border-bottom: 2px solid #000000; text-align: center;">
-              <img src="https://houseproshub.com/hph-logo-2.3.png" alt="House Pros Hub" height="56" style="display:block;margin:0 auto;max-height:56px;max-width:240px;" />
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 30px;">
-              <p style="margin: 0 0 16px 0; font-size: 16px; color: #333;">${greeting}</p>
-              <p style="margin: 0 0 20px 0; font-size: 16px; color: #333;">${t.message}</p>
-              <p style="margin: 0 0 24px 0; font-size: 16px; color: #333;">${t.ifNotYou} <a href="tel:+1${supportPhone.replace(/\D/g, '')}" style="color: #000000; font-weight: bold;">${supportPhone}</a> ${t.forAssistance}</p>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 20px 24px; background-color: #f9fafb; border-top: 2px solid #e5e7eb; text-align: center;">
-              <p style="margin: 0 0 8px 0; font-size: 12px; color: #666;">${t.automatedDisclaimer}</p>
-              <p style="margin: 0; font-size: 12px; color: #999;">© ${new Date().getFullYear()} ${t.copyright}</p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>
-  `.trim();
+  return brandedEmail({
+    brand: hubEmailBrand(),
+    heading: t.subject,
+    preheader: t.message,
+    paragraphs: [t.greeting(data.userName), t.message, `${t.ifNotYou} ${data.supportPhoneDisplay} ${t.forAssistance}`],
+    finePrint: `${t.automatedDisclaimer} © ${new Date().getFullYear()} ${t.copyright}`,
+  });
 }
