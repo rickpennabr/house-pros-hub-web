@@ -14,7 +14,8 @@
     "analyze": "next build",
     "audit": "npm audit",
     "probot:check": "npx --yes tsx --test lib/chat/probot-eval.test.ts lib/agent/place-tools.test.ts",
-    "probot:eval": "npx --yes tsx scripts/probot-eval.ts"
+    "probot:eval": "npx --yes tsx scripts/probot-eval.ts",
+    "db:types": "node scripts/db-types.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

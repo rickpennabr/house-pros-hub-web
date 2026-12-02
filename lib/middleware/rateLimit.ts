@@ -98,11 +98,13 @@ async function consumeSharedLimit(
   maxRequests: number
 ): Promise<{ allowed: boolean; retryAfter: number } | null> {
   const supabase = createServiceRoleClient();
-  const { data, error } = await supabase.rpc('consume_rate_limit', {
+  const { data: raw, error } = await supabase.rpc('consume_rate_limit', {
     p_key: key,
     p_window_ms: windowMs,
     p_max: maxRequests,
   });
+  // The function returns a JSON object: { allowed, retry_after_seconds }.
+  const data = raw as { allowed?: unknown; retry_after_seconds?: unknown } | null;
   if (error || !data || typeof data.allowed !== 'boolean') {
     if (!sharedLimitWarned) {
       sharedLimitWarned = true;

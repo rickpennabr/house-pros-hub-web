@@ -585,7 +585,7 @@ async function handleCreateBusiness(request: AuthenticatedRequest) {
       phone: businessData.phone || undefined,
       mobilePhone: businessData.mobile_phone || undefined,
       links: normalizeLinks(businessData.links ?? links),
-      services: businessData.services ?? safeServices,
+      services: Array.isArray(businessData.services) ? (businessData.services as string[]) : safeServices,
       images:
         imageUrls.length > 0
           ? imageUrls

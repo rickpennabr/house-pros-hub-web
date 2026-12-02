@@ -81,7 +81,7 @@ export async function POST(_request: NextRequest, context: RouteContext) {
     .insert({
       job_id: id,
       installer_id: gate.user.id,
-      snapshot: resume as unknown as Json,
+      snapshot: resume as unknown as NonNullable<Json>,
     })
     .select('id')
     .single();

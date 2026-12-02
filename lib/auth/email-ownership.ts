@@ -116,7 +116,9 @@ export async function secureAfterGoogleSignIn(user: User, accessToken: string | 
     });
     const { error: sessionError } = await admin.rpc('revoke_other_sessions', {
       p_user_id: user.id,
-      p_keep_session_id: sessionIdFromAccessToken(accessToken) ?? undefined,
+      // NULL signs out every session. Leaving the argument out (undefined) made the call fail: the
+      // function takes two arguments, and the generated type cannot say this one may be NULL.
+      p_keep_session_id: sessionIdFromAccessToken(accessToken) ?? (null as unknown as string),
     });
     logger.warn('[email-ownership] Google proved the address: reset the unverified password and other sessions', {
       userId: user.id,

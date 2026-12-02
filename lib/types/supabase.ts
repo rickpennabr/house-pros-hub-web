@@ -1,10 +1,7 @@
 /**
- * Supabase Database Types
- * 
- * This file should be generated using Supabase CLI:
- * npx supabase gen types typescript --project-id <project-id> > lib/types/supabase.ts
- * 
- * For now, we'll define the types manually based on the database schema
+ * Supabase database types, generated from the live schema. Do not edit the Database type by hand:
+ * run `npm run db:types` after a migration (scripts/db-types.mjs). The narrowed columns, the two
+ * unions below and the short aliases at the end are kept by that script.
  */
 
 export type BillboardSlideKind = 'image' | 'video' | 'promotion';
@@ -26,4410 +23,7701 @@ export type Json =
   | boolean
   | null
   | { [key: string]: Json | undefined }
-  | Json[];
+  | Json[]
 
-export interface Database {
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.1"
+  }
   public: {
     Tables: {
-      ai_plant_corrections: {
+      activity_seen: {
         Row: {
-          id: string;
-          created_by: string | null;
-          photo_url: string;
-          wrong_common_name: string | null;
-          wrong_scientific_name: string | null;
-          correct_common_name: string;
-          correct_scientific_name: string | null;
-          notes: string | null;
-          active: boolean;
-          source_message_id: string | null;
-          created_at: string;
-          updated_at: string;
-        };
+          scope: string
+          seen_at: string
+          user_id: string
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          created_by?: string | null;
-          photo_url: string;
-          wrong_common_name?: string | null;
-          wrong_scientific_name?: string | null;
-          correct_common_name: string;
-          correct_scientific_name?: string | null;
-          notes?: string | null;
-          active?: boolean;
-          source_message_id?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
+          scope: string
+          seen_at?: string
+          user_id: string
+        }
         Update: {
-          id?: string;
-          created_by?: string | null;
-          photo_url?: string;
-          wrong_common_name?: string | null;
-          wrong_scientific_name?: string | null;
-          correct_common_name?: string;
-          correct_scientific_name?: string | null;
-          notes?: string | null;
-          active?: boolean;
-          source_message_id?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      profiles: {
-        Row: {
-          verified_email: string | null
-          email_verified_at: string | null
-          id: string;
-          first_name: string | null;
-          last_name: string | null;
-          phone: string | null;
-          phone_digits: string | null;
-          business_id: string | null;
-          company_role: string | null;
-          company_role_other: string | null;
-          user_picture: string | null;
-          referral: string | null;
-          referral_other: string | null;
-          preferred_locale: string | null;
-          account_setup_pending: boolean;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          verified_email?: string | null
-          email_verified_at?: string | null
-          id: string;
-          first_name?: string | null;
-          last_name?: string | null;
-          phone?: string | null;
-          business_id?: string | null;
-          company_role?: string | null;
-          company_role_other?: string | null;
-          user_picture?: string | null;
-          referral?: string | null;
-          referral_other?: string | null;
-          preferred_locale?: string | null;
-          account_setup_pending?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          verified_email?: string | null
-          email_verified_at?: string | null
-          id?: string;
-          first_name?: string | null;
-          last_name?: string | null;
-          phone?: string | null;
-          business_id?: string | null;
-          company_role?: string | null;
-          company_role_other?: string | null;
-          user_picture?: string | null;
-          referral?: string | null;
-          referral_other?: string | null;
-          preferred_locale?: string | null;
-          account_setup_pending?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "profiles_id_fkey";
-            columns: ["id"];
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "profiles_business_id_fkey";
-            columns: ["business_id"];
-            referencedRelation: "businesses";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      user_roles: {
-        Row: {
-          id: string;
-          user_id: string;
-          role: 'customer' | 'contractor' | 'realtor' | 'installer' | 'handyman';
-          is_active: boolean;
-          activated_at: string | null;
-          deactivated_at: string | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id: string;
-          role: 'customer' | 'contractor' | 'realtor' | 'installer' | 'handyman';
-          is_active?: boolean;
-          activated_at?: string | null;
-          deactivated_at?: string | null;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          user_id?: string;
-          role?: 'customer' | 'contractor' | 'realtor' | 'installer' | 'handyman';
-          is_active?: boolean;
-          activated_at?: string | null;
-          deactivated_at?: string | null;
-          created_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "user_roles_user_id_fkey";
-            columns: ["user_id"];
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      installer_profiles: {
-        Row: {
-          id: string;
-          user_id: string;
-          slug: string;
-          display_name: string;
-          photo_url: string | null;
-          phone: string | null;
-          email: string | null;
-          bio: string | null;
-          trades: string[];
-          service_area: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id: string;
-          slug: string;
-          display_name: string;
-          photo_url?: string | null;
-          phone?: string | null;
-          email?: string | null;
-          bio?: string | null;
-          trades?: string[];
-          service_area?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          user_id?: string;
-          slug?: string;
-          display_name?: string;
-          photo_url?: string | null;
-          phone?: string | null;
-          email?: string | null;
-          bio?: string | null;
-          trades?: string[];
-          service_area?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "installer_profiles_user_id_fkey";
-            columns: ["user_id"];
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      handyman_profiles: {
-        Row: {
-          id: string;
-          user_id: string;
-          slug: string;
-          display_name: string;
-          photo_url: string | null;
-          phone: string | null;
-          email: string | null;
-          bio: string | null;
-          trades: string[];
-          service_area: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id: string;
-          slug: string;
-          display_name: string;
-          photo_url?: string | null;
-          phone?: string | null;
-          email?: string | null;
-          bio?: string | null;
-          trades?: string[];
-          service_area?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          user_id?: string;
-          slug?: string;
-          display_name?: string;
-          photo_url?: string | null;
-          phone?: string | null;
-          email?: string | null;
-          bio?: string | null;
-          trades?: string[];
-          service_area?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "handyman_profiles_user_id_fkey";
-            columns: ["user_id"];
-            referencedRelation: "profiles";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      invitation_codes: {
-        Row: {
-          id: string;
-          role: 'contractor' | 'realtor' | 'installer' | 'handyman';
-          code: string;
-          created_at: string;
-          expires_at: string;
-          used_at: string | null;
-          used_by: string | null;
-        };
-        Insert: {
-          id?: string;
-          role: 'contractor' | 'realtor' | 'installer' | 'handyman';
-          code: string;
-          created_at?: string;
-          expires_at: string;
-          used_at?: string | null;
-          used_by?: string | null;
-        };
-        Update: {
-          id?: string;
-          role?: 'contractor' | 'realtor' | 'installer' | 'handyman';
-          code?: string;
-          created_at?: string;
-          expires_at?: string;
-          used_at?: string | null;
-          used_by?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "invitation_codes_used_by_fkey";
-            columns: ["used_by"];
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      business_services: {
-        Row: {
-          business_id: string;
-          service_name: string;
-        };
-        Insert: {
-          business_id: string;
-          service_name: string;
-        };
-        Update: {
-          business_id?: string;
-          service_name?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "business_services_business_id_fkey";
-            columns: ["business_id"];
-            referencedRelation: "businesses";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      admin_users: {
-        Row: { user_id: string };
-        Insert: { user_id: string };
-        Update: { user_id?: string };
-        Relationships: [
-          { foreignKeyName: "admin_users_user_id_fkey"; columns: ["user_id"]; referencedRelation: "users"; referencedColumns: ["id"] }
-        ];
-      };
-      admin_push_subscriptions: {
-        Row: {
-          id: string;
-          user_id: string;
-          endpoint: string;
-          p256dh: string;
-          auth: string;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id: string;
-          endpoint: string;
-          p256dh: string;
-          auth: string;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          user_id?: string;
-          endpoint?: string;
-          p256dh?: string;
-          auth?: string;
-          created_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "admin_push_subscriptions_user_id_fkey"; columns: ["user_id"]; referencedRelation: "users"; referencedColumns: ["id"] }
-        ];
-      };
-      business_push_subscriptions: {
-        Row: {
-          id: string;
-          user_id: string;
-          endpoint: string;
-          p256dh: string;
-          auth: string;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id: string;
-          endpoint: string;
-          p256dh: string;
-          auth: string;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          user_id?: string;
-          endpoint?: string;
-          p256dh?: string;
-          auth?: string;
-          created_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "business_push_subscriptions_user_id_fkey"; columns: ["user_id"]; referencedRelation: "users"; referencedColumns: ["id"] }
-        ];
-      };
-      visitor_push_subscriptions: {
-        Row: {
-          id: string;
-          conversation_id: string;
-          visitor_id: string;
-          endpoint: string;
-          p256dh: string;
-          auth: string;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          conversation_id: string;
-          visitor_id: string;
-          endpoint: string;
-          p256dh: string;
-          auth: string;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          conversation_id?: string;
-          visitor_id?: string;
-          endpoint?: string;
-          p256dh?: string;
-          auth?: string;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      lead_referrals: {
-        Row: {
-          id: string;
-          estimate_id: string;
-          business_id: string;
-          owner_id: string;
-          status: 'offered' | 'accepted' | 'declined' | 'cancelled' | 'expired';
-          message_id: string | null;
-          crm_customer_id: string | null;
-          assigned_by: string | null;
-          created_at: string;
-          expires_at: string;
-          responded_at: string | null;
-        };
-        Insert: {
-          id?: string;
-          estimate_id: string;
-          business_id: string;
-          owner_id: string;
-          status?: 'offered' | 'accepted' | 'declined' | 'cancelled' | 'expired';
-          message_id?: string | null;
-          crm_customer_id?: string | null;
-          assigned_by?: string | null;
-          created_at?: string;
-          expires_at?: string;
-          responded_at?: string | null;
-        };
-        Update: {
-          id?: string;
-          estimate_id?: string;
-          business_id?: string;
-          owner_id?: string;
-          status?: 'offered' | 'accepted' | 'declined' | 'cancelled' | 'expired';
-          message_id?: string | null;
-          crm_customer_id?: string | null;
-          assigned_by?: string | null;
-          created_at?: string;
-          expires_at?: string;
-          responded_at?: string | null;
-        };
-        Relationships: [];
-      };
-      hub_feed_events: {
-        Row: {
-          id: string;
-          kind: HubFeedKind;
-          occurred_at: string;
-          actor_name: string | null;
-          actor_avatar: string | null;
-          actor_user_id: string | null;
-          business_id: string | null;
-          target_name: string | null;
-          target_user_id: string | null;
-          city: string | null;
-          service_label: string | null;
-          event_date: string | null;
-          project_id: string | null;
-          photo_drive_file_ids: string[];
-          photo_day: number;
-          photo_day_no: number | null;
-          photo_single_day: boolean;
-          excerpt: string | null;
-          visibility: 'public' | 'pending' | 'hidden';
-          source_table: string;
-          source_id: string;
-          created_at: string;
-        };
-        /** Rows are written by database triggers only. */
-        Insert: {
-          visibility?: 'public' | 'pending' | 'hidden';
-        };
-        Update: {
-          visibility?: 'public' | 'pending' | 'hidden';
-        };
-        Relationships: [];
-      };
-      pro_billboard_slides: {
-        Row: {
-          id: string;
-          business_id: string;
-          kind: BillboardSlideKind;
-          media_url: string | null;
-          headline: string | null;
-          body: string | null;
-          badge: string | null;
-          cta_label: string | null;
-          cta_url: string | null;
-          sort_order: number;
-          is_active: boolean;
-          duration_seconds: number;
-          starts_on: string | null;
-          ends_on: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          business_id: string;
-          kind: BillboardSlideKind;
-          media_url?: string | null;
-          headline?: string | null;
-          body?: string | null;
-          badge?: string | null;
-          cta_label?: string | null;
-          cta_url?: string | null;
-          sort_order?: number;
-          is_active?: boolean;
-          duration_seconds?: number;
-          starts_on?: string | null;
-          ends_on?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          business_id?: string;
-          kind?: BillboardSlideKind;
-          media_url?: string | null;
-          headline?: string | null;
-          body?: string | null;
-          badge?: string | null;
-          cta_label?: string | null;
-          cta_url?: string | null;
-          sort_order?: number;
-          is_active?: boolean;
-          duration_seconds?: number;
-          starts_on?: string | null;
-          ends_on?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      probot_conversations: {
-        Row: {
-          id: string;
-          visitor_id: string;
-          created_at: string;
-          updated_at: string;
-          visitor_display_name: string | null;
-          user_id: string | null;
-          agent_paused_at: string | null;
-        };
-        Insert: {
-          id?: string;
-          visitor_id: string;
-          created_at?: string;
-          updated_at?: string;
-          visitor_display_name?: string | null;
-          user_id?: string | null;
-          agent_paused_at?: string | null;
-        };
-        Update: {
-          id?: string;
-          visitor_id?: string;
-          created_at?: string;
-          updated_at?: string;
-          visitor_display_name?: string | null;
-          user_id?: string | null;
-          agent_paused_at?: string | null;
-        };
-        Relationships: [];
-      };
-      probot_hub_reply_locks: {
-        Row: {
-          conversation_id: string;
-          locked_at: string;
-          expires_at: string;
-        };
-        Insert: {
-          conversation_id: string;
-          locked_at?: string;
-          expires_at: string;
-        };
-        Update: {
-          conversation_id?: string;
-          locked_at?: string;
-          expires_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "probot_hub_reply_locks_conversation_id_fkey";
-            columns: ["conversation_id"];
-            referencedRelation: "probot_conversations";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      stripe_connect_accounts: {
-        Row: { id: string; owner_id: string; business_id: string | null; stripe_account_id: string; charges_enabled: boolean; payouts_enabled: boolean; details_submitted: boolean; created_at: string; updated_at: string };
-        Insert: { id?: string; owner_id: string; business_id?: string | null; stripe_account_id: string; charges_enabled?: boolean; payouts_enabled?: boolean; details_submitted?: boolean; created_at?: string; updated_at?: string };
-        Update: { id?: string; owner_id?: string; business_id?: string | null; stripe_account_id?: string; charges_enabled?: boolean; payouts_enabled?: boolean; details_submitted?: boolean; created_at?: string; updated_at?: string };
-        Relationships: [];
-      };
-      probot_memories: {
-        Row: { id: string; user_id: string; profile_mode: string; fact: string; created_at: string };
-        Insert: { id?: string; user_id: string; profile_mode?: string; fact: string; created_at?: string };
-        Update: { id?: string; user_id?: string; profile_mode?: string; fact?: string; created_at?: string };
-        Relationships: [];
-      };
-      probot_chats: {
-        Row: { id: string; conversation_id: string; title: string | null; profile_key: string; created_at: string; updated_at: string };
-        Insert: { id?: string; conversation_id: string; title?: string | null; profile_key?: string; created_at?: string; updated_at?: string };
-        Update: { id?: string; conversation_id?: string; title?: string | null; profile_key?: string; created_at?: string; updated_at?: string };
-        Relationships: [];
-      };
-      probot_messages: {
-        Row: {
-          id: string;
-          conversation_id: string;
-          sender: 'visitor' | 'admin';
-          body: string;
-          created_at: string;
-          business_id: string | null;
-          chat_id: string | null;
-          read_at: string | null;
-          attachments: Json;
-          reply_to: Json | null;
-          reactions: Json;
-          admin_sent_as: string | null;
-          admin_user_id: string | null;
-          payload: Json | null;
-        };
-        Insert: {
-          id?: string;
-          conversation_id: string;
-          sender: 'visitor' | 'admin';
-          body: string;
-          created_at?: string;
-          business_id?: string | null;
-          chat_id?: string | null;
-          read_at?: string | null;
-          attachments?: Json;
-          reply_to?: Json | null;
-          reactions?: Json;
-          admin_sent_as?: string | null;
-          admin_user_id?: string | null;
-          payload?: Json | null;
-        };
-        Update: {
-          id?: string;
-          conversation_id?: string;
-          sender?: 'visitor' | 'admin';
-          body?: string;
-          created_at?: string;
-          business_id?: string | null;
-          chat_id?: string | null;
-          read_at?: string | null;
-          attachments?: Json;
-          reply_to?: Json | null;
-          reactions?: Json;
-          admin_sent_as?: string | null;
-          admin_user_id?: string | null;
-          payload?: Json | null;
-        };
-        Relationships: [
-          { foreignKeyName: "probot_messages_conversation_id_fkey"; columns: ["conversation_id"]; referencedRelation: "probot_conversations"; referencedColumns: ["id"] }
-        ];
-      };
-      probot_reply_traces: {
-        Row: {
-          id: string;
-          conversation_id: string;
-          provider: string;
-          model: string;
-          playbook_attached: boolean;
-          latency_ms: number;
-          outcome: 'model' | 'fallback';
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          conversation_id: string;
-          provider: string;
-          model: string;
-          playbook_attached: boolean;
-          latency_ms: number;
-          outcome: 'model' | 'fallback';
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          conversation_id?: string;
-          provider?: string;
-          model?: string;
-          playbook_attached?: boolean;
-          latency_ms?: number;
-          outcome?: 'model' | 'fallback';
-          created_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "probot_reply_traces_conversation_id_fkey"; columns: ["conversation_id"]; referencedRelation: "probot_conversations"; referencedColumns: ["id"] }
-        ];
-      };
-      probot_agent_steps: {
-        Row: {
-          id: string;
-          conversation_id: string;
-          message_id: string | null;
-          step_index: number;
-          tool_name: string;
-          status: 'ok' | 'needs_confirm' | 'confirmed' | 'failed' | 'fallback';
-          latency_ms: number;
-          input: Json | null;
-          output: Json | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          conversation_id: string;
-          message_id?: string | null;
-          step_index: number;
-          tool_name: string;
-          status: 'ok' | 'needs_confirm' | 'confirmed' | 'failed' | 'fallback';
-          latency_ms?: number;
-          input?: Json | null;
-          output?: Json | null;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          conversation_id?: string;
-          message_id?: string | null;
-          step_index?: number;
-          tool_name?: string;
-          status?: 'ok' | 'needs_confirm' | 'confirmed' | 'failed' | 'fallback';
-          latency_ms?: number;
-          input?: Json | null;
-          output?: Json | null;
-          created_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "probot_agent_steps_conversation_id_fkey"; columns: ["conversation_id"]; referencedRelation: "probot_conversations"; referencedColumns: ["id"] },
-          { foreignKeyName: "probot_agent_steps_message_id_fkey"; columns: ["message_id"]; referencedRelation: "probot_messages"; referencedColumns: ["id"] }
-        ];
-      };
-      chat_presence: {
-        Row: {
-          id: string;
-          key: string;
-          visitor_id: string | null;
-          user_id: string | null;
-          business_id: string | null;
-          last_seen_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          key: string;
-          visitor_id?: string | null;
-          user_id?: string | null;
-          business_id?: string | null;
-          last_seen_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          key?: string;
-          visitor_id?: string | null;
-          user_id?: string | null;
-          business_id?: string | null;
-          last_seen_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
+          scope?: string
+          seen_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       addresses: {
         Row: {
-          id: string;
-          user_id: string;
-          address_type: 'personal' | 'business';
-          street_address: string | null;
-          apartment: string | null;
-          city: string | null;
-          state: string | null;
-          zip_code: string | null;
-          gate_code: string | null;
-          address_note: string | null;
-          is_public: boolean;
-          is_verified: boolean;
-          created_at: string;
-          updated_at: string;
-        };
+          address_note: string | null
+          address_type: 'personal' | 'business'
+          apartment: string | null
+          city: string | null
+          created_at: string
+          gate_code: string | null
+          id: string
+          is_active: boolean | null
+          is_primary: boolean | null
+          is_public: boolean | null
+          is_verified: boolean | null
+          label: string | null
+          moved_out_date: string | null
+          state: string | null
+          street_address: string | null
+          updated_at: string
+          user_id: string
+          zip_code: string | null
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          user_id: string;
-          address_type: 'personal' | 'business';
-          street_address?: string | null;
-          apartment?: string | null;
-          city?: string | null;
-          state?: string | null;
-          zip_code?: string | null;
-          gate_code?: string | null;
-          address_note?: string | null;
-          is_public?: boolean;
-          is_verified?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
+          address_note?: string | null
+          address_type: 'personal' | 'business'
+          apartment?: string | null
+          city?: string | null
+          created_at?: string
+          gate_code?: string | null
+          id?: string
+          is_active?: boolean | null
+          is_primary?: boolean | null
+          is_public?: boolean | null
+          is_verified?: boolean | null
+          label?: string | null
+          moved_out_date?: string | null
+          state?: string | null
+          street_address?: string | null
+          updated_at?: string
+          user_id: string
+          zip_code?: string | null
+        }
         Update: {
-          id?: string;
-          user_id?: string;
-          address_type?: 'personal' | 'business';
-          street_address?: string | null;
-          apartment?: string | null;
-          city?: string | null;
-          state?: string | null;
-          zip_code?: string | null;
-          gate_code?: string | null;
-          address_note?: string | null;
-          is_public?: boolean;
-          is_verified?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "addresses_user_id_fkey";
-            columns: ["user_id"];
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      businesses: {
-        Row: {
-          id: string;
-          owner_id: string;
-          display_id: string;
-          business_name: string;
-          slug: string | null;
-          business_logo: string | null;
-          business_background: string | null;
-          business_background_position: string | null;
-          company_description: string | null;
-          owner_bio: string | null;
-          owner_experience: string | null;
-          owner_degrees: string | null;
-          owner_certifications: string | null;
-          owner_years_experience: number | null;
-          email: string | null;
-          phone: string | null;
-          mobile_phone: string | null;
-          business_address_id: string | null;
-          links: Json | null;
-          services: string[] | null;
-          images: Json | null;
-          tab_order: Json | null;
-          operating_hours: Json | null;
-          timezone: string;
-          is_active: boolean;
-          is_verified: boolean;
-          display_order: number | null;
-          show_calendar_on_procard: boolean;
-          appointment_slot_minutes: number;
-          primary_trade: string | null;
-          trades: string[];
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          display_id?: string;
-          business_name: string;
-          slug?: string | null;
-          business_logo?: string | null;
-          business_background?: string | null;
-          business_background_position?: string | null;
-          company_description?: string | null;
-          owner_bio?: string | null;
-          owner_experience?: string | null;
-          owner_degrees?: string | null;
-          owner_certifications?: string | null;
-          owner_years_experience?: number | null;
-          email?: string | null;
-          phone?: string | null;
-          mobile_phone?: string | null;
-          business_address_id?: string | null;
-          links?: Json | null;
-          services?: string[] | null;
-          images?: Json | null;
-          tab_order?: Json | null;
-          operating_hours?: Json | null;
-          timezone?: string;
-          is_active?: boolean;
-          is_verified?: boolean;
-          display_order?: number | null;
-          show_calendar_on_procard?: boolean;
-          appointment_slot_minutes?: number;
-          primary_trade?: string | null;
-          trades?: string[];
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          display_id?: string;
-          business_name?: string;
-          slug?: string | null;
-          business_logo?: string | null;
-          business_background?: string | null;
-          business_background_position?: string | null;
-          company_description?: string | null;
-          owner_bio?: string | null;
-          owner_experience?: string | null;
-          owner_degrees?: string | null;
-          owner_certifications?: string | null;
-          owner_years_experience?: number | null;
-          email?: string | null;
-          phone?: string | null;
-          mobile_phone?: string | null;
-          business_address_id?: string | null;
-          links?: Json | null;
-          services?: string[] | null;
-          images?: Json | null;
-          tab_order?: Json | null;
-          operating_hours?: Json | null;
-          timezone?: string;
-          is_active?: boolean;
-          is_verified?: boolean;
-          display_order?: number | null;
-          show_calendar_on_procard?: boolean;
-          appointment_slot_minutes?: number;
-          primary_trade?: string | null;
-          trades?: string[];
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "businesses_owner_id_fkey";
-            columns: ["owner_id"];
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "businesses_business_address_id_fkey";
-            columns: ["business_address_id"];
-            referencedRelation: "addresses";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      licenses: {
-        Row: {
-          id: string;
-          business_id: string;
-          license_number: string | null;
-          license_type: string;
-          license_name: string | null;
-          issued_date: string | null;
-          expiry_date: string | null;
-          issuing_authority: string | null;
-          is_active: boolean;
-          is_verified: boolean;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          business_id: string;
-          license_number: string | null;
-          license_type: string;
-          license_name?: string | null;
-          issued_date?: string | null;
-          expiry_date?: string | null;
-          issuing_authority?: string | null;
-          is_active?: boolean;
-          is_verified?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          business_id?: string;
-          license_number?: string | null;
-          license_type?: string;
-          license_name?: string | null;
-          issued_date?: string | null;
-          expiry_date?: string | null;
-          issuing_authority?: string | null;
-          is_active?: boolean;
-          is_verified?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "licenses_business_id_fkey";
-            columns: ["business_id"];
-            referencedRelation: "businesses";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      license_categories: {
-        Row: {
-          id: string;
-          code: string;
-          name: string;
-          description: string | null;
-          requires_contractor_license: boolean;
-          sort_order: number;
-          role: 'contractor' | 'realtor';
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          code: string;
-          name: string;
-          description?: string | null;
-          requires_contractor_license?: boolean;
-          sort_order?: number;
-          role?: 'contractor' | 'realtor';
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          code?: string;
-          name?: string;
-          description?: string | null;
-          requires_contractor_license?: boolean;
-          sort_order?: number;
-          role?: 'contractor' | 'realtor';
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      referral_options: {
-        Row: {
-          id: string;
-          label: string;
-          asks_for_name: boolean;
-          sort_order: number;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          label: string;
-          asks_for_name?: boolean;
-          sort_order?: number;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          label?: string;
-          asks_for_name?: boolean;
-          sort_order?: number;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      suppliers: {
-        Row: {
-          id: number;
-          name: string;
-          supplier_type: string;
-          materials: string[];
-          address: string;
-          phone: string;
-          website: string;
-          logo: string | null;
-          latitude: number | null;
-          longitude: number | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id: number;
-          name: string;
-          supplier_type: string;
-          materials?: string[];
-          address?: string;
-          phone?: string;
-          website?: string;
-          logo?: string | null;
-          latitude?: number | null;
-          longitude?: number | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: number;
-          name?: string;
-          supplier_type?: string;
-          materials?: string[];
-          address?: string;
-          phone?: string;
-          website?: string;
-          logo?: string | null;
-          latitude?: number | null;
-          longitude?: number | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      blog_posts: {
-        Row: {
-          id: string;
-          locale: 'en' | 'es' | 'pt';
-          slug: string;
-          title: string;
-          excerpt: string;
-          body: string;
-          category: 'hardscape' | 'landscape';
-          region: string;
-          cover_image_url: string | null;
-          published: boolean;
-          published_at: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          locale?: 'en' | 'es' | 'pt';
-          slug: string;
-          title: string;
-          excerpt?: string;
-          body?: string;
-          category: 'hardscape' | 'landscape';
-          region?: string;
-          cover_image_url?: string | null;
-          published?: boolean;
-          published_at?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          locale?: 'en' | 'es' | 'pt';
-          slug?: string;
-          title?: string;
-          excerpt?: string;
-          body?: string;
-          category?: 'hardscape' | 'landscape';
-          region?: string;
-          cover_image_url?: string | null;
-          published?: boolean;
-          published_at?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_jobs: {
-        Row: {
-          id: string;
-          owner_id: string;
-          business_id: string;
-          title: string;
-          description: string;
-          category: string;
-          employment_type: 'full_time' | 'part_time' | 'contract' | 'hourly';
-          workplace_type: 'on_site' | 'hybrid';
-          workplace_language: 'en' | 'es' | 'bilingual';
-          city: string;
-          state: string;
-          pay: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          business_id: string;
-          title: string;
-          description: string;
-          category: string;
-          employment_type: 'full_time' | 'part_time' | 'contract' | 'hourly';
-          workplace_type: 'on_site' | 'hybrid';
-          workplace_language: 'en' | 'es' | 'bilingual';
-          city: string;
-          state: string;
-          pay?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          business_id?: string;
-          title?: string;
-          description?: string;
-          category?: string;
-          employment_type?: 'full_time' | 'part_time' | 'contract' | 'hourly';
-          workplace_type?: 'on_site' | 'hybrid';
-          workplace_language?: 'en' | 'es' | 'bilingual';
-          city?: string;
-          state?: string;
-          pay?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'pro_jobs_business_id_fkey';
-            columns: ['business_id'];
-            referencedRelation: 'businesses';
-            referencedColumns: ['id'];
-          }
-        ];
-      };
-      pro_resumes: {
-        Row: {
-          id: string;
-          user_id: string;
-          full_name: string;
-          headline: string;
-          email: string;
-          phone: string;
-          city: string;
-          state: string;
-          summary: string;
-          skills: Json;
-          experience: Json;
-          education: Json;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id: string;
-          full_name?: string;
-          headline?: string;
-          email?: string;
-          phone?: string;
-          city?: string;
-          state?: string;
-          summary?: string;
-          skills?: Json;
-          experience?: Json;
-          education?: Json;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          user_id?: string;
-          full_name?: string;
-          headline?: string;
-          email?: string;
-          phone?: string;
-          city?: string;
-          state?: string;
-          summary?: string;
-          skills?: Json;
-          experience?: Json;
-          education?: Json;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_job_applications: {
-        Row: {
-          id: string;
-          job_id: string;
-          installer_id: string;
-          snapshot: Json;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          job_id: string;
-          installer_id: string;
-          snapshot: Json;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          job_id?: string;
-          installer_id?: string;
-          snapshot?: Json;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      site_settings: {
-        Row: {
-          key: string;
-          value: Json;
-          updated_at: string;
-        };
-        Insert: {
-          key: string;
-          value: Json;
-          updated_at?: string;
-        };
-        Update: {
-          key?: string;
-          value?: Json;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      password_reset_attempts: {
-        Row: {
-          id: string;
-          email: string;
-          ip_address: string | null;
-          attempted_at: string;
-        };
-        Insert: {
-          id?: string;
-          email: string;
-          ip_address?: string | null;
-          attempted_at?: string;
-        };
-        Update: {
-          id?: string;
-          email?: string;
-          ip_address?: string | null;
-          attempted_at?: string;
-        };
-        Relationships: [];
-      };
-      estimates: {
-        Row: {
-          id: string;
-          user_id: string | null;
-          first_name: string;
-          last_name: string;
-          email: string;
-          phone: string;
-          street_address: string;
-          city: string;
-          state: string;
-          zip_code: string;
-          apartment: string | null;
-          project_type: 'new_construction' | 'renovation' | 'repair' | 'remodel' | 'addition_extension' | 'maintenance' | 'other';
-          project_type_other: string | null;
-          requires_hoa_approval: boolean;
-          wants_3d: boolean;
-          trades: Json;
-          project_description: string;
-          project_images: Json | null;
-          budget_range: 'under_5k' | '5k_10k' | '10k_25k' | '25k_50k' | '50k_100k' | 'over_100k' | 'not_sure';
-          timeline: 'asap' | 'within_month' | '1_3_months' | '3_6_months' | '6_plus_months' | 'flexible';
-          preferred_contact_method: 'phone' | 'email' | 'text' | 'either';
-          additional_notes: string | null;
-          source: 'web' | 'agent' | 'quick_repair';
-          latitude: number | null;
-          longitude: number | null;
-          location_accuracy_m: number | null;
-          project_drive_file_ids: string[];
-          agent_app_id: string | null;
-          idempotency_key: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id?: string | null;
-          first_name: string;
-          last_name: string;
-          email: string;
-          phone: string;
-          street_address: string;
-          city: string;
-          state: string;
-          zip_code: string;
-          apartment?: string | null;
-          project_type: 'new_construction' | 'renovation' | 'repair' | 'remodel' | 'addition_extension' | 'maintenance' | 'other';
-          project_type_other?: string | null;
-          requires_hoa_approval?: boolean;
-          wants_3d?: boolean;
-          trades: Json;
-          project_description: string;
-          project_images?: Json | null;
-          budget_range: 'under_5k' | '5k_10k' | '10k_25k' | '25k_50k' | '50k_100k' | 'over_100k' | 'not_sure';
-          timeline: 'asap' | 'within_month' | '1_3_months' | '3_6_months' | '6_plus_months' | 'flexible';
-          preferred_contact_method: 'phone' | 'email' | 'text' | 'either';
-          additional_notes?: string | null;
-          source?: 'web' | 'agent' | 'quick_repair';
-          latitude?: number | null;
-          longitude?: number | null;
-          location_accuracy_m?: number | null;
-          project_drive_file_ids?: string[];
-          agent_app_id?: string | null;
-          idempotency_key?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          user_id?: string | null;
-          first_name?: string;
-          last_name?: string;
-          email?: string;
-          phone?: string;
-          street_address?: string;
-          city?: string;
-          state?: string;
-          zip_code?: string;
-          apartment?: string | null;
-          project_type?: 'new_construction' | 'renovation' | 'repair' | 'remodel' | 'addition_extension' | 'maintenance' | 'other';
-          project_type_other?: string | null;
-          requires_hoa_approval?: boolean;
-          wants_3d?: boolean;
-          trades?: Json;
-          project_description?: string;
-          project_images?: Json | null;
-          budget_range?: 'under_5k' | '5k_10k' | '10k_25k' | '25k_50k' | '50k_100k' | 'over_100k' | 'not_sure';
-          timeline?: 'asap' | 'within_month' | '1_3_months' | '3_6_months' | '6_plus_months' | 'flexible';
-          preferred_contact_method?: 'phone' | 'email' | 'text' | 'either';
-          additional_notes?: string | null;
-          source?: 'web' | 'agent' | 'quick_repair';
-          latitude?: number | null;
-          longitude?: number | null;
-          location_accuracy_m?: number | null;
-          project_drive_file_ids?: string[];
-          agent_app_id?: string | null;
-          idempotency_key?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "estimates_user_id_fkey";
-            columns: ["user_id"];
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      agent_apps: {
-        Row: {
-          id: string;
-          name: string;
-          key_prefix: string;
-          key_hash: string;
-          created_at: string;
-          revoked_at: string | null;
-        };
-        Insert: {
-          id?: string;
-          name: string;
-          key_prefix: string;
-          key_hash: string;
-          created_at?: string;
-          revoked_at?: string | null;
-        };
-        Update: {
-          id?: string;
-          name?: string;
-          key_prefix?: string;
-          key_hash?: string;
-          created_at?: string;
-          revoked_at?: string | null;
-        };
-        Relationships: [];
-      };
-      pro_crm_customers: {
-        Row: {
-          id: string;
-          owner_id: string;
-          display_id: string;
-          first_name: string;
-          last_name: string;
-          email: string | null;
-          phone: string | null;
-          street_address: string | null;
-          apartment: string | null;
-          city: string | null;
-          state: string | null;
-          zip_code: string | null;
-          note: string | null;
-          created_at: string;
-          updated_at: string;
-          title: string | null;
-          middle_name: string | null;
-          suffix: string | null;
-          company_name: string | null;
-          display_name: string | null;
-          billing_email: string | null;
-          w9_received_at: string | null;
-          tax_id_last4: string | null;
-          cc: string | null;
-          bcc: string | null;
-          mobile_number: string | null;
-          fax: string | null;
-          other: string | null;
-          website: string | null;
-          name_on_checks: string | null;
-          billing_address_street_1: string | null;
-          billing_address_street_2: string | null;
-          billing_address_city: string | null;
-          billing_address_state: string | null;
-          billing_address_zip_code: string | null;
-          billing_address_country: string | null;
-          shipping_same_as_billing: boolean;
-          shipping_address_street_1: string | null;
-          shipping_address_street_2: string | null;
-          shipping_address_city: string | null;
-          shipping_address_state: string | null;
-          shipping_address_zip_code: string | null;
-          shipping_address_country: string | null;
-          notes: string | null;
-          primary_payment_method: string | null;
-          payment_terms: string | null;
-          invoice_language: 'en' | 'es';
-          address_nickname: string | null;
-          opening_balance: number | null;
-          portal_user_id: string | null;
-          place_id: string | null;
-          places_imported_at: string | null;
-          portal_kind: 'house' | 'business' | 'building' | null;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          display_id?: string;
-          first_name: string;
-          last_name: string;
-          email?: string | null;
-          phone?: string | null;
-          street_address?: string | null;
-          apartment?: string | null;
-          city?: string | null;
-          state?: string | null;
-          zip_code?: string | null;
-          note?: string | null;
-          created_at?: string;
-          updated_at?: string;
-          title?: string | null;
-          middle_name?: string | null;
-          suffix?: string | null;
-          company_name?: string | null;
-          display_name?: string | null;
-          billing_email?: string | null;
-          w9_received_at?: string | null;
-          tax_id_last4?: string | null;
-          cc?: string | null;
-          bcc?: string | null;
-          mobile_number?: string | null;
-          fax?: string | null;
-          other?: string | null;
-          website?: string | null;
-          name_on_checks?: string | null;
-          billing_address_street_1?: string | null;
-          billing_address_street_2?: string | null;
-          billing_address_city?: string | null;
-          billing_address_state?: string | null;
-          billing_address_zip_code?: string | null;
-          billing_address_country?: string | null;
-          shipping_same_as_billing?: boolean;
-          shipping_address_street_1?: string | null;
-          shipping_address_street_2?: string | null;
-          shipping_address_city?: string | null;
-          shipping_address_state?: string | null;
-          shipping_address_zip_code?: string | null;
-          shipping_address_country?: string | null;
-          notes?: string | null;
-          primary_payment_method?: string | null;
-          payment_terms?: string | null;
-          invoice_language?: 'en' | 'es';
-          address_nickname?: string | null;
-          opening_balance?: number | null;
-          portal_user_id?: string | null;
-          place_id?: string | null;
-          places_imported_at?: string | null;
-          portal_kind?: 'house' | 'business' | 'building' | null;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          display_id?: string;
-          first_name?: string;
-          last_name?: string;
-          email?: string | null;
-          phone?: string | null;
-          street_address?: string | null;
-          apartment?: string | null;
-          city?: string | null;
-          state?: string | null;
-          zip_code?: string | null;
-          note?: string | null;
-          created_at?: string;
-          updated_at?: string;
-          title?: string | null;
-          middle_name?: string | null;
-          suffix?: string | null;
-          company_name?: string | null;
-          display_name?: string | null;
-          billing_email?: string | null;
-          w9_received_at?: string | null;
-          tax_id_last4?: string | null;
-          cc?: string | null;
-          bcc?: string | null;
-          mobile_number?: string | null;
-          fax?: string | null;
-          other?: string | null;
-          website?: string | null;
-          name_on_checks?: string | null;
-          billing_address_street_1?: string | null;
-          billing_address_street_2?: string | null;
-          billing_address_city?: string | null;
-          billing_address_state?: string | null;
-          billing_address_zip_code?: string | null;
-          billing_address_country?: string | null;
-          shipping_same_as_billing?: boolean;
-          shipping_address_street_1?: string | null;
-          shipping_address_street_2?: string | null;
-          shipping_address_city?: string | null;
-          shipping_address_state?: string | null;
-          shipping_address_zip_code?: string | null;
-          shipping_address_country?: string | null;
-          notes?: string | null;
-          primary_payment_method?: string | null;
-          payment_terms?: string | null;
-          invoice_language?: 'en' | 'es';
-          address_nickname?: string | null;
-          opening_balance?: number | null;
-          portal_user_id?: string | null;
-          place_id?: string | null;
-          places_imported_at?: string | null;
-          portal_kind?: 'house' | 'business' | 'building' | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "pro_crm_customers_owner_id_fkey";
-            columns: ["owner_id"];
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      pro_crm_roles: {
-        Row: {
-          id: string;
-          owner_id: string | null;
-          slug: string;
-          name: string;
-          can_invoice: boolean;
-          is_system: boolean;
-          sort_order: number;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id?: string | null;
-          slug: string;
-          name: string;
-          can_invoice?: boolean;
-          is_system?: boolean;
-          sort_order?: number;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string | null;
-          slug?: string;
-          name?: string;
-          can_invoice?: boolean;
-          is_system?: boolean;
-          sort_order?: number;
-          created_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "pro_crm_roles_owner_id_fkey"; columns: ["owner_id"]; referencedRelation: "users"; referencedColumns: ["id"] }
-        ];
-      };
-      pro_crm_contact_roles: {
-        Row: {
-          contact_id: string;
-          role_id: string;
-          created_at: string;
-        };
-        Insert: {
-          contact_id: string;
-          role_id: string;
-          created_at?: string;
-        };
-        Update: {
-          contact_id?: string;
-          role_id?: string;
-          created_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "pro_crm_contact_roles_contact_id_fkey"; columns: ["contact_id"]; referencedRelation: "pro_crm_customers"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_contact_roles_role_id_fkey"; columns: ["role_id"]; referencedRelation: "pro_crm_roles"; referencedColumns: ["id"] }
-        ];
-      };
-      customer_places: {
-        Row: {
-          id: string;
-          user_id: string | null;
-          owner_id: string | null;
-          kind: 'house' | 'business' | 'building';
-          name: string;
-          street: string | null;
-          city: string | null;
-          state: string | null;
-          zip_code: string | null;
-          photo_path: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id?: string | null;
-          owner_id?: string | null;
-          kind?: 'house' | 'business' | 'building';
-          name: string;
-          street?: string | null;
-          city?: string | null;
-          state?: string | null;
-          zip_code?: string | null;
-          photo_path?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          user_id?: string | null;
-          owner_id?: string | null;
-          kind?: 'house' | 'business' | 'building';
-          name?: string;
-          street?: string | null;
-          city?: string | null;
-          state?: string | null;
-          zip_code?: string | null;
-          photo_path?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      customer_place_events: {
-        Row: {
-          id: string;
-          place_id: string;
-          kind:
-            | 'place_entered'
-            | 'pro_linked'
-            | 'estimate_received'
-            | 'estimate_approved'
-            | 'estimate_declined'
-            | 'invoice_received'
-            | 'invoice_paid'
-            | 'document_received'
-            | 'project_shared'
-            | 'maintenance_started'
-            | 'maintenance_stopped'
-            | 'appointment_booked'
-            | 'appointment_cancelled'
-            | 'appointment_completed'
-            | 'appointment_rescheduled'
-            | 'place_updated'
-            | 'invoice_reminder'
-            | 'payment_received'
-            | 'project_completed'
-            | 'visit_completed'
-            | 'repair_requested';
-          occurred_at: string;
-          title: string;
-          detail: string | null;
-          pro_name: string | null;
-          owner_id: string | null;
-          customer_id: string | null;
-          estimate_id: string | null;
-          invoice_id: string | null;
-          document_id: string | null;
-          project_id: string | null;
-          booking_id: string | null;
-          task_id: string | null;
-          job_area: string | null;
-          amount_cents: number | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          place_id: string;
-          kind:
-            | 'place_entered'
-            | 'pro_linked'
-            | 'estimate_received'
-            | 'estimate_approved'
-            | 'estimate_declined'
-            | 'invoice_received'
-            | 'invoice_paid'
-            | 'document_received'
-            | 'project_shared'
-            | 'maintenance_started'
-            | 'maintenance_stopped'
-            | 'appointment_booked'
-            | 'appointment_cancelled'
-            | 'appointment_completed'
-            | 'appointment_rescheduled'
-            | 'place_updated'
-            | 'invoice_reminder'
-            | 'payment_received'
-            | 'project_completed'
-            | 'visit_completed'
-            | 'repair_requested';
-          occurred_at?: string;
-          title: string;
-          detail?: string | null;
-          pro_name?: string | null;
-          owner_id?: string | null;
-          customer_id?: string | null;
-          estimate_id?: string | null;
-          invoice_id?: string | null;
-          document_id?: string | null;
-          project_id?: string | null;
-          booking_id?: string | null;
-          task_id?: string | null;
-          job_area?: string | null;
-          amount_cents?: number | null;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          place_id?: string;
-          kind?:
-            | 'place_entered'
-            | 'pro_linked'
-            | 'estimate_received'
-            | 'estimate_approved'
-            | 'estimate_declined'
-            | 'invoice_received'
-            | 'invoice_paid'
-            | 'document_received'
-            | 'project_shared'
-            | 'maintenance_started'
-            | 'maintenance_stopped'
-            | 'appointment_booked'
-            | 'appointment_cancelled'
-            | 'appointment_completed'
-            | 'appointment_rescheduled'
-            | 'place_updated'
-            | 'invoice_reminder'
-            | 'payment_received'
-            | 'project_completed'
-            | 'visit_completed'
-            | 'repair_requested';
-          occurred_at?: string;
-          title?: string;
-          detail?: string | null;
-          pro_name?: string | null;
-          owner_id?: string | null;
-          customer_id?: string | null;
-          estimate_id?: string | null;
-          invoice_id?: string | null;
-          document_id?: string | null;
-          project_id?: string | null;
-          booking_id?: string | null;
-          task_id?: string | null;
-          job_area?: string | null;
-          amount_cents?: number | null;
-          created_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'customer_place_events_place_id_fkey';
-            columns: ['place_id'];
-            referencedRelation: 'customer_places';
-            referencedColumns: ['id'];
-          }
-        ];
-      };
-      pro_crm_project_phases: {
-        Row: {
-          id: string;
-          project_id: string;
-          owner_id: string;
-          name: string;
-          sort_order: number;
-          status: 'planned' | 'in_progress' | 'done';
-          start_date: string | null;
-          end_date: string | null;
-          customer_note: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          project_id: string;
-          owner_id: string;
-          name: string;
-          sort_order?: number;
-          status?: 'planned' | 'in_progress' | 'done';
-          start_date?: string | null;
-          end_date?: string | null;
-          customer_note?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          project_id?: string;
-          owner_id?: string;
-          name?: string;
-          sort_order?: number;
-          status?: 'planned' | 'in_progress' | 'done';
-          start_date?: string | null;
-          end_date?: string | null;
-          customer_note?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_crm_maintenance_plans: {
-        Row: {
-          id: string;
-          owner_id: string;
-          customer_id: string;
-          name: string;
-          summary: string | null;
-          frequency: 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly';
-          next_visit_date: string | null;
-          last_visit_date: string | null;
-          end_date: string | null;
-          is_active: boolean;
-          amount_cents: number | null;
-          source_estimate_id: string | null;
-          place_id: string | null;
-          scope_of_work: string | null;
-          access_notes: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          customer_id: string;
-          name: string;
-          summary?: string | null;
-          frequency: 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly';
-          next_visit_date?: string | null;
-          last_visit_date?: string | null;
-          end_date?: string | null;
-          is_active?: boolean;
-          amount_cents?: number | null;
-          source_estimate_id?: string | null;
-          place_id?: string | null;
-          scope_of_work?: string | null;
-          access_notes?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          customer_id?: string;
-          name?: string;
-          summary?: string | null;
-          frequency?: 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly';
-          next_visit_date?: string | null;
-          last_visit_date?: string | null;
-          end_date?: string | null;
-          is_active?: boolean;
-          amount_cents?: number | null;
-          source_estimate_id?: string | null;
-          place_id?: string | null;
-          scope_of_work?: string | null;
-          access_notes?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_crm_customer_places: {
-        Row: {
-          id: string;
-          owner_id: string;
-          customer_id: string;
-          place_id: string;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          customer_id: string;
-          place_id: string;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          customer_id?: string;
-          place_id?: string;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_crm_customer_documents: {
-        Row: {
-          id: string;
-          owner_id: string;
-          customer_id: string;
-          project_id: string | null;
-          maintenance_plan_id: string | null;
-          kind: 'contract' | 'project_pdf' | 'agreement' | 'other';
-          title: string;
-          file_name: string;
-          file_path: string;
-          file_size_bytes: number;
-          content_type: string;
-          visible_to_customer: boolean;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          customer_id: string;
-          project_id?: string | null;
-          maintenance_plan_id?: string | null;
-          kind: 'contract' | 'project_pdf' | 'agreement' | 'other';
-          title: string;
-          file_name: string;
-          file_path: string;
-          file_size_bytes: number;
-          content_type: string;
-          visible_to_customer?: boolean;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          customer_id?: string;
-          project_id?: string | null;
-          maintenance_plan_id?: string | null;
-          kind?: 'contract' | 'project_pdf' | 'agreement' | 'other';
-          title?: string;
-          file_name?: string;
-          file_path?: string;
-          file_size_bytes?: number;
-          content_type?: string;
-          visible_to_customer?: boolean;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_crm_customer_attachments: {
-        Row: {
-          id: string;
-          customer_id: string;
-          owner_id: string;
-          file_name: string;
-          storage_path: string;
-          file_size_bytes: number;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          customer_id: string;
-          owner_id: string;
-          file_name: string;
-          storage_path: string;
-          file_size_bytes: number;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          customer_id?: string;
-          owner_id?: string;
-          file_name?: string;
-          storage_path?: string;
-          file_size_bytes?: number;
-          created_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "pro_crm_customer_attachments_customer_id_fkey";
-            columns: ["customer_id"];
-            referencedRelation: "pro_crm_customers";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "pro_crm_customer_attachments_owner_id_fkey";
-            columns: ["owner_id"];
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      pro_crm_estimates: {
-        Row: {
-          id: string;
-          owner_id: string;
-          display_id: string;
-          customer_id: string;
-          place_id: string | null;
-          amount_cents: number;
-          discount_kind: "percent" | "amount" | null;
-          discount_value: number;
-          discount_cents: number;
-          deposit_cents: number;
-          line_items: Json | null;
-          status: 'draft' | 'sent' | 'accepted' | 'declined';
-          due_date: string | null;
-          note: string | null;
-          job_area: string | null;
-          source: string | null;
-          agreement_kind:
-            | 'project'
-            | 'maintenance'
-            | 'repair'
-            | 'renovation'
-            | 'remodel'
-            | 'addition'
-            | 'other';
-          maintenance_frequency:
-            | 'weekly'
-            | 'biweekly'
-            | 'monthly'
-            | 'quarterly'
-            | 'yearly'
-            | null;
-          signed_at: string | null;
-          signer_name: string | null;
-          signature_data: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          display_id?: string;
-          customer_id: string;
-          place_id?: string | null;
-          amount_cents?: number;
-          discount_kind?: "percent" | "amount" | null;
-          discount_value?: number;
-          discount_cents?: number;
-          deposit_cents?: number;
-          line_items?: Json | null;
-          status?: 'draft' | 'sent' | 'accepted' | 'declined';
-          due_date?: string | null;
-          note?: string | null;
-          job_area?: string | null;
-          source?: string | null;
-          agreement_kind?:
-            | 'project'
-            | 'maintenance'
-            | 'repair'
-            | 'renovation'
-            | 'remodel'
-            | 'addition'
-            | 'other';
-          maintenance_frequency?:
-            | 'weekly'
-            | 'biweekly'
-            | 'monthly'
-            | 'quarterly'
-            | 'yearly'
-            | null;
-          signed_at?: string | null;
-          signer_name?: string | null;
-          signature_data?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          display_id?: string;
-          customer_id?: string;
-          place_id?: string | null;
-          amount_cents?: number;
-          discount_kind?: "percent" | "amount" | null;
-          discount_value?: number;
-          discount_cents?: number;
-          deposit_cents?: number;
-          line_items?: Json | null;
-          status?: 'draft' | 'sent' | 'accepted' | 'declined';
-          due_date?: string | null;
-          note?: string | null;
-          job_area?: string | null;
-          source?: string | null;
-          agreement_kind?:
-            | 'project'
-            | 'maintenance'
-            | 'repair'
-            | 'renovation'
-            | 'remodel'
-            | 'addition'
-            | 'other';
-          maintenance_frequency?:
-            | 'weekly'
-            | 'biweekly'
-            | 'monthly'
-            | 'quarterly'
-            | 'yearly'
-            | null;
-          signed_at?: string | null;
-          signer_name?: string | null;
-          signature_data?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "pro_crm_estimates_owner_id_fkey"; columns: ["owner_id"]; referencedRelation: "users"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_estimates_customer_id_fkey"; columns: ["customer_id"]; referencedRelation: "pro_crm_customers"; referencedColumns: ["id"] }
-        ];
-      };
-      pro_crm_projects: {
-        Row: {
-          id: string;
-          owner_id: string;
-          display_id: string;
-          customer_id: string;
-          estimate_id: string | null;
-          name: string;
-          status: 'planned' | 'in_progress' | 'on_hold' | 'completed' | 'cancelled';
-          start_date: string | null;
-          end_date: string | null;
-          note: string | null;
-          shared: boolean;
-          place_id: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          display_id?: string;
-          customer_id: string;
-          estimate_id?: string | null;
-          name: string;
-          status?: 'planned' | 'in_progress' | 'on_hold' | 'completed' | 'cancelled';
-          start_date?: string | null;
-          end_date?: string | null;
-          note?: string | null;
-          shared?: boolean;
-          place_id?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          display_id?: string;
-          customer_id?: string;
-          estimate_id?: string | null;
-          name?: string;
-          status?: 'planned' | 'in_progress' | 'on_hold' | 'completed' | 'cancelled';
-          start_date?: string | null;
-          end_date?: string | null;
-          note?: string | null;
-          shared?: boolean;
-          place_id?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "pro_crm_projects_owner_id_fkey"; columns: ["owner_id"]; referencedRelation: "users"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_projects_customer_id_fkey"; columns: ["customer_id"]; referencedRelation: "pro_crm_customers"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_projects_estimate_id_fkey"; columns: ["estimate_id"]; referencedRelation: "pro_crm_estimates"; referencedColumns: ["id"] }
-        ];
-      };
-      pro_crm_expenses: {
-        Row: {
-          id: string;
-          owner_id: string;
-          project_id: string | null;
-          amount_cents: number;
-          category: string;
-          payment_method: string | null;
-          expense_date: string;
-          note: string | null;
-          description: string | null;
-          supplier_id: string | null;
-          po_number: string | null;
-          quantity: number | null;
-          unit: string | null;
-          requested_by: string | null;
-          ordered_by: string | null;
-          receipt_url: string | null;
-          billed_invoice_id: string | null;
-          billed_at: string | null;
-          vehicle_id: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          project_id?: string | null;
-          amount_cents?: number;
-          category?: string;
-          payment_method?: string | null;
-          expense_date?: string;
-          note?: string | null;
-          description?: string | null;
-          supplier_id?: string | null;
-          po_number?: string | null;
-          quantity?: number | null;
-          unit?: string | null;
-          requested_by?: string | null;
-          ordered_by?: string | null;
-          receipt_url?: string | null;
-          billed_invoice_id?: string | null;
-          billed_at?: string | null;
-          vehicle_id?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          project_id?: string | null;
-          amount_cents?: number;
-          category?: string;
-          payment_method?: string | null;
-          expense_date?: string;
-          note?: string | null;
-          description?: string | null;
-          supplier_id?: string | null;
-          po_number?: string | null;
-          quantity?: number | null;
-          unit?: string | null;
-          requested_by?: string | null;
-          ordered_by?: string | null;
-          receipt_url?: string | null;
-          billed_invoice_id?: string | null;
-          billed_at?: string | null;
-          vehicle_id?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "pro_crm_expenses_owner_id_fkey"; columns: ["owner_id"]; referencedRelation: "users"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_expenses_project_id_fkey"; columns: ["project_id"]; referencedRelation: "pro_crm_projects"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_expenses_supplier_id_fkey"; columns: ["supplier_id"]; referencedRelation: "pro_crm_customers"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_expenses_billed_invoice_id_fkey"; columns: ["billed_invoice_id"]; referencedRelation: "pro_crm_invoices"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_expenses_vehicle_id_fkey"; columns: ["vehicle_id"]; referencedRelation: "pro_crm_vehicles"; referencedColumns: ["id"] }
-        ];
-      };
-      pro_crm_vehicles: {
-        Row: {
-          id: string;
-          owner_id: string;
-          name: string;
-          mpg: number | null;
-          fuel_price_cents: number | null;
-          annual_miles: number | null;
-          average_trip_miles: number | null;
-          insurance_cents: number;
-          maintenance_cents: number;
-          registration_cents: number;
-          tires_cents: number;
-          depreciation_cents: number;
-          other_cents: number;
-          note: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          name: string;
-          mpg?: number | null;
-          fuel_price_cents?: number | null;
-          annual_miles?: number | null;
-          average_trip_miles?: number | null;
-          insurance_cents?: number;
-          maintenance_cents?: number;
-          registration_cents?: number;
-          tires_cents?: number;
-          depreciation_cents?: number;
-          other_cents?: number;
-          note?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          name?: string;
-          mpg?: number | null;
-          fuel_price_cents?: number | null;
-          annual_miles?: number | null;
-          average_trip_miles?: number | null;
-          insurance_cents?: number;
-          maintenance_cents?: number;
-          registration_cents?: number;
-          tires_cents?: number;
-          depreciation_cents?: number;
-          other_cents?: number;
-          note?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "pro_crm_vehicles_owner_id_fkey"; columns: ["owner_id"]; referencedRelation: "users"; referencedColumns: ["id"] }
-        ];
-      };
-      pro_crm_mileage_trips: {
-        Row: {
-          id: string;
-          owner_id: string;
-          vehicle_id: string | null;
-          vehicle_name: string;
-          customer_id: string | null;
-          estimate_id: string | null;
-          project_id: string | null;
-          trip_date: string;
-          purpose: 'job' | 'estimate' | 'supply_run' | 'other';
-          origin_label: string | null;
-          destination_label: string | null;
-          miles: number;
-          cost_per_mile_cents: number;
-          amount_cents: number;
-          note: string | null;
-          expense_id: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          vehicle_id?: string | null;
-          vehicle_name: string;
-          customer_id?: string | null;
-          estimate_id?: string | null;
-          project_id?: string | null;
-          trip_date?: string;
-          purpose?: 'job' | 'estimate' | 'supply_run' | 'other';
-          origin_label?: string | null;
-          destination_label?: string | null;
-          miles: number;
-          cost_per_mile_cents: number;
-          amount_cents?: number;
-          note?: string | null;
-          expense_id?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          vehicle_id?: string | null;
-          vehicle_name?: string;
-          customer_id?: string | null;
-          estimate_id?: string | null;
-          project_id?: string | null;
-          trip_date?: string;
-          purpose?: 'job' | 'estimate' | 'supply_run' | 'other';
-          origin_label?: string | null;
-          destination_label?: string | null;
-          miles?: number;
-          cost_per_mile_cents?: number;
-          amount_cents?: number;
-          note?: string | null;
-          expense_id?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "pro_crm_mileage_trips_owner_id_fkey"; columns: ["owner_id"]; referencedRelation: "users"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_mileage_trips_vehicle_id_fkey"; columns: ["vehicle_id"]; referencedRelation: "pro_crm_vehicles"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_mileage_trips_customer_id_fkey"; columns: ["customer_id"]; referencedRelation: "pro_crm_customers"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_mileage_trips_estimate_id_fkey"; columns: ["estimate_id"]; referencedRelation: "pro_crm_estimates"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_mileage_trips_project_id_fkey"; columns: ["project_id"]; referencedRelation: "pro_crm_projects"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_mileage_trips_expense_id_fkey"; columns: ["expense_id"]; referencedRelation: "pro_crm_expenses"; referencedColumns: ["id"] }
-        ];
-      };
-      pro_invoice_settings: {
-        Row: {
-          owner_id: string;
-          default_business_id: string | null;
-          theme_color_hex: string;
-          invoice_prefix: string;
-          next_number: number;
-          company_tagline: string | null;
-          default_display_name_id: string | null;
-          logo_url: string | null;
-          default_payment_terms: string | null;
-          default_note: string | null;
-          footer_text: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          owner_id: string;
-          default_business_id?: string | null;
-          theme_color_hex?: string;
-          invoice_prefix?: string;
-          next_number?: number;
-          company_tagline?: string | null;
-          default_display_name_id?: string | null;
-          logo_url?: string | null;
-          default_payment_terms?: string | null;
-          default_note?: string | null;
-          footer_text?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          owner_id?: string;
-          default_business_id?: string | null;
-          theme_color_hex?: string;
-          invoice_prefix?: string;
-          next_number?: number;
-          company_tagline?: string | null;
-          default_display_name_id?: string | null;
-          logo_url?: string | null;
-          default_payment_terms?: string | null;
-          default_note?: string | null;
-          footer_text?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "pro_invoice_settings_owner_id_fkey"; columns: ["owner_id"]; referencedRelation: "users"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_invoice_settings_default_business_id_fkey"; columns: ["default_business_id"]; referencedRelation: "businesses"; referencedColumns: ["id"] }
-        ];
-      };
-      pro_crm_invoices: {
-        Row: {
-          id: string;
-          owner_id: string;
-          display_id: string;
-          customer_id: string;
-          place_id: string | null;
-          estimate_id: string | null;
-          business_id: string | null;
-          invoice_number: string;
-          amount_cents: number;
-          discount_kind: "percent" | "amount" | null;
-          discount_value: number;
-          discount_cents: number;
-          payment_applied_cents: number;
-          line_items: Json | null;
-          status: 'draft' | 'sent' | 'partial' | 'paid' | 'overdue' | 'cancelled';
-          invoice_date: string;
-          due_date: string | null;
-          payment_terms: string | null;
-          po_number: string | null;
-          note: string | null;
-          company_display: Json | null;
-          last_reminded_at: string | null;
-          due_soon_reminded_at: string | null;
-          recurring_invoice_id: string | null;
-          converted_from_estimate_at: string | null;
-          converted_from_estimate_by: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          display_id?: string;
-          customer_id: string;
-          place_id?: string | null;
-          estimate_id?: string | null;
-          business_id?: string | null;
-          invoice_number: string;
-          amount_cents?: number;
-          discount_kind?: "percent" | "amount" | null;
-          discount_value?: number;
-          discount_cents?: number;
-          payment_applied_cents?: number;
-          line_items?: Json | null;
-          status?: 'draft' | 'sent' | 'partial' | 'paid' | 'overdue' | 'cancelled';
-          invoice_date?: string;
-          due_date?: string | null;
-          payment_terms?: string | null;
-          po_number?: string | null;
-          note?: string | null;
-          company_display?: Json | null;
-          last_reminded_at?: string | null;
-          due_soon_reminded_at?: string | null;
-          recurring_invoice_id?: string | null;
-          converted_from_estimate_at?: string | null;
-          converted_from_estimate_by?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          display_id?: string;
-          customer_id?: string;
-          place_id?: string | null;
-          estimate_id?: string | null;
-          business_id?: string | null;
-          invoice_number?: string;
-          amount_cents?: number;
-          discount_kind?: "percent" | "amount" | null;
-          discount_value?: number;
-          discount_cents?: number;
-          payment_applied_cents?: number;
-          line_items?: Json | null;
-          status?: 'draft' | 'sent' | 'partial' | 'paid' | 'overdue' | 'cancelled';
-          invoice_date?: string;
-          due_date?: string | null;
-          payment_terms?: string | null;
-          po_number?: string | null;
-          note?: string | null;
-          company_display?: Json | null;
-          last_reminded_at?: string | null;
-          due_soon_reminded_at?: string | null;
-          recurring_invoice_id?: string | null;
-          converted_from_estimate_at?: string | null;
-          converted_from_estimate_by?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "pro_crm_invoices_owner_id_fkey"; columns: ["owner_id"]; referencedRelation: "users"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_invoices_customer_id_fkey"; columns: ["customer_id"]; referencedRelation: "pro_crm_customers"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_invoices_estimate_id_fkey"; columns: ["estimate_id"]; referencedRelation: "pro_crm_estimates"; referencedColumns: ["id"] },
-          { foreignKeyName: "pro_crm_invoices_business_id_fkey"; columns: ["business_id"]; referencedRelation: "businesses"; referencedColumns: ["id"] }
-        ];
-      };
-      pro_crm_invoice_payments: {
-        Row: {
-          id: string;
-          owner_id: string;
-          invoice_id: string;
-          amount_cents: number;
-          payment_date: string;
-          method: string;
-          reference: string | null;
-          note: string | null;
-          voided_at: string | null;
-          voided_by: string | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          invoice_id: string;
-          amount_cents: number;
-          payment_date?: string;
-          method?: string;
-          reference?: string | null;
-          note?: string | null;
-          voided_at?: string | null;
-          voided_by?: string | null;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          invoice_id?: string;
-          amount_cents?: number;
-          payment_date?: string;
-          method?: string;
-          reference?: string | null;
-          note?: string | null;
-          voided_at?: string | null;
-          voided_by?: string | null;
-          created_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "pro_crm_invoice_payments_invoice_id_fkey"; columns: ["invoice_id"]; referencedRelation: "pro_crm_invoices"; referencedColumns: ["id"] }
-        ];
-      };
-      pro_crm_document_events: {
-        Row: {
-          id: string;
-          owner_id: string;
-          invoice_id: string;
-          actor_id: string | null;
-          action: 'sent' | 'payment_recorded' | 'payment_voided' | 'cancelled' | 'reminded' | 'recurred';
-          payload: Json;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          invoice_id: string;
-          actor_id?: string | null;
-          action: 'sent' | 'payment_recorded' | 'payment_voided' | 'cancelled' | 'reminded' | 'recurred';
-          payload?: Json;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          invoice_id?: string;
-          actor_id?: string | null;
-          action?: 'sent' | 'payment_recorded' | 'payment_voided' | 'cancelled' | 'reminded' | 'recurred';
-          payload?: Json;
-          created_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "pro_crm_document_events_invoice_id_fkey"; columns: ["invoice_id"]; referencedRelation: "pro_crm_invoices"; referencedColumns: ["id"] }
-        ];
-      };
-      pro_crm_recurring_invoices: {
-        Row: {
-          id: string;
-          owner_id: string;
-          customer_id: string;
-          business_id: string | null;
-          frequency: 'weekly' | 'biweekly' | 'monthly' | 'yearly';
-          next_run_date: string;
-          end_date: string | null;
-          is_active: boolean;
-          amount_cents: number;
-          line_items: Json | null;
-          payment_terms: string | null;
-          note: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          customer_id: string;
-          business_id?: string | null;
-          frequency?: 'weekly' | 'biweekly' | 'monthly' | 'yearly';
-          next_run_date: string;
-          end_date?: string | null;
-          is_active?: boolean;
-          amount_cents?: number;
-          line_items?: Json | null;
-          payment_terms?: string | null;
-          note?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          customer_id?: string;
-          business_id?: string | null;
-          frequency?: 'weekly' | 'biweekly' | 'monthly' | 'yearly';
-          next_run_date?: string;
-          end_date?: string | null;
-          is_active?: boolean;
-          amount_cents?: number;
-          line_items?: Json | null;
-          payment_terms?: string | null;
-          note?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "pro_crm_recurring_invoices_customer_id_fkey"; columns: ["customer_id"]; referencedRelation: "pro_crm_customers"; referencedColumns: ["id"] }
-        ];
-      };
-      pro_invoice_view_tokens: {
-        Row: {
-          id: string;
-          invoice_id: string;
-          token: string;
-          expires_at: string;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          invoice_id: string;
-          token?: string;
-          expires_at?: string;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          invoice_id?: string;
-          token?: string;
-          expires_at?: string;
-          created_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "pro_invoice_view_tokens_invoice_id_fkey"; columns: ["invoice_id"]; referencedRelation: "pro_crm_invoices"; referencedColumns: ["id"] }
-        ];
-      };
-      pro_estimate_view_tokens: {
-        Row: {
-          id: string;
-          estimate_id: string;
-          token: string;
-          expires_at: string;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          estimate_id: string;
-          token?: string;
-          expires_at?: string;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          estimate_id?: string;
-          token?: string;
-          expires_at?: string;
-          created_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "pro_estimate_view_tokens_estimate_id_fkey"; columns: ["estimate_id"]; referencedRelation: "pro_crm_estimates"; referencedColumns: ["id"] }
-        ];
-      };
-      pro_crm_availability: {
-        Row: {
-          id: string;
-          owner_id: string;
-          type: 'available' | 'unavailable' | 'appointment';
-          start_at: string;
-          end_at: string;
-          note: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          type: 'available' | 'unavailable' | 'appointment';
-          start_at: string;
-          end_at: string;
-          note?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          type?: 'available' | 'unavailable' | 'appointment';
-          start_at?: string;
-          end_at?: string;
-          note?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          { foreignKeyName: "pro_crm_availability_owner_id_fkey"; columns: ["owner_id"]; referencedRelation: "users"; referencedColumns: ["id"] }
-        ];
-      };
-      csrf_tokens: {
-        Row: {
-          user_id: string;
-          token: string;
-          expires_at: string;
-          created_at: string;
-        };
-        Insert: {
-          user_id: string;
-          token: string;
-          expires_at: string;
-          created_at?: string;
-        };
-        Update: {
-          user_id?: string;
-          token?: string;
-          expires_at?: string;
-          created_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "csrf_tokens_user_id_fkey";
-            columns: ["user_id"];
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      incoming_emails: {
-        Row: {
-          id: string;
-          message_id: string | null;
-          from_email: string;
-          from_name: string | null;
-          to_email: string;
-          subject: string | null;
-          text_content: string | null;
-          html_content: string | null;
-          attachments: Json | null;
-          headers: Json | null;
-          status: 'new' | 'processing' | 'processed' | 'failed' | 'archived';
-          processed_at: string | null;
-          error_message: string | null;
-          user_id: string | null;
-          received_at: string;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          message_id?: string | null;
-          from_email: string;
-          from_name?: string | null;
-          to_email: string;
-          subject?: string | null;
-          text_content?: string | null;
-          html_content?: string | null;
-          attachments?: Json | null;
-          headers?: Json | null;
-          status?: 'new' | 'processing' | 'processed' | 'failed' | 'archived';
-          processed_at?: string | null;
-          error_message?: string | null;
-          user_id?: string | null;
-          received_at?: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          message_id?: string | null;
-          from_email?: string;
-          from_name?: string | null;
-          to_email?: string;
-          subject?: string | null;
-          text_content?: string | null;
-          html_content?: string | null;
-          attachments?: Json | null;
-          headers?: Json | null;
-          status?: 'new' | 'processing' | 'processed' | 'failed' | 'archived';
-          processed_at?: string | null;
-          error_message?: string | null;
-          user_id?: string | null;
-          received_at?: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "incoming_emails_user_id_fkey";
-            columns: ["user_id"];
-            referencedRelation: "users";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      admin_notification_read: {
-        Row: {
-          user_id: string;
-          read_at: string;
-        };
-        Insert: {
-          user_id: string;
-          read_at?: string;
-        };
-        Update: {
-          user_id?: string;
-          read_at?: string;
-        };
-        Relationships: [];
-      };
+          address_note?: string | null
+          address_type?: 'personal' | 'business'
+          apartment?: string | null
+          city?: string | null
+          created_at?: string
+          gate_code?: string | null
+          id?: string
+          is_active?: boolean | null
+          is_primary?: boolean | null
+          is_public?: boolean | null
+          is_verified?: boolean | null
+          label?: string | null
+          moved_out_date?: string | null
+          state?: string | null
+          street_address?: string | null
+          updated_at?: string
+          user_id?: string
+          zip_code?: string | null
+        }
+        Relationships: []
+      }
       admin_notification_events: {
         Row: {
-          id: string;
-          event_type: 'signup' | 'deletion' | 'estimate' | 'estimate_accepted' | 'booking' | 'incoming_email' | 'maintenance' | 'lead_accepted' | 'lead_declined' | 'lead_expired';
-          entity_type: 'customer' | 'contractor' | 'realtor' | 'installer' | 'handyman' | 'business' | 'estimate' | 'booking' | 'email';
-          entity_id: string;
-          display_name: string;
-          detail: string | null;
-          created_at: string;
-        };
+          created_at: string
+          detail: string | null
+          display_id: string
+          display_name: string
+          entity_id: string
+          entity_type: 'customer' | 'contractor' | 'realtor' | 'installer' | 'handyman' | 'business' | 'estimate' | 'booking' | 'email'
+          event_type: 'signup' | 'deletion' | 'estimate' | 'estimate_accepted' | 'booking' | 'incoming_email' | 'maintenance' | 'lead_accepted' | 'lead_declined' | 'lead_expired'
+          id: string
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          event_type: 'signup' | 'deletion' | 'estimate' | 'estimate_accepted' | 'booking' | 'incoming_email' | 'maintenance' | 'lead_accepted' | 'lead_declined' | 'lead_expired';
-          entity_type: 'customer' | 'contractor' | 'realtor' | 'installer' | 'handyman' | 'business' | 'estimate' | 'booking' | 'email';
-          entity_id: string;
-          display_name: string;
-          detail?: string | null;
-          created_at?: string;
-        };
+          created_at?: string
+          detail?: string | null
+          display_id?: string
+          display_name: string
+          entity_id: string
+          entity_type: 'customer' | 'contractor' | 'realtor' | 'installer' | 'handyman' | 'business' | 'estimate' | 'booking' | 'email'
+          event_type: 'signup' | 'deletion' | 'estimate' | 'estimate_accepted' | 'booking' | 'incoming_email' | 'maintenance' | 'lead_accepted' | 'lead_declined' | 'lead_expired'
+          id?: string
+        }
         Update: {
-          id?: string;
-          event_type?: 'signup' | 'deletion' | 'estimate' | 'estimate_accepted' | 'booking' | 'incoming_email' | 'maintenance' | 'lead_accepted' | 'lead_declined' | 'lead_expired';
-          entity_type?: 'customer' | 'contractor' | 'realtor' | 'installer' | 'handyman' | 'business' | 'estimate' | 'booking' | 'email';
-          entity_id?: string;
-          display_name?: string;
-          detail?: string | null;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_drive_folders: {
+          created_at?: string
+          detail?: string | null
+          display_id?: string
+          display_name?: string
+          entity_id?: string
+          entity_type?: 'customer' | 'contractor' | 'realtor' | 'installer' | 'handyman' | 'business' | 'estimate' | 'booking' | 'email'
+          event_type?: 'signup' | 'deletion' | 'estimate' | 'estimate_accepted' | 'booking' | 'incoming_email' | 'maintenance' | 'lead_accepted' | 'lead_declined' | 'lead_expired'
+          id?: string
+        }
+        Relationships: []
+      }
+      admin_notification_read: {
         Row: {
-          id: string;
-          owner_type: 'user' | 'business';
-          owner_id: string;
-          parent_id: string | null;
-          name: string;
-          created_by: string;
-          created_at: string;
-          updated_at: string;
-        };
+          read_at: string
+          user_id: string
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          owner_type: 'user' | 'business';
-          owner_id: string;
-          parent_id?: string | null;
-          name: string;
-          created_by: string;
-          created_at?: string;
-          updated_at?: string;
-        };
+          read_at?: string
+          user_id: string
+        }
         Update: {
-          id?: string;
-          owner_type?: 'user' | 'business';
-          owner_id?: string;
-          parent_id?: string | null;
-          name?: string;
-          created_by?: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_drive_files: {
+          read_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      admin_push_subscriptions: {
         Row: {
-          id: string;
-          owner_type: 'user' | 'business';
-          owner_id: string;
-          folder_id: string | null;
-          name: string;
-          mime_type: string;
-          size_bytes: number;
-          storage_path: string;
-          created_by: string;
-          created_at: string;
-          updated_at: string;
-        };
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          user_id: string
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          owner_type: 'user' | 'business';
-          owner_id: string;
-          folder_id?: string | null;
-          name: string;
-          mime_type: string;
-          size_bytes: number;
-          storage_path: string;
-          created_by: string;
-          created_at?: string;
-          updated_at?: string;
-        };
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          user_id: string
+        }
         Update: {
-          id?: string;
-          owner_type?: 'user' | 'business';
-          owner_id?: string;
-          folder_id?: string | null;
-          name?: string;
-          mime_type?: string;
-          size_bytes?: number;
-          storage_path?: string;
-          created_by?: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_trade_activations: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      admin_users: {
         Row: {
-          user_id: string;
-          trade: string;
-          activated_at: string;
-        };
+          user_id: string
+        }
+        ComputedFields: never
         Insert: {
-          user_id: string;
-          trade: string;
-          activated_at?: string;
-        };
+          user_id: string
+        }
         Update: {
-          user_id?: string;
-          trade?: string;
-          activated_at?: string;
-        };
-        Relationships: [];
-      };
-      trade_catalog_items: {
+          user_id?: string
+        }
+        Relationships: []
+      }
+      agent_apps: {
         Row: {
-          id: string;
-          trade: string;
-          kind: string;
-          name: string;
-          brand: string;
-          scientific_name: string | null;
-          category: string | null;
-          description: string | null;
-          image_url: string | null;
-          unit: string;
-          typical_price_cents: number | null;
-          specs: Json;
-          region: string;
-          also_trades: string[];
-          is_active: boolean;
-          sort_order: number;
-          created_at: string;
-          updated_at: string;
-        };
+          created_at: string
+          id: string
+          key_hash: string
+          key_prefix: string
+          name: string
+          revoked_at: string | null
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          trade: string;
-          kind: string;
-          name: string;
-          brand?: string;
-          scientific_name?: string | null;
-          category?: string | null;
-          description?: string | null;
-          image_url?: string | null;
-          unit?: string;
-          typical_price_cents?: number | null;
-          specs?: Json;
-          region?: string;
-          also_trades?: string[];
-          is_active?: boolean;
-          sort_order?: number;
-          created_at?: string;
-          updated_at?: string;
-        };
+          created_at?: string
+          id?: string
+          key_hash: string
+          key_prefix: string
+          name: string
+          revoked_at?: string | null
+        }
         Update: {
-          id?: string;
-          trade?: string;
-          kind?: string;
-          name?: string;
-          brand?: string;
-          scientific_name?: string | null;
-          category?: string | null;
-          description?: string | null;
-          image_url?: string | null;
-          unit?: string;
-          typical_price_cents?: number | null;
-          specs?: Json;
-          region?: string;
-          also_trades?: string[];
-          is_active?: boolean;
-          sort_order?: number;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      hub_plans: {
+          created_at?: string
+          id?: string
+          key_hash?: string
+          key_prefix?: string
+          name?: string
+          revoked_at?: string | null
+        }
+        Relationships: []
+      }
+      ai_plant_corrections: {
         Row: {
-          slug: string;
-          name: string;
-          tagline: string;
-          monthly_price_cents: number;
-          yearly_price_cents: number;
-          included_users: number | null;
-          extra_user_price_cents: number;
-          storage_gb: number;
-          protrades_limit: number | null;
-          trial_days: number;
-          features: string[];
-          highlight: boolean;
-          is_active: boolean;
-          sort_order: number;
-          stripe_product_id: string | null;
-          stripe_monthly_price_id: string | null;
-          stripe_yearly_price_id: string | null;
-          created_at: string;
-          updated_at: string;
-        };
+          active: boolean
+          correct_common_name: string
+          correct_scientific_name: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          photo_url: string
+          source_message_id: string | null
+          updated_at: string
+          wrong_common_name: string | null
+          wrong_scientific_name: string | null
+        }
+        ComputedFields: never
         Insert: {
-          slug: string;
-          name: string;
-          tagline?: string;
-          monthly_price_cents?: number;
-          yearly_price_cents?: number;
-          included_users?: number | null;
-          extra_user_price_cents?: number;
-          storage_gb?: number;
-          protrades_limit?: number | null;
-          trial_days?: number;
-          features?: string[];
-          highlight?: boolean;
-          is_active?: boolean;
-          sort_order?: number;
-          stripe_product_id?: string | null;
-          stripe_monthly_price_id?: string | null;
-          stripe_yearly_price_id?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
+          active?: boolean
+          correct_common_name: string
+          correct_scientific_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          photo_url: string
+          source_message_id?: string | null
+          updated_at?: string
+          wrong_common_name?: string | null
+          wrong_scientific_name?: string | null
+        }
         Update: {
-          slug?: string;
-          name?: string;
-          tagline?: string;
-          monthly_price_cents?: number;
-          yearly_price_cents?: number;
-          included_users?: number | null;
-          extra_user_price_cents?: number;
-          storage_gb?: number;
-          protrades_limit?: number | null;
-          trial_days?: number;
-          features?: string[];
-          highlight?: boolean;
-          is_active?: boolean;
-          sort_order?: number;
-          stripe_product_id?: string | null;
-          stripe_monthly_price_id?: string | null;
-          stripe_yearly_price_id?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      hub_subscriptions: {
+          active?: boolean
+          correct_common_name?: string
+          correct_scientific_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          photo_url?: string
+          source_message_id?: string | null
+          updated_at?: string
+          wrong_common_name?: string | null
+          wrong_scientific_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_plant_corrections_source_message_id_fkey"
+            columns: ["source_message_id"]
+            isOneToOne: false
+            referencedRelation: "probot_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      api_rate_limits: {
         Row: {
-          user_id: string;
-          stripe_customer_id: string | null;
-          stripe_subscription_id: string | null;
-          plan: string;
-          status: 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete';
-          billing_interval: 'month' | 'year' | null;
-          cancel_at_period_end: boolean;
-          comped: boolean;
-          comped_until: string | null;
-          admin_note: string | null;
-          current_period_end: string | null;
-          created_at: string;
-          updated_at: string;
-        };
+          bucket_key: string
+          request_count: number
+          reset_at: string
+        }
+        ComputedFields: never
         Insert: {
-          user_id: string;
-          stripe_customer_id?: string | null;
-          stripe_subscription_id?: string | null;
-          plan?: string;
-          status?: 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete';
-          billing_interval?: 'month' | 'year' | null;
-          cancel_at_period_end?: boolean;
-          comped?: boolean;
-          comped_until?: string | null;
-          admin_note?: string | null;
-          current_period_end?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
+          bucket_key: string
+          request_count: number
+          reset_at: string
+        }
         Update: {
-          user_id?: string;
-          stripe_customer_id?: string | null;
-          stripe_subscription_id?: string | null;
-          plan?: string;
-          status?: 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete';
-          billing_interval?: 'month' | 'year' | null;
-          cancel_at_period_end?: boolean;
-          comped?: boolean;
-          comped_until?: string | null;
-          admin_note?: string | null;
-          current_period_end?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_drive_billing: {
-        Row: {
-          user_id: string;
-          overage_enabled: boolean;
-          overage_stripe_subscription_id: string | null;
-          overage_stripe_item_id: string | null;
-          warned_at_80: string | null;
-          warned_at_100: string | null;
-          last_usage_reported_gb: number;
-          last_usage_reported_at: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          user_id: string;
-          overage_enabled?: boolean;
-          overage_stripe_subscription_id?: string | null;
-          overage_stripe_item_id?: string | null;
-          warned_at_80?: string | null;
-          warned_at_100?: string | null;
-          last_usage_reported_gb?: number;
-          last_usage_reported_at?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          user_id?: string;
-          overage_enabled?: boolean;
-          overage_stripe_subscription_id?: string | null;
-          overage_stripe_item_id?: string | null;
-          warned_at_80?: string | null;
-          warned_at_100?: string | null;
-          last_usage_reported_gb?: number;
-          last_usage_reported_at?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_jobsite_photos: {
-        Row: {
-          id: string;
-          project_id: string;
-          owner_id: string;
-          drive_file_id: string;
-          caption: string | null;
-          taken_at: string;
-          latitude: number | null;
-          longitude: number | null;
-          accuracy_m: number | null;
-          heading_deg: number | null;
-          tags: string[];
-          hidden: boolean;
-          is_cover: boolean;
-          trashed_at: string | null;
-          paired_photo_id: string | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          project_id: string;
-          owner_id: string;
-          drive_file_id: string;
-          caption?: string | null;
-          taken_at?: string;
-          latitude?: number | null;
-          longitude?: number | null;
-          accuracy_m?: number | null;
-          heading_deg?: number | null;
-          tags?: string[];
-          hidden?: boolean;
-          is_cover?: boolean;
-          trashed_at?: string | null;
-          paired_photo_id?: string | null;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          project_id?: string;
-          owner_id?: string;
-          drive_file_id?: string;
-          caption?: string | null;
-          taken_at?: string;
-          latitude?: number | null;
-          longitude?: number | null;
-          accuracy_m?: number | null;
-          heading_deg?: number | null;
-          tags?: string[];
-          hidden?: boolean;
-          is_cover?: boolean;
-          trashed_at?: string | null;
-          paired_photo_id?: string | null;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_jobsite_photo_comments: {
-        Row: {
-          id: string;
-          photo_id: string;
-          owner_id: string;
-          body: string;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          photo_id: string;
-          owner_id: string;
-          body: string;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          photo_id?: string;
-          owner_id?: string;
-          body?: string;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_jobsite_photo_tasks: {
-        Row: {
-          id: string;
-          photo_id: string;
-          owner_id: string;
-          title: string;
-          done: boolean;
-          assignee_contact_id: string | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          photo_id: string;
-          owner_id: string;
-          title: string;
-          done?: boolean;
-          assignee_contact_id?: string | null;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          photo_id?: string;
-          owner_id?: string;
-          title?: string;
-          done?: boolean;
-          assignee_contact_id?: string | null;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_crm_project_members: {
-        Row: {
-          project_id: string;
-          contact_id: string;
-          role_id: string;
-          created_at: string;
-        };
-        Insert: {
-          project_id: string;
-          contact_id: string;
-          role_id: string;
-          created_at?: string;
-        };
-        Update: {
-          project_id?: string;
-          contact_id?: string;
-          role_id?: string;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_products: {
-        Row: {
-          id: string;
-          name: string;
-          slug: string;
-          brand: string;
-          product_type: string;
-          description: string;
-          image_url: string | null;
-          published: boolean;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          name: string;
-          slug: string;
-          brand?: string;
-          product_type?: string;
-          description?: string;
-          image_url?: string | null;
-          published?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          name?: string;
-          slug?: string;
-          brand?: string;
-          product_type?: string;
-          description?: string;
-          image_url?: string | null;
-          published?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_booking_services: {
-        Row: {
-          id: string;
-          business_id: string;
-          name: string;
-          description: string;
-          category: string;
-          price_cents: number;
-          price_max_cents: number | null;
-          price_type: 'fixed' | 'starting_at' | 'range';
-          unit: 'job' | 'hour' | 'sqft' | 'each';
-          image_url: string | null;
-          sort_order: number;
-          is_active: boolean;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          business_id: string;
-          name: string;
-          description?: string;
-          category?: string;
-          price_cents?: number;
-          price_max_cents?: number | null;
-          price_type?: 'fixed' | 'starting_at' | 'range';
-          unit?: 'job' | 'hour' | 'sqft' | 'each';
-          image_url?: string | null;
-          sort_order?: number;
-          is_active?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          business_id?: string;
-          name?: string;
-          description?: string;
-          category?: string;
-          price_cents?: number;
-          price_max_cents?: number | null;
-          price_type?: 'fixed' | 'starting_at' | 'range';
-          unit?: 'job' | 'hour' | 'sqft' | 'each';
-          image_url?: string | null;
-          sort_order?: number;
-          is_active?: boolean;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_estimate_bookings: {
-        Row: {
-          id: string;
-          business_id: string;
-          customer_user_id: string | null;
-          guest_email: string | null;
-          guest_first_name: string | null;
-          guest_last_name: string | null;
-          guest_phone: string | null;
-          service_id: string | null;
-          service_name: string | null;
-          slot_start_at: string;
-          slot_end_at: string;
-          status: 'confirmed' | 'cancelled' | 'completed';
-          day_of_reminder_sent_at: string | null;
-          manage_token: string;
-          customer_locale: string;
-          visit_street: string | null;
-          visit_city: string | null;
-          visit_state: string | null;
-          visit_zip: string | null;
-          visit_note: string | null;
-          ics_sequence: number;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          business_id: string;
-          customer_user_id?: string | null;
-          guest_email?: string | null;
-          guest_first_name?: string | null;
-          guest_last_name?: string | null;
-          guest_phone?: string | null;
-          service_id?: string | null;
-          service_name?: string | null;
-          slot_start_at: string;
-          slot_end_at: string;
-          status?: 'confirmed' | 'cancelled' | 'completed';
-          day_of_reminder_sent_at?: string | null;
-          manage_token?: string;
-          customer_locale?: string;
-          visit_street?: string | null;
-          visit_city?: string | null;
-          visit_state?: string | null;
-          visit_zip?: string | null;
-          visit_note?: string | null;
-          ics_sequence?: number;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          business_id?: string;
-          customer_user_id?: string | null;
-          guest_email?: string | null;
-          guest_first_name?: string | null;
-          guest_last_name?: string | null;
-          guest_phone?: string | null;
-          service_id?: string | null;
-          service_name?: string | null;
-          slot_start_at?: string;
-          slot_end_at?: string;
-          status?: 'confirmed' | 'cancelled' | 'completed';
-          day_of_reminder_sent_at?: string | null;
-          manage_token?: string;
-          customer_locale?: string;
-          visit_street?: string | null;
-          visit_city?: string | null;
-          visit_state?: string | null;
-          visit_zip?: string | null;
-          visit_note?: string | null;
-          ics_sequence?: number;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_invoice_display_names: {
-        Row: {
-          id: string;
-          owner_id: string;
-          display_name: string;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          display_name: string;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          display_name?: string;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_crm_invoice_attachments: {
-        Row: {
-          id: string;
-          invoice_id: string;
-          owner_id: string;
-          file_name: string;
-          file_path: string;
-          file_size_bytes: number;
-          content_type: string;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          invoice_id: string;
-          owner_id: string;
-          file_name: string;
-          file_path: string;
-          file_size_bytes: number;
-          content_type: string;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          invoice_id?: string;
-          owner_id?: string;
-          file_name?: string;
-          file_path?: string;
-          file_size_bytes?: number;
-          content_type?: string;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_crm_items: {
-        Row: {
-          id: string;
-          owner_id: string;
-          name: string;
-          item_type: 'service' | 'product';
-          sku: string | null;
-          category: string | null;
-          image_url: string | null;
-          description: string | null;
-          price_cents: number;
-          unit: string | null;
-          display_order: number;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          name: string;
-          item_type?: 'service' | 'product';
-          sku?: string | null;
-          category?: string | null;
-          image_url?: string | null;
-          description?: string | null;
-          price_cents?: number;
-          unit?: string | null;
-          display_order?: number;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          name?: string;
-          item_type?: 'service' | 'product';
-          sku?: string | null;
-          category?: string | null;
-          image_url?: string | null;
-          description?: string | null;
-          price_cents?: number;
-          unit?: string | null;
-          display_order?: number;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_crm_services: {
-        Row: {
-          id: string;
-          owner_id: string;
-          display_id: string;
-          name: string;
-          category: string | null;
-          trade: string | null;
-          description: string | null;
-          unit: string;
-          price_type: string;
-          price_mode: 'flat' | 'unit' | 'range';
-          price_cents: number;
-          price_min_cents: number | null;
-          price_max_cents: number | null;
-          display_order: number;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          display_id?: string;
-          name: string;
-          category?: string | null;
-          trade?: string | null;
-          description?: string | null;
-          unit?: string;
-          price_type?: string;
-          price_mode?: 'flat' | 'unit' | 'range';
-          price_cents?: number;
-          price_min_cents?: number | null;
-          price_max_cents?: number | null;
-          display_order?: number;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          display_id?: string;
-          name?: string;
-          category?: string | null;
-          trade?: string | null;
-          description?: string | null;
-          unit?: string;
-          price_type?: string;
-          price_mode?: 'flat' | 'unit' | 'range';
-          price_cents?: number;
-          price_min_cents?: number | null;
-          price_max_cents?: number | null;
-          display_order?: number;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_crm_service_images: {
-        Row: {
-          id: string;
-          service_id: string;
-          owner_id: string;
-          image_url: string;
-          storage_path: string | null;
-          sort_order: number;
-          is_thumbnail: boolean;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          service_id: string;
-          owner_id: string;
-          image_url: string;
-          storage_path?: string | null;
-          sort_order?: number;
-          is_thumbnail?: boolean;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          service_id?: string;
-          owner_id?: string;
-          image_url?: string;
-          storage_path?: string | null;
-          sort_order?: number;
-          is_thumbnail?: boolean;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_crm_products: {
-        Row: {
-          id: string;
-          owner_id: string;
-          display_id: string;
-          name: string;
-          brand: string;
-          sku: string | null;
-          upc: string | null;
-          category: string | null;
-          description: string | null;
-          unit: string;
-          price_cents: number;
-          trade: string | null;
-          catalog_item_id: string | null;
-          show_on_profile: boolean;
-          status: 'active' | 'draft';
-          display_order: number;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          display_id?: string;
-          name: string;
-          brand?: string;
-          sku?: string | null;
-          upc?: string | null;
-          category?: string | null;
-          description?: string | null;
-          unit?: string;
-          price_cents?: number;
-          trade?: string | null;
-          catalog_item_id?: string | null;
-          show_on_profile?: boolean;
-          status?: 'active' | 'draft';
-          display_order?: number;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          display_id?: string;
-          name?: string;
-          brand?: string;
-          sku?: string | null;
-          upc?: string | null;
-          category?: string | null;
-          description?: string | null;
-          unit?: string;
-          price_cents?: number;
-          trade?: string | null;
-          catalog_item_id?: string | null;
-          show_on_profile?: boolean;
-          status?: 'active' | 'draft';
-          display_order?: number;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_crm_product_images: {
-        Row: {
-          id: string;
-          product_id: string;
-          owner_id: string;
-          image_url: string;
-          storage_path: string | null;
-          sort_order: number;
-          is_thumbnail: boolean;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          product_id: string;
-          owner_id: string;
-          image_url: string;
-          storage_path?: string | null;
-          sort_order?: number;
-          is_thumbnail?: boolean;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          product_id?: string;
-          owner_id?: string;
-          image_url?: string;
-          storage_path?: string | null;
-          sort_order?: number;
-          is_thumbnail?: boolean;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_crm_product_specs: {
-        Row: {
-          id: string;
-          product_id: string;
-          owner_id: string;
-          name: string;
-          value: string;
-          sort_order: number;
-        };
-        Insert: {
-          id?: string;
-          product_id: string;
-          owner_id: string;
-          name: string;
-          value: string;
-          sort_order?: number;
-        };
-        Update: {
-          id?: string;
-          product_id?: string;
-          owner_id?: string;
-          name?: string;
-          value?: string;
-          sort_order?: number;
-        };
-        Relationships: [];
-      };
-      pro_crm_catalog_terms: {
-        Row: {
-          id: string;
-          owner_id: string;
-          kind: 'service_category' | 'service_trade' | 'product_category' | 'unit' | 'price_type' | 'spec_name';
-          label: string;
-          label_key: string;
-          price_mode: 'flat' | 'unit' | 'range' | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          kind: 'service_category' | 'service_trade' | 'product_category' | 'unit' | 'price_type' | 'spec_name';
-          label: string;
-          price_mode?: 'flat' | 'unit' | 'range' | null;
-          created_at?: string;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          kind?: 'service_category' | 'service_trade' | 'product_category' | 'unit' | 'price_type' | 'spec_name';
-          label?: string;
-          price_mode?: 'flat' | 'unit' | 'range' | null;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-      pro_crm_tasks: {
-        Row: {
-          id: string;
-          owner_id: string;
-          display_id: string;
-          task_type: 'estimate_appointment' | 'business_meeting' | 'follow_up' | 'other';
-          other_label: string | null;
-          customer_id: string | null;
-          meeting_with: string | null;
-          start_at: string;
-          end_at: string;
-          note: string | null;
-          created_at: string;
-          updated_at: string;
-          created_by: string | null;
-        };
-        Insert: {
-          id?: string;
-          owner_id: string;
-          display_id?: string;
-          task_type: 'estimate_appointment' | 'business_meeting' | 'follow_up' | 'other';
-          other_label?: string | null;
-          customer_id?: string | null;
-          meeting_with?: string | null;
-          start_at: string;
-          end_at: string;
-          note?: string | null;
-          created_at?: string;
-          updated_at?: string;
-          created_by?: string | null;
-        };
-        Update: {
-          id?: string;
-          owner_id?: string;
-          display_id?: string;
-          task_type?: 'estimate_appointment' | 'business_meeting' | 'follow_up' | 'other';
-          other_label?: string | null;
-          customer_id?: string | null;
-          meeting_with?: string | null;
-          start_at?: string;
-          end_at?: string;
-          note?: string | null;
-          created_at?: string;
-          updated_at?: string;
-          created_by?: string | null;
-        };
-        Relationships: [];
-      };
-      brands: {
-        Row: {
-          brand_id: number;
-          brand_name: string;
-        };
-        Insert: {
-          brand_id?: number;
-          brand_name: string;
-        };
-        Update: {
-          brand_id?: number;
-          brand_name?: string;
-        };
-        Relationships: [];
-      };
-      colors: {
-        Row: {
-          color_id: number;
-          color_name: string;
-        };
-        Insert: {
-          color_id?: number;
-          color_name: string;
-        };
-        Update: {
-          color_id?: number;
-          color_name?: string;
-        };
-        Relationships: [];
-      };
-      thicknesses: {
-        Row: {
-          thickness_id: number;
-          thickness_mm: string;
-          thickness_in: string;
-        };
-        Insert: {
-          thickness_id?: number;
-          thickness_mm: string;
-          thickness_in: string;
-        };
-        Update: {
-          thickness_id?: number;
-          thickness_mm?: string;
-          thickness_in?: string;
-        };
-        Relationships: [];
-      };
+          bucket_key?: string
+          request_count?: number
+          reset_at?: string
+        }
+        Relationships: []
+      }
       base_products: {
         Row: {
-          base_product_id: number;
-          brand_id: number | null;
-          product_name: string;
-          product_type: string;
-          product_note: string;
-          image_url: string;
-          created_at: string;
-          updated_at: string;
-        };
+          base_product_id: number
+          brand_id: number | null
+          created_at: string
+          image_url: string
+          product_name: string
+          product_note: string
+          product_type: string
+          updated_at: string
+        }
+        ComputedFields: never
         Insert: {
-          base_product_id?: number;
-          brand_id?: number | null;
-          product_name: string;
-          product_type?: string;
-          product_note?: string;
-          image_url?: string;
-          created_at?: string;
-          updated_at?: string;
-        };
+          base_product_id?: number
+          brand_id?: number | null
+          created_at?: string
+          image_url?: string
+          product_name: string
+          product_note?: string
+          product_type?: string
+          updated_at?: string
+        }
         Update: {
-          base_product_id?: number;
-          brand_id?: number | null;
-          product_name?: string;
-          product_type?: string;
-          product_note?: string;
-          image_url?: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      product_variants: {
+          base_product_id?: number
+          brand_id?: number | null
+          created_at?: string
+          image_url?: string
+          product_name?: string
+          product_note?: string
+          product_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "base_products_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brands"
+            referencedColumns: ["brand_id"]
+          },
+        ]
+      }
+      blog_posts: {
         Row: {
-          variant_id: number;
-          base_product_id: number;
-          color_id: number | null;
-          thickness_id: number | null;
-          product_name: string;
-          size: string;
-          sqft_pallet: number;
-          sqft_layer: number;
-          lnft_pallet: number;
-          layer_pallet: number;
-          pcs_pallet: number;
-        };
+          body: string
+          category: 'hardscape' | 'landscape'
+          cover_image_url: string | null
+          created_at: string
+          excerpt: string
+          id: string
+          locale: 'en' | 'es' | 'pt'
+          published: boolean
+          published_at: string | null
+          region: string
+          slug: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
         Insert: {
-          variant_id?: number;
-          base_product_id: number;
-          color_id?: number | null;
-          thickness_id?: number | null;
-          product_name?: string;
-          size?: string;
-          sqft_pallet?: number;
-          sqft_layer?: number;
-          lnft_pallet?: number;
-          layer_pallet?: number;
-          pcs_pallet?: number;
-        };
+          body?: string
+          category: 'hardscape' | 'landscape'
+          cover_image_url?: string | null
+          created_at?: string
+          excerpt?: string
+          id?: string
+          locale?: 'en' | 'es' | 'pt'
+          published?: boolean
+          published_at?: string | null
+          region?: string
+          slug: string
+          title: string
+          updated_at?: string
+        }
         Update: {
-          variant_id?: number;
-          base_product_id?: number;
-          color_id?: number | null;
-          thickness_id?: number | null;
-          product_name?: string;
-          size?: string;
-          sqft_pallet?: number;
-          sqft_layer?: number;
-          lnft_pallet?: number;
-          layer_pallet?: number;
-          pcs_pallet?: number;
-        };
-        Relationships: [];
-      };
-      product_images: {
+          body?: string
+          category?: 'hardscape' | 'landscape'
+          cover_image_url?: string | null
+          created_at?: string
+          excerpt?: string
+          id?: string
+          locale?: 'en' | 'es' | 'pt'
+          published?: boolean
+          published_at?: string | null
+          region?: string
+          slug?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      brands: {
         Row: {
-          image_id: number;
-          variant_id: number;
-          image_path: string;
-        };
+          brand_id: number
+          brand_name: string
+          logo_url: string | null
+        }
+        ComputedFields: never
         Insert: {
-          image_id?: number;
-          variant_id: number;
-          image_path: string;
-        };
+          brand_id?: number
+          brand_name: string
+          logo_url?: string | null
+        }
         Update: {
-          image_id?: number;
-          variant_id?: number;
-          image_path?: string;
-        };
-        Relationships: [];
-      };
-      product_specs: {
+          brand_id?: number
+          brand_name?: string
+          logo_url?: string | null
+        }
+        Relationships: []
+      }
+      business_crew_members: {
         Row: {
-          spec_id: number;
-          base_product_id: number;
-          spec_name: string;
-          spec_value: string;
-          sort_order: number;
-        };
+          accepted_at: string | null
+          business_id: string
+          contact_id: string | null
+          created_at: string
+          display_name: string
+          email: string
+          id: string
+          invite_token: string | null
+          invited_at: string
+          labor_cost_cents_per_hour: number | null
+          member_role: string
+          owner_id: string
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
         Insert: {
-          spec_id?: number;
-          base_product_id: number;
-          spec_name: string;
-          spec_value: string;
-          sort_order?: number;
-        };
+          accepted_at?: string | null
+          business_id: string
+          contact_id?: string | null
+          created_at?: string
+          display_name: string
+          email: string
+          id?: string
+          invite_token?: string | null
+          invited_at?: string
+          labor_cost_cents_per_hour?: number | null
+          member_role?: string
+          owner_id: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
         Update: {
-          spec_id?: number;
-          base_product_id?: number;
-          spec_name?: string;
-          spec_value?: string;
-          sort_order?: number;
-        };
-        Relationships: [];
-      };
-      qr_codes: {
-        Row: {
-          id: string;
-          code: string;
-          owner_id: string | null;
-          kind: 'site' | 'card' | 'extra';
-          label: string;
-          destination: string;
-          scan_count: number;
-          last_scanned_at: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          code: string;
-          owner_id?: string | null;
-          kind: 'site' | 'card' | 'extra';
-          label: string;
-          destination: string;
-          scan_count?: number;
-          last_scanned_at?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          code?: string;
-          owner_id?: string | null;
-          kind?: 'site' | 'card' | 'extra';
-          label?: string;
-          destination?: string;
-          scan_count?: number;
-          last_scanned_at?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
-      qr_scans: {
-        Row: {
-          id: string;
-          qr_code_id: string;
-          scanned_at: string;
-          device: 'phone' | 'tablet' | 'computer';
-          visitor_hash: string;
-        };
-        Insert: {
-          id?: string;
-          qr_code_id: string;
-          scanned_at?: string;
-          device: 'phone' | 'tablet' | 'computer';
-          visitor_hash: string;
-        };
-        Update: {
-          id?: string;
-          qr_code_id?: string;
-          scanned_at?: string;
-          device?: 'phone' | 'tablet' | 'computer';
-          visitor_hash?: string;
-        };
-        Relationships: [];
-      };
+          accepted_at?: string | null
+          business_id?: string
+          contact_id?: string | null
+          created_at?: string
+          display_name?: string
+          email?: string
+          id?: string
+          invite_token?: string | null
+          invited_at?: string
+          labor_cost_cents_per_hour?: number | null
+          member_role?: string
+          owner_id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_crew_members_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_crew_members_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       business_feedback: {
         Row: {
-          id: string;
-          business_id: string;
-          author_user_id: string | null;
-          author_name: string;
-          body: string;
-          image_urls: string[];
-          pro_response: string | null;
-          pro_response_image_urls: string[];
-          pro_responded_at: string | null;
-          created_at: string;
-        };
+          author_name: string
+          author_user_id: string | null
+          body: string
+          business_id: string
+          created_at: string
+          id: string
+          image_urls: string[]
+          pro_responded_at: string | null
+          pro_response: string | null
+          pro_response_image_urls: string[]
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          business_id: string;
-          author_user_id?: string | null;
-          author_name: string;
-          body: string;
-          image_urls?: string[];
-          pro_response?: string | null;
-          pro_response_image_urls?: string[];
-          pro_responded_at?: string | null;
-          created_at?: string;
-        };
+          author_name: string
+          author_user_id?: string | null
+          body: string
+          business_id: string
+          created_at?: string
+          id?: string
+          image_urls?: string[]
+          pro_responded_at?: string | null
+          pro_response?: string | null
+          pro_response_image_urls?: string[]
+        }
         Update: {
-          id?: string;
-          business_id?: string;
-          author_user_id?: string | null;
-          author_name?: string;
-          body?: string;
-          image_urls?: string[];
-          pro_response?: string | null;
-          pro_response_image_urls?: string[];
-          pro_responded_at?: string | null;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
+          author_name?: string
+          author_user_id?: string | null
+          body?: string
+          business_id?: string
+          created_at?: string
+          id?: string
+          image_urls?: string[]
+          pro_responded_at?: string | null
+          pro_response?: string | null
+          pro_response_image_urls?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_feedback_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      business_push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      business_services: {
+        Row: {
+          business_id: string
+          service_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          service_name: string
+        }
+        Update: {
+          business_id?: string
+          service_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "business_services_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      businesses: {
+        Row: {
+          appointment_buffer_minutes: number
+          appointment_slot_minutes: number
+          business_address_id: string | null
+          business_background: string | null
+          business_background_position: string | null
+          business_logo: string | null
+          business_name: string
+          company_description: string | null
+          created_at: string
+          display_id: string
+          display_order: number | null
+          email: string | null
+          id: string
+          images: NonNullable<Json>
+          is_active: boolean | null
+          is_verified: boolean | null
+          links: Json | null
+          mobile_phone: string | null
+          operating_hours: Json | null
+          owner_bio: string | null
+          owner_certifications: string | null
+          owner_degrees: string | null
+          owner_experience: string | null
+          owner_id: string
+          owner_years_experience: number | null
+          phone: string | null
+          primary_trade: string | null
+          services: Json | null
+          show_calendar_on_procard: boolean
+          slug: string | null
+          tab_order: NonNullable<Json>
+          timezone: string | null
+          trades: string[]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_buffer_minutes?: number
+          appointment_slot_minutes?: number
+          business_address_id?: string | null
+          business_background?: string | null
+          business_background_position?: string | null
+          business_logo?: string | null
+          business_name: string
+          company_description?: string | null
+          created_at?: string
+          display_id?: string
+          display_order?: number | null
+          email?: string | null
+          id?: string
+          images?: NonNullable<Json>
+          is_active?: boolean | null
+          is_verified?: boolean | null
+          links?: Json | null
+          mobile_phone?: string | null
+          operating_hours?: Json | null
+          owner_bio?: string | null
+          owner_certifications?: string | null
+          owner_degrees?: string | null
+          owner_experience?: string | null
+          owner_id: string
+          owner_years_experience?: number | null
+          phone?: string | null
+          primary_trade?: string | null
+          services?: Json | null
+          show_calendar_on_procard?: boolean
+          slug?: string | null
+          tab_order?: NonNullable<Json>
+          timezone?: string | null
+          trades?: string[]
+          updated_at?: string
+        }
+        Update: {
+          appointment_buffer_minutes?: number
+          appointment_slot_minutes?: number
+          business_address_id?: string | null
+          business_background?: string | null
+          business_background_position?: string | null
+          business_logo?: string | null
+          business_name?: string
+          company_description?: string | null
+          created_at?: string
+          display_id?: string
+          display_order?: number | null
+          email?: string | null
+          id?: string
+          images?: NonNullable<Json>
+          is_active?: boolean | null
+          is_verified?: boolean | null
+          links?: Json | null
+          mobile_phone?: string | null
+          operating_hours?: Json | null
+          owner_bio?: string | null
+          owner_certifications?: string | null
+          owner_degrees?: string | null
+          owner_experience?: string | null
+          owner_id?: string
+          owner_years_experience?: number | null
+          phone?: string | null
+          primary_trade?: string | null
+          services?: Json | null
+          show_calendar_on_procard?: boolean
+          slug?: string | null
+          tab_order?: NonNullable<Json>
+          timezone?: string | null
+          trades?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "businesses_business_address_id_fkey"
+            columns: ["business_address_id"]
+            isOneToOne: false
+            referencedRelation: "addresses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      catalog_availability: {
+        Row: {
+          as_of: string | null
+          created_at: string
+          id: string
+          in_stock: boolean
+          item_id: string
+          market: string
+          price_cents: number | null
+          source: string | null
+          supplier_id: string | null
+          unit: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          as_of?: string | null
+          created_at?: string
+          id?: string
+          in_stock?: boolean
+          item_id: string
+          market: string
+          price_cents?: number | null
+          source?: string | null
+          supplier_id?: string | null
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          as_of?: string | null
+          created_at?: string
+          id?: string
+          in_stock?: boolean
+          item_id?: string
+          market?: string
+          price_cents?: number | null
+          source?: string | null
+          supplier_id?: string | null
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalog_availability_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "trade_catalog_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "catalog_availability_market_fkey"
+            columns: ["market"]
+            isOneToOne: false
+            referencedRelation: "catalog_markets"
+            referencedColumns: ["slug"]
+          },
+          {
+            foreignKeyName: "catalog_availability_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      catalog_markets: {
+        Row: {
+          climate_zone: string | null
+          created_at: string
+          is_active: boolean
+          name: string
+          slug: string
+          state: string
+          time_zone: string
+        }
+        ComputedFields: never
+        Insert: {
+          climate_zone?: string | null
+          created_at?: string
+          is_active?: boolean
+          name: string
+          slug: string
+          state: string
+          time_zone?: string
+        }
+        Update: {
+          climate_zone?: string | null
+          created_at?: string
+          is_active?: boolean
+          name?: string
+          slug?: string
+          state?: string
+          time_zone?: string
+        }
+        Relationships: []
+      }
+      catalog_suppliers: {
+        Row: {
+          address: string | null
+          created_at: string
+          delivery_notes: string | null
+          id: string
+          market: string
+          name: string
+          website: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          created_at?: string
+          delivery_notes?: string | null
+          id?: string
+          market: string
+          name: string
+          website?: string | null
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          delivery_notes?: string | null
+          id?: string
+          market?: string
+          name?: string
+          website?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalog_suppliers_market_fkey"
+            columns: ["market"]
+            isOneToOne: false
+            referencedRelation: "catalog_markets"
+            referencedColumns: ["slug"]
+          },
+        ]
+      }
+      chat_presence: {
+        Row: {
+          business_id: string | null
+          id: string
+          key: string
+          last_seen_at: string
+          updated_at: string
+          user_id: string | null
+          visitor_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          business_id?: string | null
+          id?: string
+          key: string
+          last_seen_at?: string
+          updated_at?: string
+          user_id?: string | null
+          visitor_id?: string | null
+        }
+        Update: {
+          business_id?: string | null
+          id?: string
+          key?: string
+          last_seen_at?: string
+          updated_at?: string
+          user_id?: string | null
+          visitor_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_presence_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      colors: {
+        Row: {
+          color_id: number
+          color_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          color_id?: number
+          color_name: string
+        }
+        Update: {
+          color_id?: number
+          color_name?: string
+        }
+        Relationships: []
+      }
+      csrf_tokens: {
+        Row: {
+          created_at: string
+          expires_at: string
+          token: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at: string
+          token: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          token?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      customer_place_events: {
+        Row: {
+          amount_cents: number | null
+          booking_id: string | null
+          created_at: string
+          customer_id: string | null
+          detail: string | null
+          document_id: string | null
+          estimate_id: string | null
+          id: string
+          invoice_id: string | null
+          job_area: string | null
+          kind: string
+          occurred_at: string
+          owner_id: string | null
+          place_id: string
+          pro_name: string | null
+          project_id: string | null
+          task_id: string | null
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents?: number | null
+          booking_id?: string | null
+          created_at?: string
+          customer_id?: string | null
+          detail?: string | null
+          document_id?: string | null
+          estimate_id?: string | null
+          id?: string
+          invoice_id?: string | null
+          job_area?: string | null
+          kind: string
+          occurred_at?: string
+          owner_id?: string | null
+          place_id: string
+          pro_name?: string | null
+          project_id?: string | null
+          task_id?: string | null
+          title: string
+        }
+        Update: {
+          amount_cents?: number | null
+          booking_id?: string | null
+          created_at?: string
+          customer_id?: string | null
+          detail?: string | null
+          document_id?: string | null
+          estimate_id?: string | null
+          id?: string
+          invoice_id?: string | null
+          job_area?: string | null
+          kind?: string
+          occurred_at?: string
+          owner_id?: string | null
+          place_id?: string
+          pro_name?: string | null
+          project_id?: string | null
+          task_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_place_events_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "pro_estimate_bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_place_events_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_place_events_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customer_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_place_events_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_estimates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_place_events_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_place_events_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "customer_places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_place_events_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_place_events_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_places: {
+        Row: {
+          city: string | null
+          created_at: string
+          id: string
+          kind: 'house' | 'business' | 'building'
+          name: string
+          owner_id: string | null
+          photo_path: string | null
+          state: string | null
+          street: string | null
+          updated_at: string
+          user_id: string | null
+          zip_code: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          city?: string | null
+          created_at?: string
+          id?: string
+          kind?: 'house' | 'business' | 'building'
+          name: string
+          owner_id?: string | null
+          photo_path?: string | null
+          state?: string | null
+          street?: string | null
+          updated_at?: string
+          user_id?: string | null
+          zip_code?: string | null
+        }
+        Update: {
+          city?: string | null
+          created_at?: string
+          id?: string
+          kind?: 'house' | 'business' | 'building'
+          name?: string
+          owner_id?: string | null
+          photo_path?: string | null
+          state?: string | null
+          street?: string | null
+          updated_at?: string
+          user_id?: string | null
+          zip_code?: string | null
+        }
+        Relationships: []
+      }
+      display_id_counters: {
+        Row: {
+          created_at: string
+          entity_code: string
+          id: string
+          last_value: number
+          owner_scope: string
+          updated_at: string
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          entity_code: string
+          id?: string
+          last_value?: number
+          owner_scope: string
+          updated_at?: string
+          year: number
+        }
+        Update: {
+          created_at?: string
+          entity_code?: string
+          id?: string
+          last_value?: number
+          owner_scope?: string
+          updated_at?: string
+          year?: number
+        }
+        Relationships: []
+      }
+      estimates: {
+        Row: {
+          additional_notes: string | null
+          agent_app_id: string | null
+          apartment: string | null
+          budget_range: 'under_5k' | '5k_10k' | '10k_25k' | '25k_50k' | '50k_100k' | 'over_100k' | 'not_sure'
+          city: string
+          created_at: string
+          email: string
+          first_name: string
+          id: string
+          idempotency_key: string | null
+          last_name: string
+          latitude: number | null
+          location_accuracy_m: number | null
+          longitude: number | null
+          phone: string
+          preferred_contact_method: 'phone' | 'email' | 'text' | 'either'
+          project_description: string
+          project_drive_file_ids: string[]
+          project_images: Json | null
+          project_type: 'new_construction' | 'renovation' | 'repair' | 'remodel' | 'addition_extension' | 'maintenance' | 'other'
+          project_type_other: string | null
+          requires_hoa_approval: boolean
+          source: 'web' | 'agent' | 'quick_repair'
+          state: string
+          street_address: string
+          timeline: 'asap' | 'within_month' | '1_3_months' | '3_6_months' | '6_plus_months' | 'flexible'
+          trades: NonNullable<Json>
+          updated_at: string
+          user_id: string | null
+          wants_3d: boolean
+          zip_code: string
+        }
+        ComputedFields: never
+        Insert: {
+          additional_notes?: string | null
+          agent_app_id?: string | null
+          apartment?: string | null
+          budget_range: 'under_5k' | '5k_10k' | '10k_25k' | '25k_50k' | '50k_100k' | 'over_100k' | 'not_sure'
+          city: string
+          created_at?: string
+          email: string
+          first_name: string
+          id?: string
+          idempotency_key?: string | null
+          last_name: string
+          latitude?: number | null
+          location_accuracy_m?: number | null
+          longitude?: number | null
+          phone: string
+          preferred_contact_method: 'phone' | 'email' | 'text' | 'either'
+          project_description: string
+          project_drive_file_ids?: string[]
+          project_images?: Json | null
+          project_type: 'new_construction' | 'renovation' | 'repair' | 'remodel' | 'addition_extension' | 'maintenance' | 'other'
+          project_type_other?: string | null
+          requires_hoa_approval?: boolean
+          source?: 'web' | 'agent' | 'quick_repair'
+          state: string
+          street_address: string
+          timeline: 'asap' | 'within_month' | '1_3_months' | '3_6_months' | '6_plus_months' | 'flexible'
+          trades: NonNullable<Json>
+          updated_at?: string
+          user_id?: string | null
+          wants_3d?: boolean
+          zip_code: string
+        }
+        Update: {
+          additional_notes?: string | null
+          agent_app_id?: string | null
+          apartment?: string | null
+          budget_range?: 'under_5k' | '5k_10k' | '10k_25k' | '25k_50k' | '50k_100k' | 'over_100k' | 'not_sure'
+          city?: string
+          created_at?: string
+          email?: string
+          first_name?: string
+          id?: string
+          idempotency_key?: string | null
+          last_name?: string
+          latitude?: number | null
+          location_accuracy_m?: number | null
+          longitude?: number | null
+          phone?: string
+          preferred_contact_method?: 'phone' | 'email' | 'text' | 'either'
+          project_description?: string
+          project_drive_file_ids?: string[]
+          project_images?: Json | null
+          project_type?: 'new_construction' | 'renovation' | 'repair' | 'remodel' | 'addition_extension' | 'maintenance' | 'other'
+          project_type_other?: string | null
+          requires_hoa_approval?: boolean
+          source?: 'web' | 'agent' | 'quick_repair'
+          state?: string
+          street_address?: string
+          timeline?: 'asap' | 'within_month' | '1_3_months' | '3_6_months' | '6_plus_months' | 'flexible'
+          trades?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string | null
+          wants_3d?: boolean
+          zip_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "estimates_agent_app_id_fkey"
+            columns: ["agent_app_id"]
+            isOneToOne: false
+            referencedRelation: "agent_apps"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      handyman_profiles: {
+        Row: {
+          bio: string | null
+          created_at: string
+          display_name: string
+          email: string | null
+          id: string
+          phone: string | null
+          photo_url: string | null
+          service_area: string | null
+          slug: string
+          trades: string[]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bio?: string | null
+          created_at?: string
+          display_name: string
+          email?: string | null
+          id?: string
+          phone?: string | null
+          photo_url?: string | null
+          service_area?: string | null
+          slug: string
+          trades?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          bio?: string | null
+          created_at?: string
+          display_name?: string
+          email?: string | null
+          id?: string
+          phone?: string | null
+          photo_url?: string | null
+          service_area?: string | null
+          slug?: string
+          trades?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "handyman_profiles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hub_feed_events: {
+        Row: {
+          actor_avatar: string | null
+          actor_name: string | null
+          actor_user_id: string | null
+          business_id: string | null
+          city: string | null
+          created_at: string
+          event_date: string | null
+          excerpt: string | null
+          id: string
+          kind: HubFeedKind
+          occurred_at: string
+          photo_day: number
+          photo_day_no: number | null
+          photo_drive_file_ids: string[]
+          photo_single_day: boolean
+          project_id: string | null
+          service_label: string | null
+          source_id: string
+          source_table: string
+          target_name: string | null
+          target_user_id: string | null
+          visibility: 'public' | 'pending' | 'hidden'
+        }
+        ComputedFields: never
+        Insert: {
+          actor_avatar?: string | null
+          actor_name?: string | null
+          actor_user_id?: string | null
+          business_id?: string | null
+          city?: string | null
+          created_at?: string
+          event_date?: string | null
+          excerpt?: string | null
+          id?: string
+          kind: HubFeedKind
+          occurred_at?: string
+          photo_day?: number
+          photo_day_no?: number | null
+          photo_drive_file_ids?: string[]
+          photo_single_day?: boolean
+          project_id?: string | null
+          service_label?: string | null
+          source_id: string
+          source_table: string
+          target_name?: string | null
+          target_user_id?: string | null
+          visibility?: 'public' | 'pending' | 'hidden'
+        }
+        Update: {
+          actor_avatar?: string | null
+          actor_name?: string | null
+          actor_user_id?: string | null
+          business_id?: string | null
+          city?: string | null
+          created_at?: string
+          event_date?: string | null
+          excerpt?: string | null
+          id?: string
+          kind?: HubFeedKind
+          occurred_at?: string
+          photo_day?: number
+          photo_day_no?: number | null
+          photo_drive_file_ids?: string[]
+          photo_single_day?: boolean
+          project_id?: string | null
+          service_label?: string | null
+          source_id?: string
+          source_table?: string
+          target_name?: string | null
+          target_user_id?: string | null
+          visibility?: 'public' | 'pending' | 'hidden'
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hub_feed_events_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hub_feed_events_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hub_plans: {
+        Row: {
+          created_at: string
+          extra_user_price_cents: number
+          features: string[]
+          highlight: boolean
+          included_users: number | null
+          is_active: boolean
+          monthly_price_cents: number
+          name: string
+          protrades_limit: number | null
+          slug: string
+          sort_order: number
+          storage_gb: number
+          stripe_monthly_price_id: string | null
+          stripe_product_id: string | null
+          stripe_yearly_price_id: string | null
+          tagline: string
+          trial_days: number
+          updated_at: string
+          yearly_price_cents: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          extra_user_price_cents?: number
+          features?: string[]
+          highlight?: boolean
+          included_users?: number | null
+          is_active?: boolean
+          monthly_price_cents?: number
+          name: string
+          protrades_limit?: number | null
+          slug: string
+          sort_order?: number
+          storage_gb?: number
+          stripe_monthly_price_id?: string | null
+          stripe_product_id?: string | null
+          stripe_yearly_price_id?: string | null
+          tagline?: string
+          trial_days?: number
+          updated_at?: string
+          yearly_price_cents?: number
+        }
+        Update: {
+          created_at?: string
+          extra_user_price_cents?: number
+          features?: string[]
+          highlight?: boolean
+          included_users?: number | null
+          is_active?: boolean
+          monthly_price_cents?: number
+          name?: string
+          protrades_limit?: number | null
+          slug?: string
+          sort_order?: number
+          storage_gb?: number
+          stripe_monthly_price_id?: string | null
+          stripe_product_id?: string | null
+          stripe_yearly_price_id?: string | null
+          tagline?: string
+          trial_days?: number
+          updated_at?: string
+          yearly_price_cents?: number
+        }
+        Relationships: []
+      }
+      hub_subscriptions: {
+        Row: {
+          admin_note: string | null
+          billing_interval: 'month' | 'year' | null
+          cancel_at_period_end: boolean
+          comped: boolean
+          comped_until: string | null
+          created_at: string
+          current_period_end: string | null
+          plan: string
+          status: 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete'
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string | null
+          billing_interval?: 'month' | 'year' | null
+          cancel_at_period_end?: boolean
+          comped?: boolean
+          comped_until?: string | null
+          created_at?: string
+          current_period_end?: string | null
+          plan?: string
+          status?: 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete'
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          admin_note?: string | null
+          billing_interval?: 'month' | 'year' | null
+          cancel_at_period_end?: boolean
+          comped?: boolean
+          comped_until?: string | null
+          created_at?: string
+          current_period_end?: string | null
+          plan?: string
+          status?: 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete'
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      incoming_emails: {
+        Row: {
+          attachments: Json | null
+          created_at: string
+          error_message: string | null
+          from_email: string
+          from_name: string | null
+          headers: Json | null
+          html_content: string | null
+          id: string
+          message_id: string | null
+          processed_at: string | null
+          received_at: string
+          status: 'new' | 'processing' | 'processed' | 'failed' | 'archived'
+          subject: string | null
+          text_content: string | null
+          to_email: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attachments?: Json | null
+          created_at?: string
+          error_message?: string | null
+          from_email: string
+          from_name?: string | null
+          headers?: Json | null
+          html_content?: string | null
+          id?: string
+          message_id?: string | null
+          processed_at?: string | null
+          received_at?: string
+          status?: 'new' | 'processing' | 'processed' | 'failed' | 'archived'
+          subject?: string | null
+          text_content?: string | null
+          to_email: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          attachments?: Json | null
+          created_at?: string
+          error_message?: string | null
+          from_email?: string
+          from_name?: string | null
+          headers?: Json | null
+          html_content?: string | null
+          id?: string
+          message_id?: string | null
+          processed_at?: string | null
+          received_at?: string
+          status?: 'new' | 'processing' | 'processed' | 'failed' | 'archived'
+          subject?: string | null
+          text_content?: string | null
+          to_email?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      installer_profiles: {
+        Row: {
+          bio: string | null
+          created_at: string
+          display_name: string
+          email: string | null
+          id: string
+          phone: string | null
+          photo_url: string | null
+          service_area: string | null
+          slug: string
+          trades: string[]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bio?: string | null
+          created_at?: string
+          display_name: string
+          email?: string | null
+          id?: string
+          phone?: string | null
+          photo_url?: string | null
+          service_area?: string | null
+          slug: string
+          trades?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          bio?: string | null
+          created_at?: string
+          display_name?: string
+          email?: string | null
+          id?: string
+          phone?: string | null
+          photo_url?: string | null
+          service_area?: string | null
+          slug?: string
+          trades?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "installer_profiles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invitation_codes: {
+        Row: {
+          code: string
+          created_at: string
+          expires_at: string
+          id: string
+          role: 'contractor' | 'realtor' | 'installer' | 'handyman'
+          used_at: string | null
+          used_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          role: 'contractor' | 'realtor' | 'installer' | 'handyman'
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          role?: 'contractor' | 'realtor' | 'installer' | 'handyman'
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Relationships: []
+      }
+      lead_referrals: {
+        Row: {
+          assigned_by: string | null
+          business_id: string
+          created_at: string
+          crm_customer_id: string | null
+          estimate_id: string
+          expires_at: string
+          id: string
+          message_id: string | null
+          owner_id: string
+          responded_at: string | null
+          status: 'offered' | 'accepted' | 'declined' | 'cancelled' | 'expired'
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_by?: string | null
+          business_id: string
+          created_at?: string
+          crm_customer_id?: string | null
+          estimate_id: string
+          expires_at?: string
+          id?: string
+          message_id?: string | null
+          owner_id: string
+          responded_at?: string | null
+          status?: 'offered' | 'accepted' | 'declined' | 'cancelled' | 'expired'
+        }
+        Update: {
+          assigned_by?: string | null
+          business_id?: string
+          created_at?: string
+          crm_customer_id?: string | null
+          estimate_id?: string
+          expires_at?: string
+          id?: string
+          message_id?: string | null
+          owner_id?: string
+          responded_at?: string | null
+          status?: 'offered' | 'accepted' | 'declined' | 'cancelled' | 'expired'
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_referrals_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_referrals_crm_customer_id_fkey"
+            columns: ["crm_customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_referrals_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: false
+            referencedRelation: "estimates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_referrals_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "probot_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      license_categories: {
+        Row: {
+          code: string
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          requires_contractor_license: boolean
+          role: 'contractor' | 'realtor'
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          requires_contractor_license?: boolean
+          role?: 'contractor' | 'realtor'
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          requires_contractor_license?: boolean
+          role?: 'contractor' | 'realtor'
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      licenses: {
+        Row: {
+          business_id: string
+          created_at: string
+          expiry_date: string | null
+          id: string
+          is_active: boolean | null
+          is_verified: boolean | null
+          issued_date: string | null
+          issuing_authority: string | null
+          license_name: string | null
+          license_number: string | null
+          license_type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          created_at?: string
+          expiry_date?: string | null
+          id?: string
+          is_active?: boolean | null
+          is_verified?: boolean | null
+          issued_date?: string | null
+          issuing_authority?: string | null
+          license_name?: string | null
+          license_number?: string | null
+          license_type: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          expiry_date?: string | null
+          id?: string
+          is_active?: boolean | null
+          is_verified?: boolean | null
+          issued_date?: string | null
+          issuing_authority?: string | null
+          license_name?: string | null
+          license_number?: string | null
+          license_type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "licenses_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      password_reset_attempts: {
+        Row: {
+          attempted_at: string
+          email: string
+          id: string
+          ip_address: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempted_at?: string
+          email: string
+          id?: string
+          ip_address?: string | null
+        }
+        Update: {
+          attempted_at?: string
+          email?: string
+          id?: string
+          ip_address?: string | null
+        }
+        Relationships: []
+      }
+      pro_billboard_slides: {
+        Row: {
+          badge: string | null
+          body: string | null
+          business_id: string
+          created_at: string
+          cta_label: string | null
+          cta_url: string | null
+          duration_seconds: number
+          ends_on: string | null
+          extra_media_urls: string[] | null
+          headline: string | null
+          id: string
+          is_active: boolean
+          kind: BillboardSlideKind
+          media_url: string | null
+          price_tiers: Json | null
+          sort_order: number
+          starts_on: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          badge?: string | null
+          body?: string | null
+          business_id: string
+          created_at?: string
+          cta_label?: string | null
+          cta_url?: string | null
+          duration_seconds?: number
+          ends_on?: string | null
+          extra_media_urls?: string[] | null
+          headline?: string | null
+          id?: string
+          is_active?: boolean
+          kind: BillboardSlideKind
+          media_url?: string | null
+          price_tiers?: Json | null
+          sort_order?: number
+          starts_on?: string | null
+          updated_at?: string
+        }
+        Update: {
+          badge?: string | null
+          body?: string | null
+          business_id?: string
+          created_at?: string
+          cta_label?: string | null
+          cta_url?: string | null
+          duration_seconds?: number
+          ends_on?: string | null
+          extra_media_urls?: string[] | null
+          headline?: string | null
+          id?: string
+          is_active?: boolean
+          kind?: BillboardSlideKind
+          media_url?: string | null
+          price_tiers?: Json | null
+          sort_order?: number
+          starts_on?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_billboard_slides_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_booking_services: {
+        Row: {
+          business_id: string
+          category: string
+          created_at: string
+          description: string
+          id: string
+          image_url: string | null
+          is_active: boolean
+          name: string
+          price_cents: number
+          price_max_cents: number | null
+          price_type: 'fixed' | 'starting_at' | 'range'
+          sort_order: number
+          unit: 'job' | 'hour' | 'sqft' | 'each'
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          name: string
+          price_cents?: number
+          price_max_cents?: number | null
+          price_type?: 'fixed' | 'starting_at' | 'range'
+          sort_order?: number
+          unit?: 'job' | 'hour' | 'sqft' | 'each'
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          name?: string
+          price_cents?: number
+          price_max_cents?: number | null
+          price_type?: 'fixed' | 'starting_at' | 'range'
+          sort_order?: number
+          unit?: 'job' | 'hour' | 'sqft' | 'each'
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_booking_services_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_activity: {
+        Row: {
+          customer_id: string | null
+          detail: string | null
+          estimate_id: string | null
+          id: string
+          invoice_id: string | null
+          kind: string
+          occurred_at: string
+          owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          customer_id?: string | null
+          detail?: string | null
+          estimate_id?: string | null
+          id?: string
+          invoice_id?: string | null
+          kind: string
+          occurred_at?: string
+          owner_id: string
+        }
+        Update: {
+          customer_id?: string | null
+          detail?: string | null
+          estimate_id?: string | null
+          id?: string
+          invoice_id?: string | null
+          kind?: string
+          occurred_at?: string
+          owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_activity_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_activity_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_estimates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_activity_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_addresses: {
+        Row: {
+          city: string | null
+          country: string | null
+          created_at: string
+          customer_id: string
+          id: string
+          is_primary: boolean
+          state: string | null
+          street_1: string | null
+          street_2: string | null
+          type: string
+          zip_code: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          customer_id: string
+          id?: string
+          is_primary?: boolean
+          state?: string | null
+          street_1?: string | null
+          street_2?: string | null
+          type: string
+          zip_code?: string | null
+        }
+        Update: {
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          customer_id?: string
+          id?: string
+          is_primary?: boolean
+          state?: string | null
+          street_1?: string | null
+          street_2?: string | null
+          type?: string
+          zip_code?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_addresses_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_availability: {
+        Row: {
+          created_at: string
+          end_at: string
+          id: string
+          note: string | null
+          owner_id: string
+          start_at: string
+          type: 'available' | 'unavailable' | 'appointment'
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          end_at: string
+          id?: string
+          note?: string | null
+          owner_id: string
+          start_at: string
+          type: 'available' | 'unavailable' | 'appointment'
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          end_at?: string
+          id?: string
+          note?: string | null
+          owner_id?: string
+          start_at?: string
+          type?: 'available' | 'unavailable' | 'appointment'
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      pro_crm_catalog_terms: {
+        Row: {
+          created_at: string
+          id: string
+          kind: 'service_category' | 'service_trade' | 'product_category' | 'unit' | 'price_type' | 'spec_name'
+          label: string
+          label_key: string | null
+          owner_id: string
+          price_mode: 'flat' | 'unit' | 'range' | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: 'service_category' | 'service_trade' | 'product_category' | 'unit' | 'price_type' | 'spec_name'
+          label: string
+          label_key?: never
+          owner_id: string
+          price_mode?: 'flat' | 'unit' | 'range' | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: 'service_category' | 'service_trade' | 'product_category' | 'unit' | 'price_type' | 'spec_name'
+          label?: string
+          label_key?: never
+          owner_id?: string
+          price_mode?: 'flat' | 'unit' | 'range' | null
+        }
+        Relationships: []
+      }
+      pro_crm_contact_methods: {
+        Row: {
+          created_at: string
+          customer_id: string
+          id: string
+          is_primary: boolean
+          kind: string
+          label: string | null
+          value: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: string
+          id?: string
+          is_primary?: boolean
+          kind: string
+          label?: string | null
+          value: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          id?: string
+          is_primary?: boolean
+          kind?: string
+          label?: string | null
+          value?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_contact_methods_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_contact_roles: {
+        Row: {
+          contact_id: string
+          created_at: string
+          role_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          contact_id: string
+          created_at?: string
+          role_id: string
+        }
+        Update: {
+          contact_id?: string
+          created_at?: string
+          role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_contact_roles_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_contact_roles_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_customer_attachments: {
+        Row: {
+          created_at: string
+          customer_id: string
+          file_name: string
+          file_size_bytes: number
+          id: string
+          owner_id: string
+          storage_path: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: string
+          file_name: string
+          file_size_bytes: number
+          id?: string
+          owner_id: string
+          storage_path: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          file_name?: string
+          file_size_bytes?: number
+          id?: string
+          owner_id?: string
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_customer_attachments_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_customer_documents: {
+        Row: {
+          content_type: string
+          created_at: string
+          customer_id: string
+          file_name: string
+          file_path: string
+          file_size_bytes: number
+          id: string
+          kind: 'contract' | 'project_pdf' | 'agreement' | 'other'
+          maintenance_plan_id: string | null
+          maintenance_visit_id: string | null
+          owner_id: string
+          project_id: string | null
+          title: string
+          visible_to_customer: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          content_type: string
+          created_at?: string
+          customer_id: string
+          file_name: string
+          file_path: string
+          file_size_bytes: number
+          id?: string
+          kind: 'contract' | 'project_pdf' | 'agreement' | 'other'
+          maintenance_plan_id?: string | null
+          maintenance_visit_id?: string | null
+          owner_id: string
+          project_id?: string | null
+          title: string
+          visible_to_customer?: boolean
+        }
+        Update: {
+          content_type?: string
+          created_at?: string
+          customer_id?: string
+          file_name?: string
+          file_path?: string
+          file_size_bytes?: number
+          id?: string
+          kind?: 'contract' | 'project_pdf' | 'agreement' | 'other'
+          maintenance_plan_id?: string | null
+          maintenance_visit_id?: string | null
+          owner_id?: string
+          project_id?: string | null
+          title?: string
+          visible_to_customer?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_customer_documents_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_customer_documents_maintenance_plan_id_fkey"
+            columns: ["maintenance_plan_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_customer_documents_maintenance_visit_id_fkey"
+            columns: ["maintenance_visit_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_visits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_customer_documents_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_customer_places: {
+        Row: {
+          created_at: string
+          customer_id: string
+          id: string
+          owner_id: string
+          place_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: string
+          id?: string
+          owner_id: string
+          place_id: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          id?: string
+          owner_id?: string
+          place_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_customer_places_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_customer_places_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "customer_places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_customers: {
+        Row: {
+          address_nickname: string | null
+          apartment: string | null
+          bcc: string | null
+          billing_address_city: string | null
+          billing_address_country: string | null
+          billing_address_state: string | null
+          billing_address_street_1: string | null
+          billing_address_street_2: string | null
+          billing_address_zip_code: string | null
+          billing_email: string | null
+          cc: string | null
+          city: string | null
+          company_name: string | null
+          created_at: string
+          custom_fields: Json | null
+          display_id: string
+          display_name: string | null
+          email: string | null
+          fax: string | null
+          first_name: string
+          id: string
+          invoice_language: 'en' | 'es'
+          labor_cost_cents_per_hour: number | null
+          last_name: string
+          mobile_number: string | null
+          notes: string | null
+          opening_balance: number | null
+          other: string | null
+          owner_id: string
+          payment_terms: string | null
+          phone: string | null
+          place_id: string | null
+          places_imported_at: string | null
+          portal_kind: 'house' | 'business' | 'building' | null
+          portal_user_id: string | null
+          primary_payment_method: string | null
+          review_requested_at: string | null
+          shipping_address_city: string | null
+          shipping_address_country: string | null
+          shipping_address_state: string | null
+          shipping_address_street_1: string | null
+          shipping_address_street_2: string | null
+          shipping_address_zip_code: string | null
+          shipping_same_as_billing: boolean
+          state: string | null
+          street_address: string | null
+          tax_id_last4: string | null
+          updated_at: string
+          w9_received_at: string | null
+          website: string | null
+          zip_code: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address_nickname?: string | null
+          apartment?: string | null
+          bcc?: string | null
+          billing_address_city?: string | null
+          billing_address_country?: string | null
+          billing_address_state?: string | null
+          billing_address_street_1?: string | null
+          billing_address_street_2?: string | null
+          billing_address_zip_code?: string | null
+          billing_email?: string | null
+          cc?: string | null
+          city?: string | null
+          company_name?: string | null
+          created_at?: string
+          custom_fields?: Json | null
+          display_id?: string
+          display_name?: string | null
+          email?: string | null
+          fax?: string | null
+          first_name: string
+          id?: string
+          invoice_language?: 'en' | 'es'
+          labor_cost_cents_per_hour?: number | null
+          last_name: string
+          mobile_number?: string | null
+          notes?: string | null
+          opening_balance?: number | null
+          other?: string | null
+          owner_id: string
+          payment_terms?: string | null
+          phone?: string | null
+          place_id?: string | null
+          places_imported_at?: string | null
+          portal_kind?: 'house' | 'business' | 'building' | null
+          portal_user_id?: string | null
+          primary_payment_method?: string | null
+          review_requested_at?: string | null
+          shipping_address_city?: string | null
+          shipping_address_country?: string | null
+          shipping_address_state?: string | null
+          shipping_address_street_1?: string | null
+          shipping_address_street_2?: string | null
+          shipping_address_zip_code?: string | null
+          shipping_same_as_billing?: boolean
+          state?: string | null
+          street_address?: string | null
+          tax_id_last4?: string | null
+          updated_at?: string
+          w9_received_at?: string | null
+          website?: string | null
+          zip_code?: string | null
+        }
+        Update: {
+          address_nickname?: string | null
+          apartment?: string | null
+          bcc?: string | null
+          billing_address_city?: string | null
+          billing_address_country?: string | null
+          billing_address_state?: string | null
+          billing_address_street_1?: string | null
+          billing_address_street_2?: string | null
+          billing_address_zip_code?: string | null
+          billing_email?: string | null
+          cc?: string | null
+          city?: string | null
+          company_name?: string | null
+          created_at?: string
+          custom_fields?: Json | null
+          display_id?: string
+          display_name?: string | null
+          email?: string | null
+          fax?: string | null
+          first_name?: string
+          id?: string
+          invoice_language?: 'en' | 'es'
+          labor_cost_cents_per_hour?: number | null
+          last_name?: string
+          mobile_number?: string | null
+          notes?: string | null
+          opening_balance?: number | null
+          other?: string | null
+          owner_id?: string
+          payment_terms?: string | null
+          phone?: string | null
+          place_id?: string | null
+          places_imported_at?: string | null
+          portal_kind?: 'house' | 'business' | 'building' | null
+          portal_user_id?: string | null
+          primary_payment_method?: string | null
+          review_requested_at?: string | null
+          shipping_address_city?: string | null
+          shipping_address_country?: string | null
+          shipping_address_state?: string | null
+          shipping_address_street_1?: string | null
+          shipping_address_street_2?: string | null
+          shipping_address_zip_code?: string | null
+          shipping_same_as_billing?: boolean
+          state?: string | null
+          street_address?: string | null
+          tax_id_last4?: string | null
+          updated_at?: string
+          w9_received_at?: string | null
+          website?: string | null
+          zip_code?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_customers_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "customer_places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_document_events: {
+        Row: {
+          action: 'sent' | 'payment_recorded' | 'payment_voided' | 'cancelled' | 'reminded' | 'recurred'
+          actor_id: string | null
+          created_at: string
+          id: string
+          invoice_id: string
+          owner_id: string
+          payload: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          action: 'sent' | 'payment_recorded' | 'payment_voided' | 'cancelled' | 'reminded' | 'recurred'
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          invoice_id: string
+          owner_id: string
+          payload?: NonNullable<Json>
+        }
+        Update: {
+          action?: 'sent' | 'payment_recorded' | 'payment_voided' | 'cancelled' | 'reminded' | 'recurred'
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          invoice_id?: string
+          owner_id?: string
+          payload?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_document_events_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_email_deliveries: {
+        Row: {
+          customer_id: string | null
+          detail: string | null
+          estimate_id: string | null
+          id: string
+          invoice_id: string | null
+          kind: string
+          owner_id: string
+          resend_email_id: string
+          sent_at: string
+          status: string
+          to_email: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          customer_id?: string | null
+          detail?: string | null
+          estimate_id?: string | null
+          id?: string
+          invoice_id?: string | null
+          kind: string
+          owner_id: string
+          resend_email_id: string
+          sent_at?: string
+          status?: string
+          to_email: string
+          updated_at?: string
+        }
+        Update: {
+          customer_id?: string | null
+          detail?: string | null
+          estimate_id?: string | null
+          id?: string
+          invoice_id?: string | null
+          kind?: string
+          owner_id?: string
+          resend_email_id?: string
+          sent_at?: string
+          status?: string
+          to_email?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_email_deliveries_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_email_deliveries_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_estimates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_email_deliveries_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_estimate_costs: {
+        Row: {
+          amount_cents: number
+          area: string | null
+          created_at: string
+          detail: string | null
+          estimate_id: string
+          id: string
+          kind: string
+          name: string
+          owner_id: string
+          qty: number
+          sort_order: number
+          unit: string
+          unit_cost_cents: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents?: number
+          area?: string | null
+          created_at?: string
+          detail?: string | null
+          estimate_id: string
+          id?: string
+          kind?: string
+          name: string
+          owner_id: string
+          qty?: number
+          sort_order?: number
+          unit?: string
+          unit_cost_cents?: number
+        }
+        Update: {
+          amount_cents?: number
+          area?: string | null
+          created_at?: string
+          detail?: string | null
+          estimate_id?: string
+          id?: string
+          kind?: string
+          name?: string
+          owner_id?: string
+          qty?: number
+          sort_order?: number
+          unit?: string
+          unit_cost_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_estimate_costs_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_estimates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_estimate_materials: {
+        Row: {
+          area: string | null
+          brand: string | null
+          catalog_item_id: string | null
+          created_at: string
+          estimate_id: string
+          id: string
+          name: string
+          options: string | null
+          owner_id: string
+          product_id: string | null
+          qty: number
+          sort_order: number
+          unit: string
+        }
+        ComputedFields: never
+        Insert: {
+          area?: string | null
+          brand?: string | null
+          catalog_item_id?: string | null
+          created_at?: string
+          estimate_id: string
+          id?: string
+          name: string
+          options?: string | null
+          owner_id: string
+          product_id?: string | null
+          qty?: number
+          sort_order?: number
+          unit?: string
+        }
+        Update: {
+          area?: string | null
+          brand?: string | null
+          catalog_item_id?: string | null
+          created_at?: string
+          estimate_id?: string
+          id?: string
+          name?: string
+          options?: string | null
+          owner_id?: string
+          product_id?: string | null
+          qty?: number
+          sort_order?: number
+          unit?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_estimate_materials_catalog_item_id_fkey"
+            columns: ["catalog_item_id"]
+            isOneToOne: false
+            referencedRelation: "trade_catalog_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_estimate_materials_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_estimates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_estimate_materials_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_estimates: {
+        Row: {
+          agreement_kind: string
+          amount_cents: number
+          created_at: string
+          customer_id: string
+          deposit_cents: number
+          discount_cents: number
+          discount_kind: "percent" | "amount" | null
+          discount_value: number
+          display_id: string
+          due_date: string | null
+          id: string
+          job_area: string | null
+          line_items: Json | null
+          maintenance_frequency: string | null
+          note: string | null
+          owner_id: string
+          place_id: string | null
+          signature_data: string | null
+          signed_at: string | null
+          signer_name: string | null
+          source: string | null
+          status: 'draft' | 'sent' | 'accepted' | 'declined'
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          agreement_kind?: string
+          amount_cents?: number
+          created_at?: string
+          customer_id: string
+          deposit_cents?: number
+          discount_cents?: number
+          discount_kind?: "percent" | "amount" | null
+          discount_value?: number
+          display_id?: string
+          due_date?: string | null
+          id?: string
+          job_area?: string | null
+          line_items?: Json | null
+          maintenance_frequency?: string | null
+          note?: string | null
+          owner_id: string
+          place_id?: string | null
+          signature_data?: string | null
+          signed_at?: string | null
+          signer_name?: string | null
+          source?: string | null
+          status?: 'draft' | 'sent' | 'accepted' | 'declined'
+          updated_at?: string
+        }
+        Update: {
+          agreement_kind?: string
+          amount_cents?: number
+          created_at?: string
+          customer_id?: string
+          deposit_cents?: number
+          discount_cents?: number
+          discount_kind?: "percent" | "amount" | null
+          discount_value?: number
+          display_id?: string
+          due_date?: string | null
+          id?: string
+          job_area?: string | null
+          line_items?: Json | null
+          maintenance_frequency?: string | null
+          note?: string | null
+          owner_id?: string
+          place_id?: string | null
+          signature_data?: string | null
+          signed_at?: string | null
+          signer_name?: string | null
+          source?: string | null
+          status?: 'draft' | 'sent' | 'accepted' | 'declined'
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_estimates_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_estimates_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "customer_places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_expenses: {
+        Row: {
+          amount_cents: number
+          billed_at: string | null
+          billed_invoice_id: string | null
+          category: string
+          created_at: string
+          description: string | null
+          display_id: string
+          expense_date: string
+          id: string
+          maintenance_plan_id: string | null
+          note: string | null
+          ordered_by: string | null
+          owner_id: string
+          payment_method: string | null
+          po_number: string | null
+          project_id: string | null
+          purchase_order_id: string | null
+          quantity: number | null
+          receipt_url: string | null
+          requested_by: string | null
+          supplier_id: string | null
+          tool_id: string | null
+          unit: string | null
+          updated_at: string
+          vehicle_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents?: number
+          billed_at?: string | null
+          billed_invoice_id?: string | null
+          category?: string
+          created_at?: string
+          description?: string | null
+          display_id?: string
+          expense_date?: string
+          id?: string
+          maintenance_plan_id?: string | null
+          note?: string | null
+          ordered_by?: string | null
+          owner_id: string
+          payment_method?: string | null
+          po_number?: string | null
+          project_id?: string | null
+          purchase_order_id?: string | null
+          quantity?: number | null
+          receipt_url?: string | null
+          requested_by?: string | null
+          supplier_id?: string | null
+          tool_id?: string | null
+          unit?: string | null
+          updated_at?: string
+          vehicle_id?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          billed_at?: string | null
+          billed_invoice_id?: string | null
+          category?: string
+          created_at?: string
+          description?: string | null
+          display_id?: string
+          expense_date?: string
+          id?: string
+          maintenance_plan_id?: string | null
+          note?: string | null
+          ordered_by?: string | null
+          owner_id?: string
+          payment_method?: string | null
+          po_number?: string | null
+          project_id?: string | null
+          purchase_order_id?: string | null
+          quantity?: number | null
+          receipt_url?: string | null
+          requested_by?: string | null
+          supplier_id?: string | null
+          tool_id?: string | null
+          unit?: string | null
+          updated_at?: string
+          vehicle_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_expenses_billed_invoice_id_fkey"
+            columns: ["billed_invoice_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_expenses_maintenance_plan_id_fkey"
+            columns: ["maintenance_plan_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_expenses_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_expenses_purchase_order_id_fkey"
+            columns: ["purchase_order_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_purchase_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_expenses_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_expenses_tool_id_fkey"
+            columns: ["tool_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_tools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_expenses_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_hardscape_catalog: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          name: string
+          owner_id: string
+          rate_cents: number
+          service_group: string | null
+          sort_order: number
+          unit: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          name: string
+          owner_id: string
+          rate_cents?: number
+          service_group?: string | null
+          sort_order?: number
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          name?: string
+          owner_id?: string
+          rate_cents?: number
+          service_group?: string | null
+          sort_order?: number
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      pro_crm_invoice_attachments: {
+        Row: {
+          content_type: string
+          created_at: string
+          file_name: string
+          file_path: string
+          file_size_bytes: number
+          id: string
+          invoice_id: string
+          owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_type: string
+          created_at?: string
+          file_name: string
+          file_path: string
+          file_size_bytes: number
+          id?: string
+          invoice_id: string
+          owner_id: string
+        }
+        Update: {
+          content_type?: string
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          file_size_bytes?: number
+          id?: string
+          invoice_id?: string
+          owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_invoice_attachments_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_invoice_payments: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          id: string
+          invoice_id: string
+          method: string
+          note: string | null
+          owner_id: string
+          payment_date: string
+          reference: string | null
+          voided_at: string | null
+          voided_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          id?: string
+          invoice_id: string
+          method?: string
+          note?: string | null
+          owner_id: string
+          payment_date?: string
+          reference?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          id?: string
+          invoice_id?: string
+          method?: string
+          note?: string | null
+          owner_id?: string
+          payment_date?: string
+          reference?: string | null
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_invoice_payments_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_invoices: {
+        Row: {
+          amount_cents: number
+          business_id: string | null
+          company_display: Json | null
+          converted_from_estimate_at: string | null
+          converted_from_estimate_by: string | null
+          created_at: string
+          customer_id: string
+          discount_cents: number
+          discount_kind: "percent" | "amount" | null
+          discount_value: number
+          display_id: string
+          due_date: string | null
+          due_soon_reminded_at: string | null
+          estimate_id: string | null
+          id: string
+          invoice_date: string
+          invoice_number: string
+          last_reminded_at: string | null
+          last_reminder_at: string | null
+          line_items: Json | null
+          maintenance_plan_id: string | null
+          note: string | null
+          owner_id: string
+          payment_applied_cents: number
+          payment_terms: string | null
+          place_id: string | null
+          po_number: string | null
+          project_id: string | null
+          recurring_invoice_id: string | null
+          reminder_count: number
+          status: 'draft' | 'sent' | 'partial' | 'paid' | 'overdue' | 'cancelled'
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents?: number
+          business_id?: string | null
+          company_display?: Json | null
+          converted_from_estimate_at?: string | null
+          converted_from_estimate_by?: string | null
+          created_at?: string
+          customer_id: string
+          discount_cents?: number
+          discount_kind?: "percent" | "amount" | null
+          discount_value?: number
+          display_id?: string
+          due_date?: string | null
+          due_soon_reminded_at?: string | null
+          estimate_id?: string | null
+          id?: string
+          invoice_date?: string
+          invoice_number: string
+          last_reminded_at?: string | null
+          last_reminder_at?: string | null
+          line_items?: Json | null
+          maintenance_plan_id?: string | null
+          note?: string | null
+          owner_id: string
+          payment_applied_cents?: number
+          payment_terms?: string | null
+          place_id?: string | null
+          po_number?: string | null
+          project_id?: string | null
+          recurring_invoice_id?: string | null
+          reminder_count?: number
+          status?: 'draft' | 'sent' | 'partial' | 'paid' | 'overdue' | 'cancelled'
+          updated_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          business_id?: string | null
+          company_display?: Json | null
+          converted_from_estimate_at?: string | null
+          converted_from_estimate_by?: string | null
+          created_at?: string
+          customer_id?: string
+          discount_cents?: number
+          discount_kind?: "percent" | "amount" | null
+          discount_value?: number
+          display_id?: string
+          due_date?: string | null
+          due_soon_reminded_at?: string | null
+          estimate_id?: string | null
+          id?: string
+          invoice_date?: string
+          invoice_number?: string
+          last_reminded_at?: string | null
+          last_reminder_at?: string | null
+          line_items?: Json | null
+          maintenance_plan_id?: string | null
+          note?: string | null
+          owner_id?: string
+          payment_applied_cents?: number
+          payment_terms?: string | null
+          place_id?: string | null
+          po_number?: string | null
+          project_id?: string | null
+          recurring_invoice_id?: string | null
+          reminder_count?: number
+          status?: 'draft' | 'sent' | 'partial' | 'paid' | 'overdue' | 'cancelled'
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_invoices_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_invoices_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_invoices_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_estimates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_invoices_maintenance_plan_id_fkey"
+            columns: ["maintenance_plan_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_invoices_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "customer_places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_invoices_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_invoices_recurring_invoice_id_fkey"
+            columns: ["recurring_invoice_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_recurring_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_items: {
+        Row: {
+          category: string | null
+          created_at: string
+          description: string | null
+          display_id: string
+          display_order: number
+          id: string
+          image_url: string | null
+          item_type: 'service' | 'product'
+          name: string
+          owner_id: string
+          price_cents: number
+          sku: string | null
+          unit: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          display_id?: string
+          display_order?: number
+          id?: string
+          image_url?: string | null
+          item_type?: 'service' | 'product'
+          name: string
+          owner_id: string
+          price_cents?: number
+          sku?: string | null
+          unit?: string | null
+          updated_at?: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          display_id?: string
+          display_order?: number
+          id?: string
+          image_url?: string | null
+          item_type?: 'service' | 'product'
+          name?: string
+          owner_id?: string
+          price_cents?: number
+          sku?: string | null
+          unit?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      pro_crm_line_descriptions: {
+        Row: {
+          created_at: string
+          description: string
+          description_key: string
+          id: string
+          item_key: string
+          item_name: string
+          last_used_at: string
+          owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description: string
+          description_key: string
+          id?: string
+          item_key: string
+          item_name: string
+          last_used_at?: string
+          owner_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          description_key?: string
+          id?: string
+          item_key?: string
+          item_name?: string
+          last_used_at?: string
+          owner_id?: string
+        }
+        Relationships: []
+      }
+      pro_crm_maintenance_day_trips: {
+        Row: {
+          created_at: string
+          day_id: string
+          duration_seconds: number | null
+          ended_at: string | null
+          from_customer_id: string | null
+          from_visit_id: string | null
+          id: string
+          miles: number | null
+          note: string | null
+          owner_id: string
+          started_at: string
+          to_customer_id: string | null
+          to_visit_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          day_id: string
+          duration_seconds?: number | null
+          ended_at?: string | null
+          from_customer_id?: string | null
+          from_visit_id?: string | null
+          id?: string
+          miles?: number | null
+          note?: string | null
+          owner_id: string
+          started_at?: string
+          to_customer_id?: string | null
+          to_visit_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          day_id?: string
+          duration_seconds?: number | null
+          ended_at?: string | null
+          from_customer_id?: string | null
+          from_visit_id?: string | null
+          id?: string
+          miles?: number | null
+          note?: string | null
+          owner_id?: string
+          started_at?: string
+          to_customer_id?: string | null
+          to_visit_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_maintenance_day_trips_day_id_fkey"
+            columns: ["day_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_days"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_day_trips_from_customer_id_fkey"
+            columns: ["from_customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_day_trips_from_visit_id_fkey"
+            columns: ["from_visit_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_visits"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_day_trips_to_customer_id_fkey"
+            columns: ["to_customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_day_trips_to_visit_id_fkey"
+            columns: ["to_visit_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_visits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_maintenance_days: {
+        Row: {
+          business_id: string | null
+          created_at: string
+          ended_at: string | null
+          id: string
+          max_workers: number
+          notes: string | null
+          owner_id: string
+          started_at: string
+          status: string
+          total_break_seconds: number
+          total_labor_seconds: number
+          total_trip_seconds: number
+          total_visit_seconds: number
+          total_work_pause_seconds: number
+          trip_count: number
+          updated_at: string
+          visit_count: number
+          work_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_id?: string | null
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          max_workers?: number
+          notes?: string | null
+          owner_id: string
+          started_at?: string
+          status?: string
+          total_break_seconds?: number
+          total_labor_seconds?: number
+          total_trip_seconds?: number
+          total_visit_seconds?: number
+          total_work_pause_seconds?: number
+          trip_count?: number
+          updated_at?: string
+          visit_count?: number
+          work_date: string
+        }
+        Update: {
+          business_id?: string | null
+          created_at?: string
+          ended_at?: string | null
+          id?: string
+          max_workers?: number
+          notes?: string | null
+          owner_id?: string
+          started_at?: string
+          status?: string
+          total_break_seconds?: number
+          total_labor_seconds?: number
+          total_trip_seconds?: number
+          total_visit_seconds?: number
+          total_work_pause_seconds?: number
+          trip_count?: number
+          updated_at?: string
+          visit_count?: number
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_maintenance_days_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_maintenance_plans: {
+        Row: {
+          access_notes: string | null
+          amount_cents: number | null
+          created_at: string
+          customer_id: string
+          end_date: string | null
+          frequency: 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly'
+          id: string
+          is_active: boolean
+          last_visit_date: string | null
+          name: string
+          next_visit_date: string | null
+          owner_id: string
+          place_id: string | null
+          scope_of_work: string | null
+          source_estimate_id: string | null
+          summary: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_notes?: string | null
+          amount_cents?: number | null
+          created_at?: string
+          customer_id: string
+          end_date?: string | null
+          frequency: 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly'
+          id?: string
+          is_active?: boolean
+          last_visit_date?: string | null
+          name: string
+          next_visit_date?: string | null
+          owner_id: string
+          place_id?: string | null
+          scope_of_work?: string | null
+          source_estimate_id?: string | null
+          summary?: string | null
+          updated_at?: string
+        }
+        Update: {
+          access_notes?: string | null
+          amount_cents?: number | null
+          created_at?: string
+          customer_id?: string
+          end_date?: string | null
+          frequency?: 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly'
+          id?: string
+          is_active?: boolean
+          last_visit_date?: string | null
+          name?: string
+          next_visit_date?: string | null
+          owner_id?: string
+          place_id?: string | null
+          scope_of_work?: string | null
+          source_estimate_id?: string | null
+          summary?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_maintenance_plans_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_plans_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "customer_places"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_plans_source_estimate_id_fkey"
+            columns: ["source_estimate_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_estimates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_maintenance_plant_images: {
+        Row: {
+          created_at: string
+          drive_file_id: string
+          id: string
+          owner_id: string
+          plant_id: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          drive_file_id: string
+          id?: string
+          owner_id: string
+          plant_id: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          drive_file_id?: string
+          id?: string
+          owner_id?: string
+          plant_id?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_maintenance_plant_images_drive_file_id_fkey"
+            columns: ["drive_file_id"]
+            isOneToOne: false
+            referencedRelation: "pro_drive_files"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_plant_images_plant_id_fkey"
+            columns: ["plant_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_plants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_maintenance_plants: {
+        Row: {
+          area: string | null
+          created_at: string
+          created_by: string | null
+          customer_id: string
+          id: string
+          name: string
+          notes: string | null
+          owner_id: string
+          plan_id: string | null
+          quantity: number
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          area?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id: string
+          id?: string
+          name: string
+          notes?: string | null
+          owner_id: string
+          plan_id?: string | null
+          quantity?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          area?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string
+          id?: string
+          name?: string
+          notes?: string | null
+          owner_id?: string
+          plan_id?: string | null
+          quantity?: number
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_maintenance_plants_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_plants_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_maintenance_service_options: {
+        Row: {
+          created_at: string
+          description_template: string
+          id: string
+          is_active: boolean
+          is_default_seed: boolean
+          name: string
+          owner_id: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description_template?: string
+          id?: string
+          is_active?: boolean
+          is_default_seed?: boolean
+          name: string
+          owner_id: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description_template?: string
+          id?: string
+          is_active?: boolean
+          is_default_seed?: boolean
+          name?: string
+          owner_id?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      pro_crm_maintenance_visit_breaks: {
+        Row: {
+          created_at: string
+          duration_seconds: number | null
+          ended_at: string | null
+          id: string
+          kind: string
+          reason: string | null
+          started_at: string
+          visit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          duration_seconds?: number | null
+          ended_at?: string | null
+          id?: string
+          kind?: string
+          reason?: string | null
+          started_at?: string
+          visit_id: string
+        }
+        Update: {
+          created_at?: string
+          duration_seconds?: number | null
+          ended_at?: string | null
+          id?: string
+          kind?: string
+          reason?: string | null
+          started_at?: string
+          visit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_maintenance_visit_breaks_visit_id_fkey"
+            columns: ["visit_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_visits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_maintenance_visit_crew: {
+        Row: {
+          contact_id: string | null
+          created_at: string
+          crew_member_id: string | null
+          is_responsible: boolean
+          visit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          contact_id?: string | null
+          created_at?: string
+          crew_member_id?: string | null
+          is_responsible?: boolean
+          visit_id: string
+        }
+        Update: {
+          contact_id?: string | null
+          created_at?: string
+          crew_member_id?: string | null
+          is_responsible?: boolean
+          visit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_maintenance_visit_crew_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_visit_crew_crew_member_id_fkey"
+            columns: ["crew_member_id"]
+            isOneToOne: false
+            referencedRelation: "business_crew_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_visit_crew_visit_id_fkey"
+            columns: ["visit_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_visits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_maintenance_visit_media: {
+        Row: {
+          caption: string | null
+          created_at: string
+          drive_file_id: string
+          id: string
+          kind: string
+          orientation: string | null
+          owner_id: string
+          phase: string
+          sort_order: number
+          visit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          caption?: string | null
+          created_at?: string
+          drive_file_id: string
+          id?: string
+          kind: string
+          orientation?: string | null
+          owner_id: string
+          phase: string
+          sort_order?: number
+          visit_id: string
+        }
+        Update: {
+          caption?: string | null
+          created_at?: string
+          drive_file_id?: string
+          id?: string
+          kind?: string
+          orientation?: string | null
+          owner_id?: string
+          phase?: string
+          sort_order?: number
+          visit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_maintenance_visit_media_drive_file_id_fkey"
+            columns: ["drive_file_id"]
+            isOneToOne: false
+            referencedRelation: "pro_drive_files"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_visit_media_visit_id_fkey"
+            columns: ["visit_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_visits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_maintenance_visit_services: {
+        Row: {
+          created_at: string
+          description: string
+          id: string
+          name: string
+          service_option_id: string | null
+          sort_order: number
+          visit_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string
+          id?: string
+          name: string
+          service_option_id?: string | null
+          sort_order?: number
+          visit_id: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          id?: string
+          name?: string
+          service_option_id?: string | null
+          sort_order?: number
+          visit_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_maintenance_visit_services_service_option_id_fkey"
+            columns: ["service_option_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_service_options"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_visit_services_visit_id_fkey"
+            columns: ["visit_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_visits"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_maintenance_visits: {
+        Row: {
+          break_seconds: number
+          business_id: string | null
+          created_at: string
+          created_by: string
+          customer_id: string
+          day_id: string | null
+          duration_seconds: number | null
+          ended_at: string | null
+          generated_description: string | null
+          id: string
+          labor_seconds: number | null
+          maintenance_plan_id: string | null
+          notes: string | null
+          owner_id: string
+          pause_reason: string | null
+          pause_started_at: string | null
+          project_id: string | null
+          responsible_contact_id: string | null
+          responsible_crew_id: string | null
+          started_at: string
+          status: string
+          updated_at: string
+          work_pause_seconds: number
+          worker_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          break_seconds?: number
+          business_id?: string | null
+          created_at?: string
+          created_by: string
+          customer_id: string
+          day_id?: string | null
+          duration_seconds?: number | null
+          ended_at?: string | null
+          generated_description?: string | null
+          id?: string
+          labor_seconds?: number | null
+          maintenance_plan_id?: string | null
+          notes?: string | null
+          owner_id: string
+          pause_reason?: string | null
+          pause_started_at?: string | null
+          project_id?: string | null
+          responsible_contact_id?: string | null
+          responsible_crew_id?: string | null
+          started_at?: string
+          status?: string
+          updated_at?: string
+          work_pause_seconds?: number
+          worker_count?: number
+        }
+        Update: {
+          break_seconds?: number
+          business_id?: string | null
+          created_at?: string
+          created_by?: string
+          customer_id?: string
+          day_id?: string | null
+          duration_seconds?: number | null
+          ended_at?: string | null
+          generated_description?: string | null
+          id?: string
+          labor_seconds?: number | null
+          maintenance_plan_id?: string | null
+          notes?: string | null
+          owner_id?: string
+          pause_reason?: string | null
+          pause_started_at?: string | null
+          project_id?: string | null
+          responsible_contact_id?: string | null
+          responsible_crew_id?: string | null
+          started_at?: string
+          status?: string
+          updated_at?: string
+          work_pause_seconds?: number
+          worker_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_maintenance_visits_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_visits_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_visits_day_id_fkey"
+            columns: ["day_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_days"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_visits_maintenance_plan_id_fkey"
+            columns: ["maintenance_plan_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_visits_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_visits_responsible_contact_id_fkey"
+            columns: ["responsible_contact_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_maintenance_visits_responsible_crew_id_fkey"
+            columns: ["responsible_crew_id"]
+            isOneToOne: false
+            referencedRelation: "business_crew_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_mileage_trips: {
+        Row: {
+          amount_cents: number
+          cost_per_mile_cents: number
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          customer_id: string | null
+          destination_label: string | null
+          end_lat: number | null
+          end_lng: number | null
+          ended_at: string | null
+          estimate_id: string | null
+          expense_id: string | null
+          id: string
+          maintenance_plan_id: string | null
+          miles: number
+          note: string | null
+          origin_label: string | null
+          owner_id: string
+          project_id: string | null
+          purpose: 'job' | 'estimate' | 'supply_run' | 'other'
+          route_polyline: string | null
+          start_lat: number | null
+          start_lng: number | null
+          started_at: string | null
+          tracked: boolean
+          trip_date: string
+          trip_type_id: string | null
+          updated_at: string
+          vehicle_id: string | null
+          vehicle_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents?: number
+          cost_per_mile_cents: number
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          customer_id?: string | null
+          destination_label?: string | null
+          end_lat?: number | null
+          end_lng?: number | null
+          ended_at?: string | null
+          estimate_id?: string | null
+          expense_id?: string | null
+          id?: string
+          maintenance_plan_id?: string | null
+          miles: number
+          note?: string | null
+          origin_label?: string | null
+          owner_id: string
+          project_id?: string | null
+          purpose?: 'job' | 'estimate' | 'supply_run' | 'other'
+          route_polyline?: string | null
+          start_lat?: number | null
+          start_lng?: number | null
+          started_at?: string | null
+          tracked?: boolean
+          trip_date?: string
+          trip_type_id?: string | null
+          updated_at?: string
+          vehicle_id?: string | null
+          vehicle_name: string
+        }
+        Update: {
+          amount_cents?: number
+          cost_per_mile_cents?: number
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          customer_id?: string | null
+          destination_label?: string | null
+          end_lat?: number | null
+          end_lng?: number | null
+          ended_at?: string | null
+          estimate_id?: string | null
+          expense_id?: string | null
+          id?: string
+          maintenance_plan_id?: string | null
+          miles?: number
+          note?: string | null
+          origin_label?: string | null
+          owner_id?: string
+          project_id?: string | null
+          purpose?: 'job' | 'estimate' | 'supply_run' | 'other'
+          route_polyline?: string | null
+          start_lat?: number | null
+          start_lng?: number | null
+          started_at?: string | null
+          tracked?: boolean
+          trip_date?: string
+          trip_type_id?: string | null
+          updated_at?: string
+          vehicle_id?: string | null
+          vehicle_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_mileage_trips_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_mileage_trips_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_estimates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_mileage_trips_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: true
+            referencedRelation: "pro_crm_expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_mileage_trips_maintenance_plan_id_fkey"
+            columns: ["maintenance_plan_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_mileage_trips_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_mileage_trips_trip_type_id_fkey"
+            columns: ["trip_type_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_trip_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_mileage_trips_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_product_images: {
+        Row: {
+          created_at: string
+          id: string
+          image_url: string
+          is_thumbnail: boolean
+          owner_id: string
+          product_id: string
+          sort_order: number
+          storage_path: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          image_url: string
+          is_thumbnail?: boolean
+          owner_id: string
+          product_id: string
+          sort_order?: number
+          storage_path?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          image_url?: string
+          is_thumbnail?: boolean
+          owner_id?: string
+          product_id?: string
+          sort_order?: number
+          storage_path?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_product_images_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_product_specs: {
+        Row: {
+          id: string
+          name: string
+          owner_id: string
+          product_id: string
+          sort_order: number
+          value: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          name: string
+          owner_id: string
+          product_id: string
+          sort_order?: number
+          value: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          owner_id?: string
+          product_id?: string
+          sort_order?: number
+          value?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_product_specs_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_products: {
+        Row: {
+          brand: string
+          catalog_item_id: string | null
+          category: string | null
+          created_at: string
+          description: string | null
+          display_id: string
+          display_order: number
+          id: string
+          name: string
+          owner_id: string
+          price_cents: number
+          show_on_profile: boolean
+          sku: string | null
+          status: 'active' | 'draft'
+          trade: string | null
+          unit: string
+          upc: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand?: string
+          catalog_item_id?: string | null
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          display_id?: string
+          display_order?: number
+          id?: string
+          name: string
+          owner_id: string
+          price_cents?: number
+          show_on_profile?: boolean
+          sku?: string | null
+          status?: 'active' | 'draft'
+          trade?: string | null
+          unit?: string
+          upc?: string | null
+          updated_at?: string
+        }
+        Update: {
+          brand?: string
+          catalog_item_id?: string | null
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          display_id?: string
+          display_order?: number
+          id?: string
+          name?: string
+          owner_id?: string
+          price_cents?: number
+          show_on_profile?: boolean
+          sku?: string | null
+          status?: 'active' | 'draft'
+          trade?: string | null
+          unit?: string
+          upc?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_products_catalog_item_id_fkey"
+            columns: ["catalog_item_id"]
+            isOneToOne: false
+            referencedRelation: "trade_catalog_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_project_material_deliveries: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          created_by_name: string | null
+          delivered_on: string
+          id: string
+          material_id: string
+          note: string | null
+          owner_id: string
+          project_id: string
+          quantity: number
+          source: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          delivered_on?: string
+          id?: string
+          material_id: string
+          note?: string | null
+          owner_id: string
+          project_id: string
+          quantity: number
+          source?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          created_by_name?: string | null
+          delivered_on?: string
+          id?: string
+          material_id?: string
+          note?: string | null
+          owner_id?: string
+          project_id?: string
+          quantity?: number
+          source?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_project_material_deliveries_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_project_materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_project_material_deliveries_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_project_materials: {
+        Row: {
+          catalog_item_id: string | null
+          created_at: string
+          created_by: string | null
+          estimate_material_id: string | null
+          estimated_qty: number | null
+          id: string
+          name: string
+          note: string | null
+          owner_id: string
+          planned_qty: number
+          product_id: string | null
+          project_id: string
+          sort_order: number
+          unit: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          catalog_item_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          estimate_material_id?: string | null
+          estimated_qty?: number | null
+          id?: string
+          name: string
+          note?: string | null
+          owner_id: string
+          planned_qty?: number
+          product_id?: string | null
+          project_id: string
+          sort_order?: number
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          catalog_item_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          estimate_material_id?: string | null
+          estimated_qty?: number | null
+          id?: string
+          name?: string
+          note?: string | null
+          owner_id?: string
+          planned_qty?: number
+          product_id?: string | null
+          project_id?: string
+          sort_order?: number
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_project_materials_catalog_item_id_fkey"
+            columns: ["catalog_item_id"]
+            isOneToOne: false
+            referencedRelation: "trade_catalog_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_project_materials_estimate_material_id_fkey"
+            columns: ["estimate_material_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_estimate_materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_project_materials_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_project_materials_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_project_members: {
+        Row: {
+          contact_id: string
+          created_at: string
+          project_id: string
+          role_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          contact_id: string
+          created_at?: string
+          project_id: string
+          role_id: string
+        }
+        Update: {
+          contact_id?: string
+          created_at?: string
+          project_id?: string
+          role_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_project_members_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_project_members_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_project_members_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_project_phases: {
+        Row: {
+          created_at: string
+          customer_note: string | null
+          end_date: string | null
+          id: string
+          name: string
+          owner_id: string
+          project_id: string
+          sort_order: number
+          start_date: string | null
+          status: 'planned' | 'in_progress' | 'done'
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_note?: string | null
+          end_date?: string | null
+          id?: string
+          name: string
+          owner_id: string
+          project_id: string
+          sort_order?: number
+          start_date?: string | null
+          status?: 'planned' | 'in_progress' | 'done'
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          customer_note?: string | null
+          end_date?: string | null
+          id?: string
+          name?: string
+          owner_id?: string
+          project_id?: string
+          sort_order?: number
+          start_date?: string | null
+          status?: 'planned' | 'in_progress' | 'done'
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_project_phases_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_projects: {
+        Row: {
+          created_at: string
+          customer_id: string
+          display_id: string
+          end_date: string | null
+          estimate_id: string | null
+          id: string
+          name: string
+          note: string | null
+          owner_id: string
+          place_id: string | null
+          shared: boolean
+          start_date: string | null
+          start_notice_sent_at: string | null
+          status: 'planned' | 'in_progress' | 'on_hold' | 'completed' | 'cancelled'
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          customer_id: string
+          display_id?: string
+          end_date?: string | null
+          estimate_id?: string | null
+          id?: string
+          name: string
+          note?: string | null
+          owner_id: string
+          place_id?: string | null
+          shared?: boolean
+          start_date?: string | null
+          start_notice_sent_at?: string | null
+          status?: 'planned' | 'in_progress' | 'on_hold' | 'completed' | 'cancelled'
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          customer_id?: string
+          display_id?: string
+          end_date?: string | null
+          estimate_id?: string | null
+          id?: string
+          name?: string
+          note?: string | null
+          owner_id?: string
+          place_id?: string | null
+          shared?: boolean
+          start_date?: string | null
+          start_notice_sent_at?: string | null
+          status?: 'planned' | 'in_progress' | 'on_hold' | 'completed' | 'cancelled'
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_projects_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_projects_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_estimates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_projects_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "customer_places"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_purchase_order_lines: {
+        Row: {
+          created_at: string
+          description: string
+          id: string
+          material_id: string | null
+          owner_id: string
+          purchase_order_id: string
+          quantity: number
+          received_qty: number
+          sort_order: number
+          unit: string
+          unit_price_cents: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description: string
+          id?: string
+          material_id?: string | null
+          owner_id: string
+          purchase_order_id: string
+          quantity: number
+          received_qty?: number
+          sort_order?: number
+          unit?: string
+          unit_price_cents?: number
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          id?: string
+          material_id?: string | null
+          owner_id?: string
+          purchase_order_id?: string
+          quantity?: number
+          received_qty?: number
+          sort_order?: number
+          unit?: string
+          unit_price_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_purchase_order_lines_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_project_materials"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_purchase_order_lines_purchase_order_id_fkey"
+            columns: ["purchase_order_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_purchase_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_purchase_orders: {
+        Row: {
+          confirmed_at: string | null
+          created_at: string
+          delivery_address: string | null
+          id: string
+          needed_by: string | null
+          notes: string | null
+          order_date: string
+          owner_id: string
+          po_number: string
+          project_id: string | null
+          sent_at: string | null
+          share_token: string | null
+          shipping_cents: number
+          status: string
+          subtotal_cents: number
+          supplier_id: string | null
+          tax_cents: number
+          total_cents: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          confirmed_at?: string | null
+          created_at?: string
+          delivery_address?: string | null
+          id?: string
+          needed_by?: string | null
+          notes?: string | null
+          order_date?: string
+          owner_id: string
+          po_number: string
+          project_id?: string | null
+          sent_at?: string | null
+          share_token?: string | null
+          shipping_cents?: number
+          status?: string
+          subtotal_cents?: number
+          supplier_id?: string | null
+          tax_cents?: number
+          total_cents?: number
+          updated_at?: string
+        }
+        Update: {
+          confirmed_at?: string | null
+          created_at?: string
+          delivery_address?: string | null
+          id?: string
+          needed_by?: string | null
+          notes?: string | null
+          order_date?: string
+          owner_id?: string
+          po_number?: string
+          project_id?: string | null
+          sent_at?: string | null
+          share_token?: string | null
+          shipping_cents?: number
+          status?: string
+          subtotal_cents?: number
+          supplier_id?: string | null
+          tax_cents?: number
+          total_cents?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_purchase_orders_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_purchase_orders_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_recurring_invoices: {
+        Row: {
+          amount_cents: number
+          business_id: string | null
+          created_at: string
+          customer_id: string
+          end_date: string | null
+          frequency: 'weekly' | 'biweekly' | 'monthly' | 'yearly'
+          id: string
+          is_active: boolean
+          line_items: Json | null
+          next_run_date: string
+          note: string | null
+          owner_id: string
+          payment_terms: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents?: number
+          business_id?: string | null
+          created_at?: string
+          customer_id: string
+          end_date?: string | null
+          frequency?: 'weekly' | 'biweekly' | 'monthly' | 'yearly'
+          id?: string
+          is_active?: boolean
+          line_items?: Json | null
+          next_run_date: string
+          note?: string | null
+          owner_id: string
+          payment_terms?: string | null
+          updated_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          business_id?: string | null
+          created_at?: string
+          customer_id?: string
+          end_date?: string | null
+          frequency?: 'weekly' | 'biweekly' | 'monthly' | 'yearly'
+          id?: string
+          is_active?: boolean
+          line_items?: Json | null
+          next_run_date?: string
+          note?: string | null
+          owner_id?: string
+          payment_terms?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_recurring_invoices_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_recurring_invoices_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_roles: {
+        Row: {
+          can_invoice: boolean
+          created_at: string
+          id: string
+          is_system: boolean
+          name: string
+          owner_id: string | null
+          slug: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          can_invoice?: boolean
+          created_at?: string
+          id?: string
+          is_system?: boolean
+          name: string
+          owner_id?: string | null
+          slug: string
+          sort_order?: number
+        }
+        Update: {
+          can_invoice?: boolean
+          created_at?: string
+          id?: string
+          is_system?: boolean
+          name?: string
+          owner_id?: string | null
+          slug?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      pro_crm_service_images: {
+        Row: {
+          created_at: string
+          id: string
+          image_url: string
+          is_thumbnail: boolean
+          owner_id: string
+          service_id: string
+          sort_order: number
+          storage_path: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          image_url: string
+          is_thumbnail?: boolean
+          owner_id: string
+          service_id: string
+          sort_order?: number
+          storage_path?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          image_url?: string
+          is_thumbnail?: boolean
+          owner_id?: string
+          service_id?: string
+          sort_order?: number
+          storage_path?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_service_images_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_services: {
+        Row: {
+          category: string | null
+          created_at: string
+          description: string | null
+          display_id: string
+          display_order: number
+          id: string
+          name: string
+          owner_id: string
+          price_cents: number
+          price_max_cents: number | null
+          price_min_cents: number | null
+          price_mode: 'flat' | 'unit' | 'range'
+          price_type: string
+          trade: string | null
+          unit: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          display_id?: string
+          display_order?: number
+          id?: string
+          name: string
+          owner_id: string
+          price_cents?: number
+          price_max_cents?: number | null
+          price_min_cents?: number | null
+          price_mode?: 'flat' | 'unit' | 'range'
+          price_type?: string
+          trade?: string | null
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          display_id?: string
+          display_order?: number
+          id?: string
+          name?: string
+          owner_id?: string
+          price_cents?: number
+          price_max_cents?: number | null
+          price_min_cents?: number | null
+          price_mode?: 'flat' | 'unit' | 'range'
+          price_type?: string
+          trade?: string | null
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      pro_crm_tasks: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          customer_id: string | null
+          display_id: string
+          end_at: string
+          id: string
+          meeting_with: string | null
+          note: string | null
+          other_label: string | null
+          owner_id: string
+          start_at: string
+          task_type: 'estimate_appointment' | 'business_meeting' | 'follow_up' | 'other'
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          display_id?: string
+          end_at: string
+          id?: string
+          meeting_with?: string | null
+          note?: string | null
+          other_label?: string | null
+          owner_id: string
+          start_at: string
+          task_type: 'estimate_appointment' | 'business_meeting' | 'follow_up' | 'other'
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          display_id?: string
+          end_at?: string
+          id?: string
+          meeting_with?: string | null
+          note?: string | null
+          other_label?: string | null
+          owner_id?: string
+          start_at?: string
+          task_type?: 'estimate_appointment' | 'business_meeting' | 'follow_up' | 'other'
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_tasks_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_time_entries: {
+        Row: {
+          contact_id: string | null
+          created_at: string
+          crew_member_id: string | null
+          hours: number
+          id: string
+          maintenance_plan_id: string | null
+          note: string | null
+          owner_id: string
+          person_name: string | null
+          project_id: string | null
+          rate_cents_per_hour: number
+          updated_at: string
+          work_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          contact_id?: string | null
+          created_at?: string
+          crew_member_id?: string | null
+          hours: number
+          id?: string
+          maintenance_plan_id?: string | null
+          note?: string | null
+          owner_id: string
+          person_name?: string | null
+          project_id?: string | null
+          rate_cents_per_hour?: number
+          updated_at?: string
+          work_date?: string
+        }
+        Update: {
+          contact_id?: string | null
+          created_at?: string
+          crew_member_id?: string | null
+          hours?: number
+          id?: string
+          maintenance_plan_id?: string | null
+          note?: string | null
+          owner_id?: string
+          person_name?: string | null
+          project_id?: string | null
+          rate_cents_per_hour?: number
+          updated_at?: string
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_time_entries_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_time_entries_crew_member_id_fkey"
+            columns: ["crew_member_id"]
+            isOneToOne: false
+            referencedRelation: "business_crew_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_time_entries_maintenance_plan_id_fkey"
+            columns: ["maintenance_plan_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_time_entries_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_tool_events: {
+        Row: {
+          actor_id: string | null
+          assigned_crew_id: string | null
+          created_at: string
+          id: string
+          maintenance_plan_id: string | null
+          note: string | null
+          owner_id: string
+          project_id: string | null
+          status: string | null
+          tool_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          assigned_crew_id?: string | null
+          created_at?: string
+          id?: string
+          maintenance_plan_id?: string | null
+          note?: string | null
+          owner_id: string
+          project_id?: string | null
+          status?: string | null
+          tool_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          assigned_crew_id?: string | null
+          created_at?: string
+          id?: string
+          maintenance_plan_id?: string | null
+          note?: string | null
+          owner_id?: string
+          project_id?: string | null
+          status?: string | null
+          tool_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_tool_events_assigned_crew_id_fkey"
+            columns: ["assigned_crew_id"]
+            isOneToOne: false
+            referencedRelation: "business_crew_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_tool_events_maintenance_plan_id_fkey"
+            columns: ["maintenance_plan_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_tool_events_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_tool_events_tool_id_fkey"
+            columns: ["tool_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_tools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_tools: {
+        Row: {
+          assigned_crew_id: string | null
+          brand: string | null
+          category: string | null
+          created_at: string
+          daily_rate_cents: number | null
+          id: string
+          kind: string
+          location: string | null
+          maintenance_plan_id: string | null
+          model: string | null
+          name: string
+          next_service_date: string | null
+          note: string | null
+          owner_id: string
+          photo_drive_file_id: string | null
+          project_id: string | null
+          purchase_cents: number
+          purchase_date: string | null
+          quantity: number
+          retired_at: string | null
+          salvage_cents: number
+          serial_number: string | null
+          status: string
+          updated_at: string
+          useful_life_years: number
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_crew_id?: string | null
+          brand?: string | null
+          category?: string | null
+          created_at?: string
+          daily_rate_cents?: number | null
+          id?: string
+          kind?: string
+          location?: string | null
+          maintenance_plan_id?: string | null
+          model?: string | null
+          name: string
+          next_service_date?: string | null
+          note?: string | null
+          owner_id: string
+          photo_drive_file_id?: string | null
+          project_id?: string | null
+          purchase_cents?: number
+          purchase_date?: string | null
+          quantity?: number
+          retired_at?: string | null
+          salvage_cents?: number
+          serial_number?: string | null
+          status?: string
+          updated_at?: string
+          useful_life_years?: number
+        }
+        Update: {
+          assigned_crew_id?: string | null
+          brand?: string | null
+          category?: string | null
+          created_at?: string
+          daily_rate_cents?: number | null
+          id?: string
+          kind?: string
+          location?: string | null
+          maintenance_plan_id?: string | null
+          model?: string | null
+          name?: string
+          next_service_date?: string | null
+          note?: string | null
+          owner_id?: string
+          photo_drive_file_id?: string | null
+          project_id?: string | null
+          purchase_cents?: number
+          purchase_date?: string | null
+          quantity?: number
+          retired_at?: string | null
+          salvage_cents?: number
+          serial_number?: string | null
+          status?: string
+          updated_at?: string
+          useful_life_years?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_tools_assigned_crew_id_fkey"
+            columns: ["assigned_crew_id"]
+            isOneToOne: false
+            referencedRelation: "business_crew_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_tools_maintenance_plan_id_fkey"
+            columns: ["maintenance_plan_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_maintenance_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_tools_photo_drive_file_id_fkey"
+            columns: ["photo_drive_file_id"]
+            isOneToOne: false
+            referencedRelation: "pro_drive_files"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_tools_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_trip_live: {
+        Row: {
+          customer_id: string | null
+          owner_id: string
+          points: NonNullable<Json>
+          started_at: string
+          trip_type_id: string | null
+          updated_at: string
+          vehicle_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          customer_id?: string | null
+          owner_id: string
+          points?: NonNullable<Json>
+          started_at?: string
+          trip_type_id?: string | null
+          updated_at?: string
+          vehicle_id?: string | null
+        }
+        Update: {
+          customer_id?: string | null
+          owner_id?: string
+          points?: NonNullable<Json>
+          started_at?: string
+          trip_type_id?: string | null
+          updated_at?: string
+          vehicle_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_crm_trip_live_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_trip_live_trip_type_id_fkey"
+            columns: ["trip_type_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_trip_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_crm_trip_live_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_crm_trip_types: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          owner_id: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          label: string
+          owner_id: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          owner_id?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      pro_crm_vehicles: {
+        Row: {
+          annual_miles: number | null
+          average_trip_miles: number | null
+          created_at: string
+          depreciation_cents: number
+          fuel_price_cents: number | null
+          id: string
+          insurance_cents: number
+          maintenance_cents: number
+          mpg: number | null
+          name: string
+          note: string | null
+          other_cents: number
+          owner_id: string
+          registration_cents: number
+          tires_cents: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          annual_miles?: number | null
+          average_trip_miles?: number | null
+          created_at?: string
+          depreciation_cents?: number
+          fuel_price_cents?: number | null
+          id?: string
+          insurance_cents?: number
+          maintenance_cents?: number
+          mpg?: number | null
+          name: string
+          note?: string | null
+          other_cents?: number
+          owner_id: string
+          registration_cents?: number
+          tires_cents?: number
+          updated_at?: string
+        }
+        Update: {
+          annual_miles?: number | null
+          average_trip_miles?: number | null
+          created_at?: string
+          depreciation_cents?: number
+          fuel_price_cents?: number | null
+          id?: string
+          insurance_cents?: number
+          maintenance_cents?: number
+          mpg?: number | null
+          name?: string
+          note?: string | null
+          other_cents?: number
+          owner_id?: string
+          registration_cents?: number
+          tires_cents?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      pro_drive_billing: {
+        Row: {
+          created_at: string
+          last_usage_reported_at: string | null
+          last_usage_reported_gb: number
+          overage_enabled: boolean
+          overage_stripe_item_id: string | null
+          overage_stripe_subscription_id: string | null
+          updated_at: string
+          user_id: string
+          warned_at_100: string | null
+          warned_at_80: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          last_usage_reported_at?: string | null
+          last_usage_reported_gb?: number
+          overage_enabled?: boolean
+          overage_stripe_item_id?: string | null
+          overage_stripe_subscription_id?: string | null
+          updated_at?: string
+          user_id: string
+          warned_at_100?: string | null
+          warned_at_80?: string | null
+        }
+        Update: {
+          created_at?: string
+          last_usage_reported_at?: string | null
+          last_usage_reported_gb?: number
+          overage_enabled?: boolean
+          overage_stripe_item_id?: string | null
+          overage_stripe_subscription_id?: string | null
+          updated_at?: string
+          user_id?: string
+          warned_at_100?: string | null
+          warned_at_80?: string | null
+        }
+        Relationships: []
+      }
+      pro_drive_files: {
+        Row: {
+          created_at: string
+          created_by: string
+          folder_id: string | null
+          id: string
+          mime_type: string
+          name: string
+          owner_id: string
+          owner_type: 'user' | 'business'
+          size_bytes: number
+          storage_path: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          folder_id?: string | null
+          id?: string
+          mime_type: string
+          name: string
+          owner_id: string
+          owner_type: 'user' | 'business'
+          size_bytes: number
+          storage_path: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          folder_id?: string | null
+          id?: string
+          mime_type?: string
+          name?: string
+          owner_id?: string
+          owner_type?: 'user' | 'business'
+          size_bytes?: number
+          storage_path?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_drive_files_folder_id_fkey"
+            columns: ["folder_id"]
+            isOneToOne: false
+            referencedRelation: "pro_drive_folders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_drive_folders: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+          owner_id: string
+          owner_type: 'user' | 'business'
+          parent_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+          owner_id: string
+          owner_type: 'user' | 'business'
+          parent_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+          owner_id?: string
+          owner_type?: 'user' | 'business'
+          parent_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_drive_folders_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "pro_drive_folders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_estimate_bookings: {
+        Row: {
+          business_id: string
+          created_at: string
+          customer_locale: string
+          customer_user_id: string | null
+          day_of_reminder_sent_at: string | null
+          guest_email: string | null
+          guest_first_name: string | null
+          guest_last_name: string | null
+          guest_phone: string | null
+          ics_sequence: number
+          id: string
+          manage_token: string
+          service_id: string | null
+          service_name: string | null
+          slot_end_at: string
+          slot_start_at: string
+          status: 'confirmed' | 'cancelled' | 'completed'
+          updated_at: string
+          visit_city: string | null
+          visit_note: string | null
+          visit_state: string | null
+          visit_street: string | null
+          visit_zip: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          created_at?: string
+          customer_locale?: string
+          customer_user_id?: string | null
+          day_of_reminder_sent_at?: string | null
+          guest_email?: string | null
+          guest_first_name?: string | null
+          guest_last_name?: string | null
+          guest_phone?: string | null
+          ics_sequence?: number
+          id?: string
+          manage_token?: string
+          service_id?: string | null
+          service_name?: string | null
+          slot_end_at: string
+          slot_start_at: string
+          status?: 'confirmed' | 'cancelled' | 'completed'
+          updated_at?: string
+          visit_city?: string | null
+          visit_note?: string | null
+          visit_state?: string | null
+          visit_street?: string | null
+          visit_zip?: string | null
+        }
+        Update: {
+          business_id?: string
+          created_at?: string
+          customer_locale?: string
+          customer_user_id?: string | null
+          day_of_reminder_sent_at?: string | null
+          guest_email?: string | null
+          guest_first_name?: string | null
+          guest_last_name?: string | null
+          guest_phone?: string | null
+          ics_sequence?: number
+          id?: string
+          manage_token?: string
+          service_id?: string | null
+          service_name?: string | null
+          slot_end_at?: string
+          slot_start_at?: string
+          status?: 'confirmed' | 'cancelled' | 'completed'
+          updated_at?: string
+          visit_city?: string | null
+          visit_note?: string | null
+          visit_state?: string | null
+          visit_street?: string | null
+          visit_zip?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_estimate_bookings_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_estimate_bookings_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "pro_booking_services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_estimate_view_tokens: {
+        Row: {
+          created_at: string
+          estimate_id: string
+          expires_at: string
+          id: string
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          estimate_id: string
+          expires_at?: string
+          id?: string
+          token?: string
+        }
+        Update: {
+          created_at?: string
+          estimate_id?: string
+          expires_at?: string
+          id?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_estimate_view_tokens_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_estimates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_invoice_display_names: {
+        Row: {
+          created_at: string
+          display_name: string
+          id: string
+          owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          display_name: string
+          id?: string
+          owner_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          id?: string
+          owner_id?: string
+        }
+        Relationships: []
+      }
+      pro_invoice_settings: {
+        Row: {
+          company_address: string | null
+          company_email: string | null
+          company_phone: string | null
+          company_tagline: string | null
+          company_website: string | null
+          created_at: string
+          default_business_id: string | null
+          default_display_name_id: string | null
+          default_labor_cost_cents_per_hour: number | null
+          default_note: string | null
+          default_payment_terms: string | null
+          footer_text: string | null
+          invoice_prefix: string
+          logo_url: string | null
+          next_number: number
+          next_po_number: number
+          overhead_percent: number
+          owner_id: string
+          payment_instructions: string | null
+          po_prefix: string
+          reminder_message: string | null
+          theme_color_hex: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_address?: string | null
+          company_email?: string | null
+          company_phone?: string | null
+          company_tagline?: string | null
+          company_website?: string | null
+          created_at?: string
+          default_business_id?: string | null
+          default_display_name_id?: string | null
+          default_labor_cost_cents_per_hour?: number | null
+          default_note?: string | null
+          default_payment_terms?: string | null
+          footer_text?: string | null
+          invoice_prefix?: string
+          logo_url?: string | null
+          next_number?: number
+          next_po_number?: number
+          overhead_percent?: number
+          owner_id: string
+          payment_instructions?: string | null
+          po_prefix?: string
+          reminder_message?: string | null
+          theme_color_hex?: string
+          updated_at?: string
+        }
+        Update: {
+          company_address?: string | null
+          company_email?: string | null
+          company_phone?: string | null
+          company_tagline?: string | null
+          company_website?: string | null
+          created_at?: string
+          default_business_id?: string | null
+          default_display_name_id?: string | null
+          default_labor_cost_cents_per_hour?: number | null
+          default_note?: string | null
+          default_payment_terms?: string | null
+          footer_text?: string | null
+          invoice_prefix?: string
+          logo_url?: string | null
+          next_number?: number
+          next_po_number?: number
+          overhead_percent?: number
+          owner_id?: string
+          payment_instructions?: string | null
+          po_prefix?: string
+          reminder_message?: string | null
+          theme_color_hex?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_invoice_settings_default_business_id_fkey"
+            columns: ["default_business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_invoice_settings_default_display_name_id_fkey"
+            columns: ["default_display_name_id"]
+            isOneToOne: false
+            referencedRelation: "pro_invoice_display_names"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_invoice_view_tokens: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          invoice_id: string
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          invoice_id: string
+          token?: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          invoice_id?: string
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_invoice_view_tokens_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_job_applications: {
+        Row: {
+          created_at: string
+          id: string
+          installer_id: string
+          job_id: string
+          snapshot: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          installer_id: string
+          job_id: string
+          snapshot: NonNullable<Json>
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          installer_id?: string
+          job_id?: string
+          snapshot?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_job_applications_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "pro_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_jobs: {
+        Row: {
+          business_id: string
+          category: string
+          city: string
+          created_at: string
+          description: string
+          employment_type: 'full_time' | 'part_time' | 'contract' | 'hourly'
+          id: string
+          owner_id: string
+          pay: string | null
+          state: string
+          title: string
+          updated_at: string
+          workplace_language: 'en' | 'es' | 'bilingual'
+          workplace_type: 'on_site' | 'hybrid'
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          category: string
+          city: string
+          created_at?: string
+          description: string
+          employment_type: 'full_time' | 'part_time' | 'contract' | 'hourly'
+          id?: string
+          owner_id: string
+          pay?: string | null
+          state: string
+          title: string
+          updated_at?: string
+          workplace_language: 'en' | 'es' | 'bilingual'
+          workplace_type: 'on_site' | 'hybrid'
+        }
+        Update: {
+          business_id?: string
+          category?: string
+          city?: string
+          created_at?: string
+          description?: string
+          employment_type?: 'full_time' | 'part_time' | 'contract' | 'hourly'
+          id?: string
+          owner_id?: string
+          pay?: string | null
+          state?: string
+          title?: string
+          updated_at?: string
+          workplace_language?: 'en' | 'es' | 'bilingual'
+          workplace_type?: 'on_site' | 'hybrid'
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_jobs_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_jobsite_photo_comments: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          owner_id: string
+          photo_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          owner_id: string
+          photo_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          owner_id?: string
+          photo_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_jobsite_photo_comments_photo_id_fkey"
+            columns: ["photo_id"]
+            isOneToOne: false
+            referencedRelation: "pro_jobsite_photos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_jobsite_photo_tasks: {
+        Row: {
+          assignee_contact_id: string | null
+          created_at: string
+          done: boolean
+          id: string
+          owner_id: string
+          photo_id: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          assignee_contact_id?: string | null
+          created_at?: string
+          done?: boolean
+          id?: string
+          owner_id: string
+          photo_id: string
+          title: string
+        }
+        Update: {
+          assignee_contact_id?: string | null
+          created_at?: string
+          done?: boolean
+          id?: string
+          owner_id?: string
+          photo_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_jobsite_photo_tasks_assignee_contact_id_fkey"
+            columns: ["assignee_contact_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_jobsite_photo_tasks_photo_id_fkey"
+            columns: ["photo_id"]
+            isOneToOne: false
+            referencedRelation: "pro_jobsite_photos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_jobsite_photos: {
+        Row: {
+          accuracy_m: number | null
+          caption: string | null
+          created_at: string
+          drive_file_id: string
+          heading_deg: number | null
+          hidden: boolean
+          id: string
+          is_cover: boolean
+          latitude: number | null
+          longitude: number | null
+          owner_id: string
+          paired_photo_id: string | null
+          project_id: string
+          tags: string[]
+          taken_at: string
+          trashed_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accuracy_m?: number | null
+          caption?: string | null
+          created_at?: string
+          drive_file_id: string
+          heading_deg?: number | null
+          hidden?: boolean
+          id?: string
+          is_cover?: boolean
+          latitude?: number | null
+          longitude?: number | null
+          owner_id: string
+          paired_photo_id?: string | null
+          project_id: string
+          tags?: string[]
+          taken_at?: string
+          trashed_at?: string | null
+        }
+        Update: {
+          accuracy_m?: number | null
+          caption?: string | null
+          created_at?: string
+          drive_file_id?: string
+          heading_deg?: number | null
+          hidden?: boolean
+          id?: string
+          is_cover?: boolean
+          latitude?: number | null
+          longitude?: number | null
+          owner_id?: string
+          paired_photo_id?: string | null
+          project_id?: string
+          tags?: string[]
+          taken_at?: string
+          trashed_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_jobsite_photos_drive_file_id_fkey"
+            columns: ["drive_file_id"]
+            isOneToOne: false
+            referencedRelation: "pro_drive_files"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_jobsite_photos_paired_photo_id_fkey"
+            columns: ["paired_photo_id"]
+            isOneToOne: false
+            referencedRelation: "pro_jobsite_photos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pro_jobsite_photos_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pro_markets: {
+        Row: {
+          market: string
+          owner_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          market?: string
+          owner_id: string
+          updated_at?: string
+        }
+        Update: {
+          market?: string
+          owner_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pro_markets_market_fkey"
+            columns: ["market"]
+            isOneToOne: false
+            referencedRelation: "catalog_markets"
+            referencedColumns: ["slug"]
+          },
+        ]
+      }
+      pro_probot_settings: {
+        Row: {
+          brief_enabled: boolean
+          brief_hour: number
+          estimate_days: number
+          invoice_days: number
+          owner_id: string
+          project_cards: boolean
+          project_start_days: number
+          push_enabled: boolean
+          time_zone: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          brief_enabled?: boolean
+          brief_hour?: number
+          estimate_days?: number
+          invoice_days?: number
+          owner_id: string
+          project_cards?: boolean
+          project_start_days?: number
+          push_enabled?: boolean
+          time_zone?: string
+          updated_at?: string
+        }
+        Update: {
+          brief_enabled?: boolean
+          brief_hour?: number
+          estimate_days?: number
+          invoice_days?: number
+          owner_id?: string
+          project_cards?: boolean
+          project_start_days?: number
+          push_enabled?: boolean
+          time_zone?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      pro_products: {
+        Row: {
+          brand: string
+          created_at: string
+          description: string
+          id: string
+          image_url: string | null
+          name: string
+          product_type: string
+          published: boolean
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand?: string
+          created_at?: string
+          description?: string
+          id?: string
+          image_url?: string | null
+          name: string
+          product_type?: string
+          published?: boolean
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          brand?: string
+          created_at?: string
+          description?: string
+          id?: string
+          image_url?: string | null
+          name?: string
+          product_type?: string
+          published?: boolean
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      pro_recurring_blocks: {
+        Row: {
+          created_at: string
+          end_time: string
+          ends_on: string | null
+          every_weeks: number
+          id: string
+          note: string | null
+          owner_id: string
+          start_time: string
+          starts_on: string
+          updated_at: string
+          weekdays: number[]
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          end_time: string
+          ends_on?: string | null
+          every_weeks?: number
+          id?: string
+          note?: string | null
+          owner_id: string
+          start_time: string
+          starts_on?: string
+          updated_at?: string
+          weekdays: number[]
+        }
+        Update: {
+          created_at?: string
+          end_time?: string
+          ends_on?: string | null
+          every_weeks?: number
+          id?: string
+          note?: string | null
+          owner_id?: string
+          start_time?: string
+          starts_on?: string
+          updated_at?: string
+          weekdays?: number[]
+        }
+        Relationships: []
+      }
+      pro_resumes: {
+        Row: {
+          city: string
+          created_at: string
+          education: NonNullable<Json>
+          email: string
+          experience: NonNullable<Json>
+          full_name: string
+          headline: string
+          id: string
+          phone: string
+          skills: NonNullable<Json>
+          state: string
+          summary: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          city?: string
+          created_at?: string
+          education?: NonNullable<Json>
+          email?: string
+          experience?: NonNullable<Json>
+          full_name?: string
+          headline?: string
+          id?: string
+          phone?: string
+          skills?: NonNullable<Json>
+          state?: string
+          summary?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          city?: string
+          created_at?: string
+          education?: NonNullable<Json>
+          email?: string
+          experience?: NonNullable<Json>
+          full_name?: string
+          headline?: string
+          id?: string
+          phone?: string
+          skills?: NonNullable<Json>
+          state?: string
+          summary?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      pro_trade_activations: {
+        Row: {
+          activated_at: string
+          trade: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          activated_at?: string
+          trade: string
+          user_id: string
+        }
+        Update: {
+          activated_at?: string
+          trade?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      probot_agent_steps: {
+        Row: {
+          conversation_id: string
+          created_at: string
+          id: string
+          input: Json | null
+          latency_ms: number
+          message_id: string | null
+          output: Json | null
+          status: 'ok' | 'needs_confirm' | 'confirmed' | 'failed' | 'fallback'
+          step_index: number
+          tool_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          conversation_id: string
+          created_at?: string
+          id?: string
+          input?: Json | null
+          latency_ms?: number
+          message_id?: string | null
+          output?: Json | null
+          status: 'ok' | 'needs_confirm' | 'confirmed' | 'failed' | 'fallback'
+          step_index: number
+          tool_name: string
+        }
+        Update: {
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          input?: Json | null
+          latency_ms?: number
+          message_id?: string | null
+          output?: Json | null
+          status?: 'ok' | 'needs_confirm' | 'confirmed' | 'failed' | 'fallback'
+          step_index?: number
+          tool_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "probot_agent_steps_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "probot_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "probot_agent_steps_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "probot_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      probot_chats: {
+        Row: {
+          conversation_id: string
+          created_at: string
+          id: string
+          profile_key: string
+          title: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          conversation_id: string
+          created_at?: string
+          id?: string
+          profile_key?: string
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          profile_key?: string
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "probot_chats_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "probot_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      probot_conversations: {
+        Row: {
+          agent_paused_at: string | null
+          created_at: string
+          id: string
+          updated_at: string
+          user_id: string | null
+          visitor_display_name: string | null
+          visitor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          agent_paused_at?: string | null
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string | null
+          visitor_display_name?: string | null
+          visitor_id: string
+        }
+        Update: {
+          agent_paused_at?: string | null
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string | null
+          visitor_display_name?: string | null
+          visitor_id?: string
+        }
+        Relationships: []
+      }
+      probot_followups: {
+        Row: {
+          acted_at: string | null
+          created_at: string
+          estimate_id: string | null
+          id: string
+          invoice_id: string | null
+          kind: string
+          message_id: string | null
+          owner_id: string
+          project_id: string | null
+          snoozed_until: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          acted_at?: string | null
+          created_at?: string
+          estimate_id?: string | null
+          id?: string
+          invoice_id?: string | null
+          kind: string
+          message_id?: string | null
+          owner_id: string
+          project_id?: string | null
+          snoozed_until?: string | null
+          status?: string
+        }
+        Update: {
+          acted_at?: string | null
+          created_at?: string
+          estimate_id?: string | null
+          id?: string
+          invoice_id?: string | null
+          kind?: string
+          message_id?: string | null
+          owner_id?: string
+          project_id?: string | null
+          snoozed_until?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "probot_followups_estimate_id_fkey"
+            columns: ["estimate_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_estimates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "probot_followups_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "probot_followups_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "probot_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "probot_followups_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "pro_crm_projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      probot_hub_reply_locks: {
+        Row: {
+          conversation_id: string
+          expires_at: string
+          locked_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          conversation_id: string
+          expires_at: string
+          locked_at?: string
+        }
+        Update: {
+          conversation_id?: string
+          expires_at?: string
+          locked_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "probot_hub_reply_locks_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: true
+            referencedRelation: "probot_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      probot_memories: {
+        Row: {
+          created_at: string
+          fact: string
+          id: string
+          profile_mode: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          fact: string
+          id?: string
+          profile_mode?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          fact?: string
+          id?: string
+          profile_mode?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "probot_memories_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      probot_messages: {
+        Row: {
+          admin_sent_as: string | null
+          admin_user_id: string | null
+          attachments: NonNullable<Json>
+          body: string
+          business_id: string | null
+          chat_id: string | null
+          conversation_id: string
+          created_at: string
+          id: string
+          payload: Json | null
+          reactions: NonNullable<Json>
+          read_at: string | null
+          reply_to: Json | null
+          sender: 'visitor' | 'admin'
+        }
+        ComputedFields: never
+        Insert: {
+          admin_sent_as?: string | null
+          admin_user_id?: string | null
+          attachments?: NonNullable<Json>
+          body: string
+          business_id?: string | null
+          chat_id?: string | null
+          conversation_id: string
+          created_at?: string
+          id?: string
+          payload?: Json | null
+          reactions?: NonNullable<Json>
+          read_at?: string | null
+          reply_to?: Json | null
+          sender: 'visitor' | 'admin'
+        }
+        Update: {
+          admin_sent_as?: string | null
+          admin_user_id?: string | null
+          attachments?: NonNullable<Json>
+          body?: string
+          business_id?: string | null
+          chat_id?: string | null
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          payload?: Json | null
+          reactions?: NonNullable<Json>
+          read_at?: string | null
+          reply_to?: Json | null
+          sender?: 'visitor' | 'admin'
+        }
+        Relationships: [
+          {
+            foreignKeyName: "probot_messages_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "probot_messages_chat_id_fkey"
+            columns: ["chat_id"]
+            isOneToOne: false
+            referencedRelation: "probot_chats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "probot_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "probot_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      probot_morning_runs: {
+        Row: {
+          created_at: string
+          owner_id: string
+          run_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          owner_id: string
+          run_date: string
+        }
+        Update: {
+          created_at?: string
+          owner_id?: string
+          run_date?: string
+        }
+        Relationships: []
+      }
+      probot_reply_traces: {
+        Row: {
+          conversation_id: string
+          created_at: string
+          id: string
+          latency_ms: number
+          model: string
+          outcome: 'model' | 'fallback'
+          playbook_attached: boolean
+          provider: string
+        }
+        ComputedFields: never
+        Insert: {
+          conversation_id: string
+          created_at?: string
+          id?: string
+          latency_ms: number
+          model: string
+          outcome: 'model' | 'fallback'
+          playbook_attached: boolean
+          provider: string
+        }
+        Update: {
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          latency_ms?: number
+          model?: string
+          outcome?: 'model' | 'fallback'
+          playbook_attached?: boolean
+          provider?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "probot_reply_traces_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "probot_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_images: {
+        Row: {
+          image_id: number
+          image_path: string
+          variant_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          image_id?: number
+          image_path: string
+          variant_id: number
+        }
+        Update: {
+          image_id?: number
+          image_path?: string
+          variant_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_images_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["variant_id"]
+          },
+        ]
+      }
+      product_specs: {
+        Row: {
+          base_product_id: number
+          sort_order: number
+          spec_id: number
+          spec_name: string
+          spec_value: string
+        }
+        ComputedFields: never
+        Insert: {
+          base_product_id: number
+          sort_order?: number
+          spec_id?: number
+          spec_name: string
+          spec_value: string
+        }
+        Update: {
+          base_product_id?: number
+          sort_order?: number
+          spec_id?: number
+          spec_name?: string
+          spec_value?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_specs_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "base_products"
+            referencedColumns: ["base_product_id"]
+          },
+        ]
+      }
+      product_variants: {
+        Row: {
+          base_product_id: number
+          color_id: number | null
+          layer_pallet: number
+          lnft_pallet: number
+          pcs_pallet: number
+          product_name: string
+          size: string
+          sqft_layer: number
+          sqft_pallet: number
+          thickness_id: number | null
+          variant_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          base_product_id: number
+          color_id?: number | null
+          layer_pallet?: number
+          lnft_pallet?: number
+          pcs_pallet?: number
+          product_name?: string
+          size?: string
+          sqft_layer?: number
+          sqft_pallet?: number
+          thickness_id?: number | null
+          variant_id?: number
+        }
+        Update: {
+          base_product_id?: number
+          color_id?: number | null
+          layer_pallet?: number
+          lnft_pallet?: number
+          pcs_pallet?: number
+          product_name?: string
+          size?: string
+          sqft_layer?: number
+          sqft_pallet?: number
+          thickness_id?: number | null
+          variant_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_variants_base_product_id_fkey"
+            columns: ["base_product_id"]
+            isOneToOne: false
+            referencedRelation: "base_products"
+            referencedColumns: ["base_product_id"]
+          },
+          {
+            foreignKeyName: "product_variants_color_id_fkey"
+            columns: ["color_id"]
+            isOneToOne: false
+            referencedRelation: "colors"
+            referencedColumns: ["color_id"]
+          },
+          {
+            foreignKeyName: "product_variants_thickness_id_fkey"
+            columns: ["thickness_id"]
+            isOneToOne: false
+            referencedRelation: "thicknesses"
+            referencedColumns: ["thickness_id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          account_setup_pending: boolean
+          business_id: string | null
+          company_role: string | null
+          company_role_other: string | null
+          created_at: string
+          email_verified_at: string | null
+          first_name: string | null
+          id: string
+          last_name: string | null
+          phone: string | null
+          phone_digits: string | null
+          preferred_locale: string | null
+          referral: string | null
+          referral_other: string | null
+          terms_accepted_at: string | null
+          updated_at: string
+          user_picture: string | null
+          verified_email: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_setup_pending?: boolean
+          business_id?: string | null
+          company_role?: string | null
+          company_role_other?: string | null
+          created_at?: string
+          email_verified_at?: string | null
+          first_name?: string | null
+          id: string
+          last_name?: string | null
+          phone?: string | null
+          phone_digits?: never
+          preferred_locale?: string | null
+          referral?: string | null
+          referral_other?: string | null
+          terms_accepted_at?: string | null
+          updated_at?: string
+          user_picture?: string | null
+          verified_email?: string | null
+        }
+        Update: {
+          account_setup_pending?: boolean
+          business_id?: string | null
+          company_role?: string | null
+          company_role_other?: string | null
+          created_at?: string
+          email_verified_at?: string | null
+          first_name?: string | null
+          id?: string
+          last_name?: string | null
+          phone?: string | null
+          phone_digits?: never
+          preferred_locale?: string | null
+          referral?: string | null
+          referral_other?: string | null
+          terms_accepted_at?: string | null
+          updated_at?: string
+          user_picture?: string | null
+          verified_email?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profiles_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      qr_codes: {
+        Row: {
+          code: string
+          created_at: string
+          destination: string
+          id: string
+          kind: 'site' | 'card' | 'extra'
+          label: string
+          last_scanned_at: string | null
+          owner_id: string | null
+          scan_count: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          destination: string
+          id?: string
+          kind: 'site' | 'card' | 'extra'
+          label: string
+          last_scanned_at?: string | null
+          owner_id?: string | null
+          scan_count?: number
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          destination?: string
+          id?: string
+          kind?: 'site' | 'card' | 'extra'
+          label?: string
+          last_scanned_at?: string | null
+          owner_id?: string | null
+          scan_count?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      qr_scans: {
+        Row: {
+          device: 'phone' | 'tablet' | 'computer'
+          id: string
+          qr_code_id: string
+          scanned_at: string
+          visitor_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          device: 'phone' | 'tablet' | 'computer'
+          id?: string
+          qr_code_id: string
+          scanned_at?: string
+          visitor_hash: string
+        }
+        Update: {
+          device?: 'phone' | 'tablet' | 'computer'
+          id?: string
+          qr_code_id?: string
+          scanned_at?: string
+          visitor_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "qr_scans_qr_code_id_fkey"
+            columns: ["qr_code_id"]
+            isOneToOne: false
+            referencedRelation: "qr_codes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       realtor_properties: {
         Row: {
-          id: string;
-          owner_id: string;
-          business_id: string | null;
-          title: string;
-          street_address: string | null;
-          city: string | null;
-          state: string | null;
-          zip_code: string | null;
-          price_cents: number | null;
-          beds: number | null;
-          baths: number | null;
-          sqft: number | null;
-          status: string;
-          description: string | null;
-          image_url: string | null;
-          show_on_profile: boolean;
-          display_order: number;
-          created_at: string;
-          updated_at: string;
-        };
+          baths: number | null
+          beds: number | null
+          business_id: string | null
+          city: string | null
+          created_at: string
+          description: string | null
+          display_order: number
+          id: string
+          image_url: string | null
+          owner_id: string
+          price_cents: number | null
+          show_on_profile: boolean
+          sqft: number | null
+          state: string | null
+          status: string
+          street_address: string | null
+          title: string
+          updated_at: string
+          zip_code: string | null
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          owner_id: string;
-          business_id?: string | null;
-          title: string;
-          street_address?: string | null;
-          city?: string | null;
-          state?: string | null;
-          zip_code?: string | null;
-          price_cents?: number | null;
-          beds?: number | null;
-          baths?: number | null;
-          sqft?: number | null;
-          status?: string;
-          description?: string | null;
-          image_url?: string | null;
-          show_on_profile?: boolean;
-          display_order?: number;
-          created_at?: string;
-          updated_at?: string;
-        };
+          baths?: number | null
+          beds?: number | null
+          business_id?: string | null
+          city?: string | null
+          created_at?: string
+          description?: string | null
+          display_order?: number
+          id?: string
+          image_url?: string | null
+          owner_id: string
+          price_cents?: number | null
+          show_on_profile?: boolean
+          sqft?: number | null
+          state?: string | null
+          status?: string
+          street_address?: string | null
+          title: string
+          updated_at?: string
+          zip_code?: string | null
+        }
         Update: {
-          id?: string;
-          owner_id?: string;
-          business_id?: string | null;
-          title?: string;
-          street_address?: string | null;
-          city?: string | null;
-          state?: string | null;
-          zip_code?: string | null;
-          price_cents?: number | null;
-          beds?: number | null;
-          baths?: number | null;
-          sqft?: number | null;
-          status?: string;
-          description?: string | null;
-          image_url?: string | null;
-          show_on_profile?: boolean;
-          display_order?: number;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [];
-      };
+          baths?: number | null
+          beds?: number | null
+          business_id?: string | null
+          city?: string | null
+          created_at?: string
+          description?: string | null
+          display_order?: number
+          id?: string
+          image_url?: string | null
+          owner_id?: string
+          price_cents?: number | null
+          show_on_profile?: boolean
+          sqft?: number | null
+          state?: string | null
+          status?: string
+          street_address?: string | null
+          title?: string
+          updated_at?: string
+          zip_code?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "realtor_properties_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      referral_options: {
+        Row: {
+          asks_for_name: boolean
+          created_at: string
+          id: string
+          label: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          asks_for_name?: boolean
+          created_at?: string
+          id?: string
+          label: string
+          sort_order?: number
+        }
+        Update: {
+          asks_for_name?: boolean
+          created_at?: string
+          id?: string
+          label?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
       saved_businesses: {
         Row: {
-          user_id: string;
-          business_id: string;
-          created_at: string;
-        };
+          business_id: string
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
         Insert: {
-          user_id: string;
-          business_id: string;
-          created_at?: string;
-        };
+          business_id: string
+          created_at?: string
+          user_id: string
+        }
         Update: {
-          user_id?: string;
-          business_id?: string;
-          created_at?: string;
-        };
-        Relationships: [];
-      };
-    };
+          business_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_businesses_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      site_settings: {
+        Row: {
+          key: string
+          updated_at: string
+          value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          updated_at?: string
+          value: NonNullable<Json>
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      stripe_connect_accounts: {
+        Row: {
+          business_id: string | null
+          charges_enabled: boolean
+          created_at: string
+          details_submitted: boolean
+          id: string
+          owner_id: string
+          payouts_enabled: boolean
+          stripe_account_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_id?: string | null
+          charges_enabled?: boolean
+          created_at?: string
+          details_submitted?: boolean
+          id?: string
+          owner_id: string
+          payouts_enabled?: boolean
+          stripe_account_id: string
+          updated_at?: string
+        }
+        Update: {
+          business_id?: string | null
+          charges_enabled?: boolean
+          created_at?: string
+          details_submitted?: boolean
+          id?: string
+          owner_id?: string
+          payouts_enabled?: boolean
+          stripe_account_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stripe_connect_accounts_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stripe_connect_accounts_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      suppliers: {
+        Row: {
+          address: string
+          created_at: string
+          id: number
+          latitude: number | null
+          logo: string | null
+          longitude: number | null
+          materials: string[]
+          name: string
+          phone: string
+          supplier_type: string
+          updated_at: string
+          website: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string
+          created_at?: string
+          id: number
+          latitude?: number | null
+          logo?: string | null
+          longitude?: number | null
+          materials?: string[]
+          name: string
+          phone?: string
+          supplier_type: string
+          updated_at?: string
+          website?: string
+        }
+        Update: {
+          address?: string
+          created_at?: string
+          id?: number
+          latitude?: number | null
+          logo?: string | null
+          longitude?: number | null
+          materials?: string[]
+          name?: string
+          phone?: string
+          supplier_type?: string
+          updated_at?: string
+          website?: string
+        }
+        Relationships: []
+      }
+      thicknesses: {
+        Row: {
+          thickness_id: number
+          thickness_in: string
+          thickness_mm: string
+        }
+        ComputedFields: never
+        Insert: {
+          thickness_id?: number
+          thickness_in: string
+          thickness_mm: string
+        }
+        Update: {
+          thickness_id?: number
+          thickness_in?: string
+          thickness_mm?: string
+        }
+        Relationships: []
+      }
+      trade_catalog_items: {
+        Row: {
+          also_trades: string[]
+          base_product_id: number | null
+          brand: string
+          category: string | null
+          collection: string | null
+          created_at: string
+          description: string | null
+          id: string
+          image_url: string | null
+          is_active: boolean
+          kind: string
+          name: string
+          region: string
+          scientific_name: string | null
+          sort_order: number
+          specs: NonNullable<Json>
+          trade: string
+          typical_price_cents: number | null
+          unit: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          also_trades?: string[]
+          base_product_id?: number | null
+          brand?: string
+          category?: string | null
+          collection?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          kind: string
+          name: string
+          region?: string
+          scientific_name?: string | null
+          sort_order?: number
+          specs?: NonNullable<Json>
+          trade: string
+          typical_price_cents?: number | null
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          also_trades?: string[]
+          base_product_id?: number | null
+          brand?: string
+          category?: string | null
+          collection?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          kind?: string
+          name?: string
+          region?: string
+          scientific_name?: string | null
+          sort_order?: number
+          specs?: NonNullable<Json>
+          trade?: string
+          typical_price_cents?: number | null
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          activated_at: string | null
+          created_at: string
+          deactivated_at: string | null
+          id: string
+          is_active: boolean | null
+          role: 'customer' | 'contractor' | 'realtor' | 'installer' | 'handyman'
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          activated_at?: string | null
+          created_at?: string
+          deactivated_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          role: 'customer' | 'contractor' | 'realtor' | 'installer' | 'handyman'
+          user_id: string
+        }
+        Update: {
+          activated_at?: string | null
+          created_at?: string
+          deactivated_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          role?: 'customer' | 'contractor' | 'realtor' | 'installer' | 'handyman'
+          user_id?: string
+        }
+        Relationships: []
+      }
+      visitor_push_subscriptions: {
+        Row: {
+          auth: string
+          conversation_id: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          visitor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          conversation_id: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          visitor_id: string
+        }
+        Update: {
+          auth?: string
+          conversation_id?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          visitor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visitor_push_subscriptions_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "probot_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
     Views: {
-      [_ in never]: never;
-    };
+      [_ in never]: never
+    }
     Functions: {
-      revoke_other_sessions: {
-        Args: { p_user_id: string; p_keep_session_id?: string }
-        Returns: number
+      admin_api: {
+        Args: { p_action: string; p_payload: Json; p_token: string }
+        Returns: Json
+      }
+      claim_hub_reply: {
+        Args: { p_conversation_id: string; p_ttl_ms?: number }
+        Returns: boolean
+      }
+      cleanup_expired_csrf_tokens: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       cleanup_expired_password_reset_attempts: {
-        Args: Record<string, never>;
-        Returns: void;
-      };
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      consume_rate_limit: {
+        Args: { p_key: string; p_max: number; p_window_ms: number }
+        Returns: Json
+      }
+      directory_list_text: { Args: { value: Json }; Returns: string }
+      hub_customer_contact_by_email: {
+        Args: { p_email: string }
+        Returns: Json
+      }
+      hub_feed_personal_city: { Args: { p_user: string }; Returns: string }
+      hub_feed_pro: {
+        Args: { p_owner: string }
+        Returns: Record<string, unknown>
+      }
+      hub_feed_record_business: { Args: { p_id: string }; Returns: undefined }
+      hub_feed_record_crm_estimate: {
+        Args: { p_at: string; p_id: string; p_kind: string }
+        Returns: undefined
+      }
+      hub_feed_record_feedback: { Args: { p_id: string }; Returns: undefined }
+      hub_feed_record_hub_estimate: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
+      hub_feed_record_profile: { Args: { p_id: string }; Returns: undefined }
+      hub_feed_record_project_start: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
+      hub_feed_row_is_hub_member: {
+        Args: { p_actor: string; p_kind: string; p_target: string }
+        Returns: boolean
+      }
+      hub_feed_short_full_name: { Args: { p_name: string }; Returns: string }
+      hub_feed_short_name: {
+        Args: { p_first: string; p_last: string }
+        Returns: string
+      }
+      hub_feed_sync_crm_customer: {
+        Args: { p_customer: string }
+        Returns: undefined
+      }
+      hub_feed_sync_project_photos: {
+        Args: { p_project: string }
+        Returns: undefined
+      }
       list_directory_business_ids: {
         Args: {
-          search: string | null;
-          license_types: string[] | null;
-          category_name: string | null;
-          lim: number;
-          off: number;
-        };
-        Returns: { id: string | null; total_count: number }[];
-      };
+          category_name: string
+          license_types: string[]
+          lim: number
+          off: number
+          search: string
+        }
+        Returns: {
+          id: string
+          total_count: number
+        }[]
+      }
+      next_display_id: {
+        Args: {
+          p_created_at?: string
+          p_entity_code: string
+          p_owner_id?: string
+        }
+        Returns: string
+      }
+      pro_drive_owns_owner: {
+        Args: { p_owner_id: string; p_owner_type: string }
+        Returns: boolean
+      }
+      probot_business_chats: {
+        Args: { p_business_id: string }
+        Returns: {
+          conversation_id: string
+          first_visitor_at: string
+          first_visitor_body: string
+          last_at: string
+          last_attachments: Json
+          last_body: string
+          last_read_at: string
+          last_sender: string
+          unread: number
+          user_id: string
+          visitor_display_name: string
+          visitor_id: string
+        }[]
+      }
+      probot_owns_business: {
+        Args: { p_business_id: string }
+        Returns: boolean
+      }
+      probot_owns_conversation: {
+        Args: { p_conversation_id: string }
+        Returns: boolean
+      }
+      probot_personal_chats: {
+        Args: { p_user_id: string }
+        Returns: {
+          business_id: string
+          last_at: string
+          last_attachments: Json
+          last_body: string
+          last_read_at: string
+          last_sender: string
+          unread: number
+        }[]
+      }
       record_qr_scan: {
-        Args: {
-          p_code: string;
-          p_device: string;
-          p_visitor: string;
-        };
-        Returns: string;
-      };
-      consume_rate_limit: {
-        Args: {
-          p_key: string;
-          p_window_ms: number;
-          p_max: number;
-        };
-        Returns: { allowed: boolean; retry_after_seconds: number };
-      };
-      claim_hub_reply: {
-        Args: {
-          p_conversation_id: string;
-          p_ttl_ms?: number;
-        };
-        Returns: boolean;
-      };
+        Args: { p_code: string; p_device: string; p_visitor: string }
+        Returns: string
+      }
       release_hub_reply: {
+        Args: { p_conversation_id: string }
+        Returns: undefined
+      }
+      revoke_other_sessions: {
+        Args: { p_keep_session_id: string; p_user_id: string }
+        Returns: number
+      }
+      search_directory_pros: {
         Args: {
-          p_conversation_id: string;
-        };
-        Returns: undefined;
-      };
-      hub_customer_contact_by_email: {
-        Args: { p_email: string };
-        Returns: Json;
-      };
-    };
+          city?: string
+          exact_terms?: string[]
+          max_rows?: number
+          phrase?: string
+          prefix_terms: string[]
+        }
+        Returns: {
+          business_id: string
+          matched_in: string[]
+          matches_all: boolean
+          rank: number
+        }[]
+      }
+      show_limit: { Args: Record<PropertyKey, never>; Returns: number }
+      show_trgm: { Args: { "": string }; Returns: string[] }
+      sync_base_product_to_catalog: {
+        Args: { p_id: number }
+        Returns: undefined
+      }
+    }
     Enums: {
-      [_ in never]: never;
-    };
+      [_ in never]: never
+    }
     CompositeTypes: {
-      [_ in never]: never;
-    };
-  };
+      [_ in never]: never
+    }
+  }
 }
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
 
 export type Profile = Database['public']['Tables']['profiles']['Row'];
 export type ProfileInsert = Database['public']['Tables']['profiles']['Insert'];

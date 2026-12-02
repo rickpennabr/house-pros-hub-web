@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
     trades: Array.from(new Set([row.primary_trade, ...(row.trades ?? [])].filter((t): t is string => Boolean(t)))),
     phone: row.mobile_phone || row.phone,
     email: row.email,
-    verified: row.is_verified,
+    verified: row.is_verified === true,
   }));
   return NextResponse.json({ pros });
 }

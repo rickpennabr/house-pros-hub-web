@@ -30,7 +30,7 @@ async function writeEvent(
     invoiceId: string;
     actorId: string;
     action: Database['public']['Tables']['pro_crm_document_events']['Insert']['action'];
-    payload: Json;
+    payload: NonNullable<Json>;
   }
 ) {
   const { error } = await supabase.from('pro_crm_document_events').insert({

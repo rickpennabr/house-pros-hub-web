@@ -245,10 +245,11 @@ async function queryFilteredDirectory(
     ? [...new Set([...licenseCodesForCategory(category), category])]
     : null;
 
+  // NULL means "no filter" in the SQL function; the generated argument types cannot say NULL.
   const { data, error } = await supabase.rpc('list_directory_business_ids', {
-    search: search || null,
-    license_types: codes,
-    category_name: category || null,
+    search: (search || null) as string,
+    license_types: codes as string[],
+    category_name: (category || null) as string,
     lim: limit,
     off: offset,
   });

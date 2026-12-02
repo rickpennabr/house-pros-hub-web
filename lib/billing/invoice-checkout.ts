@@ -1,7 +1,7 @@
 import { getDefaultCompanyForInvoice } from '@/lib/invoices/defaultCompany';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
-import type { Database, Json } from '@/lib/types/supabase';
+import type { Database } from '@/lib/types/supabase';
 import { canRecordPayment, todayDateKey, type ProInvoiceStatus } from '@/lib/crm/invoice-books';
 import { recordInvoicePayment, voidInvoicePayment } from '@/lib/crm/invoice-payments';
 import { getStripe } from '@/lib/billing/stripe';
@@ -180,7 +180,7 @@ export async function applyInvoiceCheckoutSession(
       invoice_id: invoiceId,
       actor_id: ownerId,
       action: 'payment_recorded',
-      payload: { kind: 'card_overpaid_refunded', refunded_cents: extraCents, reference } as Json,
+      payload: { kind: 'card_overpaid_refunded', refunded_cents: extraCents, reference },
     });
   }
   if (recordCents <= 0) return { ok: true };
