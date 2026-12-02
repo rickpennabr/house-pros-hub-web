@@ -1,5 +1,6 @@
 import { emptyProResume, parseProResume, type ProResume } from '@/lib/resume/pro-resume';
 import { configuredChatEndpoints, type ChatEndpoint } from '@/lib/probot/brain/models';
+import { askModel } from '@/lib/probot/brain/ask';
 
 /** Same chat models as ProBot (lib/probot/brain/models.ts). */
 const endpoints = configuredChatEndpoints;
@@ -39,27 +40,9 @@ function parseModelJson(raw: string): { reply: string; resume: ProResume } | nul
 }
 
 async function complete(endpoint: ChatEndpoint, user: string): Promise<string | null> {
-  const response = await fetch(`${endpoint.baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${endpoint.apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: endpoint.model,
-      temperature: 0.2,
-      max_tokens: 2500,
-      messages: [
-        { role: 'system', content: SYSTEM },
-        { role: 'user', content: user.slice(0, 50000) },
-      ],
-    }),
-    signal: AbortSignal.timeout(25000),
-  });
-  if (!response.ok) return null;
-  const json = (await response.json()) as { choices?: Array<{ message?: { content?: string | null } }> };
-  const content = json.choices?.[0]?.message?.content;
-  return typeof content === 'string' ? content : null;
+  const result = await askModel(endpoint, { system: SYSTEM, user: user.slice(0, 50000), temperature: 0.2, maxTokens: 2500, timeoutMs: 25000 });
+  if (!result.ok) console.error('ProResume model failed:', result.error);
+  return result.ok ? result.text : null;
 }
 
 export function heuristicResume(text: string, base: ProResume): ProResume {

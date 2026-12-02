@@ -7,6 +7,7 @@
  */
 
 import { visionEndpoints } from '@/lib/ai/plant-id';
+import { askModel } from '@/lib/probot/brain/ask';
 
 const LANGUAGE: Record<string, string> = { en: 'English', es: 'Spanish', pt: 'Brazilian Portuguese' };
 
@@ -61,41 +62,17 @@ export async function describeRepair(input: {
   const locale = input.locale === 'es' || input.locale === 'pt' ? input.locale : 'en';
   const system = instructions(locale, input.draft?.trim() ?? '');
   const content = [
-    { type: 'text', text: 'Describe the repair in these photos.' },
+    { type: 'text' as const, text: 'Describe the repair in these photos.' },
     ...input.images.slice(0, MAX_DESCRIBE_PHOTOS).map((image) => ({
-      type: 'image_url',
+      type: 'image_url' as const,
       image_url: { url: `data:${image.mimeType};base64,${image.data.toString('base64')}` },
     })),
   ];
   const errors: string[] = [];
   for (const endpoint of endpoints) {
-    try {
-      const response = await fetch(`${endpoint.baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${endpoint.apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: endpoint.model,
-          temperature: 0.3,
-          max_tokens: 2000,
-          ...(endpoint.name === 'gemini' ? { reasoning_effort: 'low' } : {}),
-          messages: [
-            { role: 'system', content: system },
-            { role: 'user', content },
-          ],
-        }),
-        signal: AbortSignal.timeout(30000),
-      });
-      if (!response.ok) {
-        errors.push(`${endpoint.name}:${endpoint.model} ${response.status} ${(await response.text().catch(() => '')).slice(0, 160)}`);
-        continue;
-      }
-      const json = (await response.json()) as { choices?: Array<{ message?: { content?: unknown } }> };
-      const reply = json.choices?.[0]?.message?.content;
-      if (typeof reply === 'string' && reply.trim()) return cleanDescription(reply);
-      errors.push(`${endpoint.name}:${endpoint.model} empty reply`);
-    } catch (error) {
-      errors.push(`${endpoint.name}:${endpoint.model} ${error instanceof Error ? error.message : 'failed'}`);
-    }
+    const result = await askModel(endpoint, { system, user: content, temperature: 0.3, maxTokens: 2000, timeoutMs: 30000, lowThinking: true });
+    if (result.ok) return cleanDescription(result.text);
+    errors.push(result.error);
   }
   console.error('describeRepair', errors.join(' | '));
   throw new Error('Could not write a description right now. Type it in, or try again in a moment.');

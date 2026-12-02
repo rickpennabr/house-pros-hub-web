@@ -8,6 +8,7 @@
  */
 
 import { visionEndpoints } from '@/lib/probot/brain/models';
+import { askModel } from '@/lib/probot/brain/ask';
 import { isOwnChatAttachmentUrl } from '@/lib/ai/read-attachment';
 import type { ChatAttachment } from '@/lib/types/chat';
 
@@ -68,39 +69,23 @@ export async function lookAtPhotos(input: { photos: ChatAttachment[]; question: 
   if (images.length === 0) return null;
   const locale = input.locale === 'es' || input.locale === 'pt' ? input.locale : 'en';
   const content = [
-    { type: 'text', text: `Question: ${input.question.slice(0, 500) || 'What do these photos show?'}` },
+    { type: 'text' as const, text: `Question: ${input.question.slice(0, 500) || 'What do these photos show?'}` },
     ...images.flatMap((image, index) => [
-      ...(images.length > 1 ? [{ type: 'text', text: `Photo ${index + 1}:` }] : []),
-      { type: 'image_url', image_url: { url: `data:${image.mimeType};base64,${image.data.toString('base64')}` } },
+      ...(images.length > 1 ? [{ type: 'text' as const, text: `Photo ${index + 1}:` }] : []),
+      { type: 'image_url' as const, image_url: { url: `data:${image.mimeType};base64,${image.data.toString('base64')}` } },
     ]),
   ];
   for (const endpoint of endpoints) {
-    try {
-      const response = await fetch(`${endpoint.baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${endpoint.apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: endpoint.model,
-          temperature: 0.2,
-          max_tokens: 2000,
-          ...(endpoint.name === 'gemini' ? { reasoning_effort: 'low' } : {}),
-          messages: [
-            { role: 'system', content: instructions(locale, images.length) },
-            { role: 'user', content },
-          ],
-        }),
-        signal: AbortSignal.timeout(40000),
-      });
-      if (!response.ok) {
-        console.error('lookAtPhotos', endpoint.model, response.status, (await response.text().catch(() => '')).slice(0, 160));
-        continue;
-      }
-      const json = (await response.json()) as { choices?: Array<{ message?: { content?: unknown } }> };
-      const reply = json.choices?.[0]?.message?.content;
-      if (typeof reply === 'string' && reply.trim()) return reply.trim().slice(0, MAX_ANSWER);
-    } catch (error) {
-      console.error('lookAtPhotos', endpoint.model, error instanceof Error ? error.message : error);
-    }
+    const result = await askModel(endpoint, {
+      system: instructions(locale, images.length),
+      user: content,
+      temperature: 0.2,
+      maxTokens: 2000,
+      timeoutMs: 40000,
+      lowThinking: true,
+    });
+    if (result.ok) return result.text.trim().slice(0, MAX_ANSWER);
+    console.error('lookAtPhotos', result.error);
   }
   return null;
 }

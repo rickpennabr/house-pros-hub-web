@@ -8,6 +8,7 @@
  */
 
 import { visionEndpoints, type VisionEndpoint } from '@/lib/probot/brain/models';
+import { askModel } from '@/lib/probot/brain/ask';
 import {
   activePlantCorrections,
   correctionNote,
@@ -117,35 +118,15 @@ type Content = Array<{ type: 'text'; text: string } | { type: 'image_url'; image
 /** Ask the endpoints in order until one returns usable JSON. */
 async function ask(endpoints: VisionEndpoint[], system: string, content: Content, errors: string[]) {
   for (const endpoint of endpoints) {
-    try {
-      const response = await fetch(`${endpoint.baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${endpoint.apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: endpoint.model,
-          temperature: 0.2,
-          // Thinking models spend tokens before answering: leave room and keep the thinking short.
-          max_tokens: 4000,
-          ...(endpoint.name === 'gemini' ? { reasoning_effort: 'low' } : {}),
-          messages: [
-            { role: 'system', content: system },
-            { role: 'user', content },
-          ],
-        }),
-        signal: AbortSignal.timeout(45000),
-      });
-      if (!response.ok) {
-        errors.push(`${endpoint.name}:${endpoint.model} ${response.status} ${(await response.text().catch(() => '')).slice(0, 160)}`);
-        continue;
-      }
-      const json = (await response.json()) as { choices?: Array<{ message?: { content?: unknown } }> };
-      const reply = json.choices?.[0]?.message?.content;
-      const parsed = parsePlantReply(typeof reply === 'string' ? reply : '', `${endpoint.name}:${endpoint.model}`);
-      if (parsed) return parsed;
-      errors.push(`${endpoint.name}:${endpoint.model} returned no JSON`);
-    } catch (error) {
-      errors.push(`${endpoint.name}:${endpoint.model} ${error instanceof Error ? error.message : 'failed'}`);
+    // Thinking models spend tokens before answering: leave room and keep the thinking short.
+    const result = await askModel(endpoint, { system, user: content, temperature: 0.2, maxTokens: 4000, timeoutMs: 45000, lowThinking: true });
+    if (!result.ok) {
+      errors.push(result.error);
+      continue;
     }
+    const parsed = parsePlantReply(result.text, `${endpoint.name}:${endpoint.model}`);
+    if (parsed) return parsed;
+    errors.push(`${endpoint.name}:${endpoint.model} returned no JSON`);
   }
   return null;
 }
