@@ -8,9 +8,11 @@ import { contactDisplayName } from '@/lib/crm/contact-name';
 import { cleanPaymentMethod, PAYMENT_METHODS } from '@/lib/crm/invoice-books';
 import type { OpenAiTool } from '@/lib/agent/tools';
 import { customersNamed, resolveDay, todayIn, usd } from '@/lib/agent/pro-tools';
+import { contactCanBeInvoiced } from '@/lib/crm/contact-role';
+import type { InvoiceLineItem } from '@/lib/invoices/draft';
 import type { ChatProAction } from '@/lib/types/chat';
 
-export const PRO_ACTION_NAMES = ['remind_invoice', 'mark_invoice_paid', 'schedule_visit', 'log_hours', 'add_plant'] as const;
+export const PRO_ACTION_NAMES = ['remind_invoice', 'mark_invoice_paid', 'schedule_visit', 'log_hours', 'add_plant', 'create_invoice'] as const;
 export type ProActionName = (typeof PRO_ACTION_NAMES)[number];
 
 export function isProActionTool(name: string): name is ProActionName {
@@ -111,7 +113,110 @@ export function proActionOpenAiTools(): OpenAiTool[] {
         },
       },
     },
+    {
+      type: 'function',
+      function: {
+        name: 'create_invoice',
+        description:
+          'Prepare a new invoice for one of the pro\x27s customers from what they said or dictated in a voice note, e.g. "invoice Andrew Jobs, pavers installation in the backyard, 300 square feet at 9.50, 50% deposit required". Use only the numbers they said; ask for a missing quantity or rate. Saved as a draft (not sent) when the pro taps Confirm.',
+        parameters: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['customer', 'items'],
+          properties: {
+            customer: invoiceParams.customer,
+            items: {
+              type: 'array',
+              description: 'One line per service or product.',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['service', 'quantity', 'rate'],
+                properties: {
+                  service: { type: 'string', description: 'Short service name, e.g. "Pavers installation".' },
+                  description: { type: 'string', description: 'Details, e.g. "Backyard".' },
+                  quantity: { type: 'number', description: 'How many units, e.g. 300. Use 1 for a flat price.' },
+                  unit: { type: 'string', description: 'The unit as said: "sq ft", "linear ft", "hour", "each". Leave out for a flat price.' },
+                  rate: { type: 'number', description: 'Dollars per unit, e.g. 9.5. For a flat price, the whole price.' },
+                },
+              },
+            },
+            deposit_percent: { type: 'number', description: 'Deposit required, as a percent of the total (50 for "50% deposit").' },
+            deposit_amount: { type: 'number', description: 'Deposit required in dollars, only if they said an amount instead of a percent.' },
+            note: { type: 'string', description: 'Anything else they asked to put on the invoice.' },
+          },
+        },
+      },
+    },
   ];
+}
+
+const dollars = (cents: number) =>
+  `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export interface DictatedInvoice {
+  lineItems: InvoiceLineItem[];
+  totalCents: number;
+  depositCents: number;
+  /** Whole percent when the deposit was asked as a percent. */
+  depositPercent: number | null;
+}
+
+/**
+ * Turns the lines and deposit ProBot heard into invoice lines and totals. Every figure must have
+ * been said: a line without a positive quantity and rate is an error, never a guess.
+ */
+export function dictatedInvoice(args: Record<string, unknown>): DictatedInvoice | { error: string } {
+  const raw = Array.isArray(args.items) ? args.items.slice(0, 20) : [];
+  if (raw.length === 0) return { error: 'Ask what to bill: the service, how many and the rate.' };
+  const lineItems: InvoiceLineItem[] = [];
+  for (const item of raw) {
+    const row = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
+    const service = text(row.service, 120);
+    const quantity = typeof row.quantity === 'number' ? row.quantity : Number(row.quantity);
+    const rate = typeof row.rate === 'number' ? row.rate : Number(row.rate);
+    if (!service) return { error: 'Ask what service each line is for.' };
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000) return { error: `Ask how many for "${service}".` };
+    if (!Number.isFinite(rate) || rate <= 0 || rate > 10_000_000) return { error: `Ask the rate for "${service}".` };
+    const qty = Math.round(quantity * 100) / 100;
+    const rateCents = Math.round(rate * 100);
+    lineItems.push({
+      product_or_service: service,
+      description: text(row.description, 500),
+      unit: text(row.unit, 20),
+      qty,
+      rate_cents: rateCents,
+      amount_cents: Math.round(qty * rateCents),
+    });
+  }
+  const totalCents = lineItems.reduce((sum, line) => sum + line.amount_cents, 0);
+  const percent = typeof args.deposit_percent === 'number' ? args.deposit_percent : NaN;
+  const amount = typeof args.deposit_amount === 'number' ? args.deposit_amount : NaN;
+  if (Number.isFinite(percent) && percent > 0) {
+    if (percent > 100) return { error: 'A deposit cannot be more than 100%. Ask again.' };
+    return { lineItems, totalCents, depositCents: Math.round((totalCents * percent) / 100), depositPercent: Math.round(percent * 100) / 100 };
+  }
+  if (Number.isFinite(amount) && amount > 0) {
+    const depositCents = Math.round(amount * 100);
+    if (depositCents > totalCents) return { error: `The deposit is more than the total (${dollars(totalCents)}). Ask again.` };
+    return { lineItems, totalCents, depositCents, depositPercent: null };
+  }
+  return { lineItems, totalCents, depositCents: 0, depositPercent: null };
+}
+
+const SAY_INVOICE: Record<'en' | 'es' | 'pt', (who: string, what: string, total: string, deposit: string) => string> = {
+  en: (who, what, total, deposit) =>
+    `Here we go, your invoice for ${who}: ${what}, ${total} total${deposit ? `, with a ${deposit} deposit required` : ''}. Check it and tap Confirm to save it as a draft.`,
+  es: (who, what, total, deposit) =>
+    `Listo, tu factura para ${who}: ${what}, total ${total}${deposit ? `, con un depósito requerido de ${deposit}` : ''}. Revísala y toca Confirmar para guardarla como borrador.`,
+  pt: (who, what, total, deposit) =>
+    `Pronto, sua fatura para ${who}: ${what}, total ${total}${deposit ? `, com um depósito de ${deposit}` : ''}. Confira e toque em Confirmar para salvar como rascunho.`,
+};
+
+function lineText(line: InvoiceLineItem): string {
+  const detail = line.description ? ` (${line.description})` : '';
+  const measure = line.unit || line.qty !== 1 ? `, ${line.qty.toLocaleString('en-US')}${line.unit ? ` ${line.unit}` : ''} × ${dollars(line.rate_cents)}` : '';
+  return `${line.product_or_service}${detail}${measure}`;
 }
 
 type Prepared = { action: ChatProAction } | { error: string };
@@ -185,10 +290,53 @@ async function findInvoice(db: Db, ownerId: string, args: Record<string, unknown
 export async function prepareProAction(
   name: ProActionName,
   args: Record<string, unknown>,
-  context: { userId: string; timeZone: string }
+  context: { userId: string; timeZone: string; locale?: 'en' | 'es' | 'pt' }
 ): Promise<Prepared> {
   const db = createServiceRoleClient();
   const today = todayIn(context.timeZone);
+
+  if (name === 'create_invoice') {
+    const customer = text(args.customer, 80);
+    if (!customer) return { error: 'Ask which customer the invoice is for.' };
+    const rows = await customersNamed(db, context.userId, customer);
+    if (rows.length === 0) return { error: `No customer matches "${customer}". Ask them to add the customer first, or check the name.` };
+    if (rows.length > 1) return { error: `Several customers match (${rows.slice(0, 5).map(contactDisplayName).join(', ')}). Ask which one.` };
+    const contact = rows[0];
+    if (!(await contactCanBeInvoiced(db, contact.id).catch(() => true))) {
+      return { error: `${contactDisplayName(contact)} has no role that can be invoiced. Nothing was prepared.` };
+    }
+    const draft = dictatedInvoice(args);
+    if ('error' in draft) return { error: draft.error };
+    const who = contactDisplayName(contact);
+    const depositText = draft.depositCents
+      ? `${draft.depositPercent ? `${draft.depositPercent}% ` : ''}deposit required: ${dollars(draft.depositCents)}`
+      : '';
+    const remaining = draft.totalCents - draft.depositCents;
+    const extra = text(args.note, 500);
+    const note = [
+      draft.depositCents
+        ? `${depositText} before work starts.${remaining > 0 ? ` The remaining ${dollars(remaining)} is due when the work is finished.` : ''}`
+        : '',
+      extra,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const lines = draft.lineItems.map((line) => `${lineText(line)} = ${dollars(line.amount_cents)}`);
+    const shown = lines.length > 3 ? [...lines.slice(0, 2), `+ ${lines.length - 2} more lines`] : lines;
+    const locale = context.locale ?? 'en';
+    const depositSaid = draft.depositCents ? `${draft.depositPercent ? `${draft.depositPercent}% ` : ''}(${dollars(draft.depositCents)})` : '';
+    return {
+      action: {
+        kind: name,
+        title: 'Create invoice?',
+        lines: [who, ...shown, `Total ${dollars(draft.totalCents)}${depositText ? ` · ${depositText}` : ''}`].slice(0, 5),
+        url: '/api/crm/invoices',
+        body: { customerId: contact.id, lineItems: draft.lineItems, amountCents: draft.totalCents, note: note || null },
+        openUrl: '/crm/invoices/{id}',
+        say: SAY_INVOICE[locale](who, draft.lineItems.map(lineText).join('; '), dollars(draft.totalCents), depositSaid),
+      },
+    };
+  }
 
   if (name === 'remind_invoice' || name === 'mark_invoice_paid') {
     const found = await findInvoice(db, context.userId, args);

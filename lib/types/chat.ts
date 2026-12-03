@@ -115,14 +115,16 @@ export interface ChatCrmInvoiceShare {
 /** Cards attached to a ProAgent chat message. Plain text stays in body. */
 /** A CRM action ProBot prepared; the pro taps Confirm and the card calls url with body. */
 export interface ChatProAction {
-  kind: 'remind_invoice' | 'mark_invoice_paid' | 'schedule_visit' | 'log_hours' | 'add_plant';
+  kind: 'remind_invoice' | 'mark_invoice_paid' | 'schedule_visit' | 'log_hours' | 'add_plant' | 'create_invoice';
   title: string;
   lines: string[];
   /** Always a /api/crm/ path, called with the pro's own session. */
   url: string;
   body: Record<string, unknown>;
-  /** Hub page to open after it is done (no locale). */
+  /** Hub page to open after it is done (no locale). "{id}" becomes the id the API returned. */
   openUrl?: string;
+  /** What ProBot says with the card when the model wrote nothing (also read aloud on a voice turn). Not stored. */
+  say?: string;
   /** Set once confirmed. */
   done?: boolean;
 }

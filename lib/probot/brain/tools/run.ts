@@ -113,7 +113,7 @@ export async function runToolCall(
 
   if (isProActionTool(call.name)) {
     const prepared = context.isPro && context.userId
-      ? await prepareProAction(call.name, args, { userId: context.userId, timeZone: context.timeZone })
+      ? await prepareProAction(call.name, args, { userId: context.userId, timeZone: context.timeZone, locale: context.locale })
       : { error: 'Only the CRM owner can do this.' };
     if ('error' in prepared) {
       step('failed', args, { error: prepared.error });

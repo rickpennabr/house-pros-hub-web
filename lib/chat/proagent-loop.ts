@@ -414,7 +414,11 @@ async function runProAgentTurnInner(input: {
             fallback,
           })
         }
-        const actionBody = said || ({ es: 'Revisa y toca Confirmar.', pt: 'Confira e toque em Confirmar.' } as Record<string, string>)[locale] || 'Check it and tap Confirm.'
+        // The action's own summary (e.g. the invoice it built) when the model wrote nothing; on a voice turn it is read aloud.
+        const { say, ...proAction } = outcome.action
+        const firstName = (input.persona?.firstName ?? '').replace(/[^\p{L}\p{N} '-]/gu, '').trim().split(/\s+/)[0] ?? ''
+        const actionSaid = say ? (firstName ? say.replace(/^([^,]+),/, `$1 ${firstName},`) : say) : ''
+        const actionBody = said || actionSaid || ({ es: 'Revisa y toca Confirmar.', pt: 'Confira e toque em Confirmar.' } as Record<string, string>)[locale] || 'Check it and tap Confirm.'
         progress?.({ type: 'token', text: actionBody })
         const done = finish({
           body: actionBody,
@@ -428,7 +432,7 @@ async function runProAgentTurnInner(input: {
           locale,
           fallback,
         })
-        return { ...done, payload: { ...(done.payload ?? {}), proAction: outcome.action } }
+        return { ...done, payload: { ...(done.payload ?? {}), proAction } }
       }
       progress?.({ type: 'status', label: 'thinking' })
     }

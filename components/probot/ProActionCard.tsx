@@ -12,6 +12,7 @@ const DONE_TEXT: Record<ChatProAction['kind'], string> = {
   schedule_visit: 'Added to your calendar',
   log_hours: 'Hours logged',
   add_plant: 'Plant added',
+  create_invoice: 'Invoice saved as a draft',
 };
 
 /**
@@ -22,6 +23,13 @@ export function ProActionCard({ action, onDone }: { action: ChatProAction; onDon
   const locale = useLocale();
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'cancelled'>(action.done ? 'done' : 'idle');
   const [error, setError] = useState<string | null>(null);
+  /** The id the API returned (a new invoice), for an openUrl with "{id}". */
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const openUrl = action.openUrl?.includes('{id}')
+    ? createdId
+      ? action.openUrl.replace('{id}', encodeURIComponent(createdId))
+      : action.openUrl.slice(0, action.openUrl.indexOf('/{id}'))
+    : action.openUrl;
 
   const confirm = async () => {
     if (!action.url.startsWith('/api/crm/')) return;
@@ -34,8 +42,9 @@ export function ProActionCard({ action, onDone }: { action: ChatProAction; onDon
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(action.body),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as { error?: string; id?: unknown };
       if (!res.ok) throw new Error(data.error || 'Could not do that');
+      if (typeof data.id === 'string') setCreatedId(data.id);
       setState('done');
       onDone?.();
     } catch (confirmError) {
@@ -49,8 +58,8 @@ export function ProActionCard({ action, onDone }: { action: ChatProAction; onDon
       <div className="mt-2 flex w-full max-w-sm items-center gap-2 rounded-lg border-2 border-black bg-white p-3 text-sm">
         <Check className="h-4 w-4 shrink-0 text-green-700" aria-hidden />
         <span className="flex-1">{DONE_TEXT[action.kind]}</span>
-        {action.openUrl ? (
-          <Link href={`/${locale}${action.openUrl}`} className="font-medium underline">
+        {openUrl ? (
+          <Link href={`/${locale}${openUrl}`} className="font-medium underline">
             Open
           </Link>
         ) : null}

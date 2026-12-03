@@ -38,7 +38,7 @@ test('the CRM owner flag alone does nothing without a session', () => {
 test('every tool name is listed once, and changes only prepare a Confirm card', () => {
   const all = allProbotTools();
   assert.equal(new Set(all.map((spec) => spec.name)).size, all.length);
-  for (const name of ['create_estimate', 'approve_estimate', 'remind_invoice', 'mark_invoice_paid', 'schedule_visit', 'log_hours', 'add_plant']) {
+  for (const name of ['create_estimate', 'approve_estimate', 'remind_invoice', 'mark_invoice_paid', 'schedule_visit', 'log_hours', 'add_plant', 'create_invoice']) {
     assert.equal(toolSpec(name)?.effect, 'confirm', name);
   }
   assert.equal(toolSpec('get_open_invoices')?.audience, 'crm_owner');

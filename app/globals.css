@@ -178,6 +178,9 @@ button:hover .repair-cam-mark .repair-fix-pulse,
   border-radius: 1rem;
   padding: 2px;
   pointer-events: none;
+  /* The spinning lights square is 160% wide; the mask hides it visually but it still adds to the
+     scroll area, so the chat's scrollbar grows and shrinks as it turns. Clip it to the ring. */
+  overflow: hidden;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);

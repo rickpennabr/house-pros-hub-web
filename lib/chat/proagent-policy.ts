@@ -242,7 +242,7 @@ export function parseAgentPayload(value: unknown): ProAgentPayload | null {
   if (row.feedback === 'up' || row.feedback === 'down') payload.feedback = row.feedback;
   if (row.proAction && typeof row.proAction === 'object') {
     const action = row.proAction as Record<string, unknown>;
-    const kinds = ['remind_invoice', 'mark_invoice_paid', 'schedule_visit', 'log_hours', 'add_plant'] as const;
+    const kinds = ['remind_invoice', 'mark_invoice_paid', 'schedule_visit', 'log_hours', 'add_plant', 'create_invoice'] as const;
     const kind = kinds.find((value) => value === action.kind);
     if (kind && typeof action.url === 'string' && action.url.startsWith('/api/crm/')) {
       payload.proAction = {
