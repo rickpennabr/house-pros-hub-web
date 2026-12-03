@@ -43,13 +43,33 @@ export async function probotLimitReached(
   const limits = planLimits ?? probotDailyLimits();
   if (rows.length > limits.turns) return 'turns';
   if (voiceTurn) {
-    const voices = rows.filter(
-      (row) => Array.isArray(row.attachments) && row.attachments.some((att) => (att as { name?: string })?.name?.startsWith('voice-note'))
-    ).length;
-    if (voices > limits.voice) return 'voice';
+    const spoken = await spokenRepliesToday(supabase, conversationId, start);
+    if (spoken !== null && spoken >= limits.voice) return 'voice';
   }
   return undefined;
 }
+
+/**
+ * Voice replies ProBot actually recorded today (its answers with a voice note attached). A voice
+ * question whose reply could not be recorded (the voice service out) does not use one up.
+ */
+export async function spokenRepliesToday(supabase: Service, conversationId: string, start: Date): Promise<number | null> {
+  const { data, error } = await supabase
+    .from('probot_messages')
+    .select('attachments')
+    .eq('conversation_id', conversationId)
+    .neq('sender', 'visitor')
+    .is('business_id', null)
+    .gte('created_at', start.toISOString())
+    .limit(1000);
+  if (error) return null;
+  return ((data ?? []) as { attachments?: unknown }[]).filter(
+    (row) => Array.isArray(row.attachments) && row.attachments.some((att) => (att as { name?: string })?.name === SPOKEN_REPLY_NAME)
+  ).length;
+}
+
+/** The file name of ProBot's recorded answers (lib/ai/speech.ts attachSpokenReply). */
+export const SPOKEN_REPLY_NAME = 'voice-note-probot.wav';
 
 /** Added after the limit message on the Free plan. */
 export const UPGRADE_COPY: Record<'en' | 'es' | 'pt', string> = {

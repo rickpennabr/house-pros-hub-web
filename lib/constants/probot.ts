@@ -22,7 +22,7 @@ export const PROBOT_ASSETS = {
 
 /**
  * Day → sunset → night → dawn sky, Nevada mountains, and the bottom-bar
- * background toggle. Parked. Flip to true to bring it back.
+ * background toggle. Off: ProBot stays white.
  * Styles: app/globals.css (.probot-sky-bg, @keyframes probot-sky-colors).
  * Mountains: components/probot/ProBotNevadaMountains.tsx
  * Jets: components/probot/ProBotSkyJets.tsx

@@ -171,7 +171,7 @@ function SubscriptionBody() {
           </div>
         ) : null}
 
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className={`grid gap-4 ${plans.length <= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2 xl:grid-cols-4'}`}>
           {plans.map((plan) => {
             const isCurrent = current?.plan === plan.slug && (plan.slug === 'free' || current.interval === interval || current.comped);
             const free = plan.monthlyPriceCents === 0 && plan.yearlyPriceCents === 0;

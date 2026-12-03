@@ -4,7 +4,9 @@ import { useState, useEffect, useRef, useMemo, type ReactNode } from 'react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { ProbotChatList } from '@/components/probot/ProbotChatList';
-import { ChevronLeft, ChevronRight, MessageCircle, Users, Building2, User, X, MoreVertical, Check, CheckCheck, Camera, Paperclip, Mic } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, MessageCircle, Users, Building2, User, X, MoreVertical, Check, CheckCheck, Camera, Paperclip, Mic, SquarePen, AudioLines } from 'lucide-react';
+import { ProBotVoicePicker } from '@/components/probot/ProBotVoicePicker';
+import { startNewProbotChat } from '@/lib/chat/probot-chats-store';
 import { TypingSearchInput } from '@/components/common/TypingSearchInput';
 import { PROBOT_ASSETS } from '@/lib/constants/probot';
 import { createClient } from '@/lib/supabase/client';
@@ -34,6 +36,11 @@ export interface ProBotContact {
 }
 
 /** One entry in a contact's ⋮ menu. */
+type SidebarSection = 'probot' | 'chats';
+/** A section header in the contact list (ProBot chats / Chats). */
+type SectionRow = { section: SidebarSection; count: number };
+const SECTIONS_KEY = 'hph-probot-sidebar-sections';
+
 export interface ProBotContactAction {
   id: string;
   label: string;
@@ -151,6 +158,7 @@ export default function ProBotSidebar({
   const [previewByContact, setPreviewByContact] = useState<Record<string, ContactPreview>>({});
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [contactMenuId, setContactMenuId] = useState<string | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   /** Reloads badges, order and last-message previews; the realtime listener below calls it too. */
   const loadBadgesRef = useRef<() => void>(() => {});
   /** Realtime delivered a message here, so the poll is only a once-a-minute safety net. */
@@ -274,6 +282,45 @@ export default function ProBotSidebar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contacts, latestByContact, qContacts, filter, unreadByContact]);
   const unreadChats = contacts.filter((c) => unreadFor(c) > 0).length;
+
+  // Two sections, each folds: ProBot (its row and its chats) and everyone else. Remembered per browser.
+  const [closedSections, setClosedSections] = useState<Record<SidebarSection, boolean>>({ probot: false, chats: false });
+  // Read after the first render, so the server and the browser draw the same list (no hydration mismatch).
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(SECTIONS_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of a saved preference after mount
+      if (saved) setClosedSections((current) => ({ ...current, ...JSON.parse(saved) }));
+    } catch {
+      /* nothing saved, or a private window */
+    }
+  }, []);
+  const toggleSection = (section: SidebarSection) => {
+    setClosedSections((current) => {
+      const next = { ...current, [section]: !current[section] };
+      try {
+        window.localStorage.setItem(SECTIONS_KEY, JSON.stringify(next));
+      } catch {
+        /* private window: just not remembered */
+      }
+      return next;
+    });
+  };
+  const sidebarRows = useMemo(() => {
+    const probot = filteredContacts.filter((contact) => contact.isProBot);
+    const others = filteredContacts.filter((contact) => !contact.isProBot);
+    const rows: (ProBotContact | SectionRow)[] = [];
+    // A search or the Unread filter can empty a section: then its header goes too.
+    if (probot.length) {
+      rows.push({ section: 'probot', count: probot.length });
+      if (!closedSections.probot) rows.push(...probot);
+    }
+    if (others.length) {
+      rows.push({ section: 'chats', count: others.length });
+      if (!closedSections.chats) rows.push(...others);
+    }
+    return rows;
+  }, [filteredContacts, closedSections]);
 
   // Only expand on hover on desktop (md+). On mobile, no hover—expand only via chevron tap.
   const handlePointerEnter = (e: React.PointerEvent) => {
@@ -425,7 +472,24 @@ export default function ProBotSidebar({
                 {filteredContacts.length === 0 && filter === 'unread' ? (
                   <p className="px-4 py-8 text-center text-sm text-gray-500">{tList('noUnread')}</p>
                 ) : null}
-                {filteredContacts.map((contact) => {
+                {sidebarRows.map((row) => {
+                  if ('section' in row) {
+                    const open = !closedSections[row.section];
+                    return (
+                      <button
+                        key={`section-${row.section}`}
+                        type="button"
+                        onClick={() => toggleSection(row.section)}
+                        aria-expanded={open}
+                        className="flex w-full cursor-pointer items-center gap-2 border-b border-gray-200 bg-gray-50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-600 hover:bg-gray-100"
+                      >
+                        <span className="flex-1">{row.section === 'probot' ? 'ProBot chats' : 'Chats'}</span>
+                        {row.section === 'chats' ? <span className="font-normal text-gray-500">{row.count}</span> : null}
+                        <ChevronDown className={`h-4 w-4 transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden />
+                      </button>
+                    );
+                  }
+                  const contact = row;
                   const isSelected = selectedContactId === contact.id;
                   const unreadForContact = isSelected ? 0 : unreadFor(contact);
                   const preview = previewFor(contact);
@@ -434,6 +498,9 @@ export default function ProBotSidebar({
                   const isCustomerContact = contact.conversationId != null;
                   const isOnline = contact.isProBot || Boolean(contact.online);
                   const actions = getContactActions?.(contact) ?? [];
+                  // Phone: New chat is the icon left of ⋮, and Voices lives in that menu. The rows stay on PC.
+                  const phoneProbotTools = isMobile && contact.isProBot;
+                  const menuActions = phoneProbotTools ? actions.filter((action) => action.id !== 'new-chat') : actions;
                   const menuOpen = contactMenuId === contact.id;
                   const previewText = preview
                     ? preview.voice && !preview.body
@@ -447,7 +514,7 @@ export default function ProBotSidebar({
                     <button
                       type="button"
                       onClick={() => onSelectContact(contact)}
-                      className={`flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 ${actions.length ? 'pr-9' : ''} text-left transition-colors ${
+                      className={`flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 ${actions.length ? 'pr-9' : ''} ${contact.isProBot ? 'max-md:pr-[4.75rem]' : ''} text-left transition-colors ${
                         // PC: the open chat gets a red bar on the left and a darker row, like WhatsApp Web's selected chat.
                         isSelected ? 'bg-gray-100 md:bg-gray-200 md:shadow-[inset_4px_0_0_#dc2626]' : 'bg-white md:hover:bg-gray-50'
                       }`}
@@ -512,7 +579,21 @@ export default function ProBotSidebar({
                         </span>
                       </span>
                     </button>
-                    {actions.length > 0 ? (
+                    {contact.isProBot ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          startNewProbotChat();
+                          onSelectContact(contact);
+                        }}
+                        className="absolute right-10 top-3 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100 md:hidden"
+                        aria-label={t('contactNewProBotChat')}
+                        title={t('contactNewProBotChat')}
+                      >
+                        <SquarePen className="h-4 w-4" aria-hidden />
+                      </button>
+                    ) : null}
+                    {actions.length > 0 || phoneProbotTools ? (
                       <>
                         <button
                           type="button"
@@ -529,9 +610,26 @@ export default function ProBotSidebar({
                             <div className="fixed inset-0 z-30" onClick={() => setContactMenuId(null)} aria-hidden />
                             <div
                               role="menu"
-                              className="absolute right-1 top-full z-40 mt-1 w-52 overflow-hidden rounded-lg border-2 border-black bg-white py-1 shadow-lg"
+                              // Under the ⋮ (top-3 + 32px), not under the row box: ProBot's row box also holds its chat list.
+                              className="absolute right-1 top-12 z-40 w-52 overflow-hidden rounded-lg border-2 border-black bg-white py-1 shadow-lg"
                             >
-                              {actions.map((action) => (
+                              {phoneProbotTools ? (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => {
+                                    setContactMenuId(null);
+                                    setVoiceOpen(true);
+                                  }}
+                                  className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-sm text-gray-800 hover:bg-gray-50"
+                                >
+                                  <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                                    <AudioLines className="h-4 w-4" />
+                                  </span>
+                                  {t('contactVoices')}
+                                </button>
+                              ) : null}
+                              {menuActions.map((action) => (
                                 <button
                                   key={action.id}
                                   type="button"
@@ -565,6 +663,7 @@ export default function ProBotSidebar({
       </>
       )}
     </div>
+      <ProBotVoicePicker isOpen={voiceOpen} onClose={() => setVoiceOpen(false)} />
       {/* Mobile: collapse tab outside sidebar, aligned with search bar (below 60px header) */}
       {isMobile && sidebarOpen && selectedContactId === 'probot' && (
         <button

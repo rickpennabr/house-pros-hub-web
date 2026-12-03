@@ -59,3 +59,17 @@ test('saved answers keep public page buttons and drop anything else', () => {
   })
   assert.deepEqual(payload?.links, [{ label: 'Ok', href: '/estimate' }])
 })
+
+test('morning cards survive loading the chat (their buttons need the card)', () => {
+  const payload = parseAgentPayload({
+    followup: {
+      followupId: 'f1', kind: 'estimate_waiting', documentId: 'e1', documentNumber: '#EST-1', customerName: 'Bruce',
+      customerPhone: null, amountCents: 670225, waitingDays: 3, followedUpBefore: false, status: 'open', locale: 'en',
+    },
+    morningBrief: { date: '2026-12-03', locale: 'en' },
+  })
+  assert.equal(payload?.followup?.followupId, 'f1')
+  assert.equal(payload?.followup?.amountCents, 670225)
+  assert.deepEqual(payload?.morningBrief, { date: '2026-12-03', locale: 'en' })
+  assert.equal(parseAgentPayload({ followup: { followupId: 'x', kind: 'nope', documentId: 'd', status: 'open' } }), null)
+})

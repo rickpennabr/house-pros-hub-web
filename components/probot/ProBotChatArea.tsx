@@ -1,7 +1,9 @@
 'use client';
 import { uploadWithProgress } from '@/lib/upload/uploadWithProgress';
 
-import { currentProbotVoice } from '@/lib/chat/probot-voice-store';
+import { currentProbotVoice, currentProbotVoiceTune } from '@/lib/chat/probot-voice-store';
+import { speakOnDevice } from '@/lib/chat/device-speech';
+import { SHOW_PLANS_MESSAGE } from '@/lib/chat/plans-request';
 import { useAccountSwitch } from '@/contexts/AccountSwitchContext';
 import { ensureProbotChat, loadProbotChats, touchProbotChat, useProbotChats } from '@/lib/chat/probot-chats-store';
 import { ProBotStart } from '@/components/probot/ProBotStart';
@@ -731,6 +733,7 @@ export default function ProBotChatArea({
             ...(useHubStream ? { stream: true } : {}),
             ...(chatId ? { chatId } : {}),
             voice: currentProbotVoice(),
+            ...(currentProbotVoiceTune(currentProbotVoice()) ? { voiceTune: currentProbotVoiceTune(currentProbotVoice()) } : {}),
             ...(isAuthenticated && activeAccount
               ? {
                   actingAs: activeAccount.type,
@@ -850,16 +853,13 @@ export default function ProBotChatArea({
         // Voice turn but the Hub voice was not available (e.g. the free daily voice limit):
         // say the answer with the browser's own voice, so a voice question still gets a spoken reply.
         if (voiceTurn && heldBot) {
-          const text = (heldBot as ChatMessage).body.replace(/https?:\/\/\S+/g, '').replace(/[*_#>`]/g, '').trim();
-          if (text && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-            const utterance = new SpeechSynthesisUtterance(text);
-            utterance.lang = locale === 'es' ? 'es-US' : locale === 'pt' ? 'pt-BR' : 'en-US';
-            window.speechSynthesis.cancel();
-            window.speechSynthesis.speak(utterance);
-            setDeviceVoiceNote(true);
-          }
+          // Show the answer now (it was held for its audio), then say it in the device's voice.
+          const held = heldBot as ChatMessage;
+          setMessages((prev) => [...prev.filter((row) => row.id !== draftBotId && row.id !== held.id), held]);
+          if (speakOnDevice(held.body, locale)) setDeviceVoiceNote(true);
           heldBot = null;
         }
+        if (voiceTurn) setVoiceAnswering(false);
         if (data.message) {
           const msg = data.message as {
             id: string;
@@ -1746,12 +1746,12 @@ export default function ProBotChatArea({
               <button
                 type="button"
                 onClick={onOpenSidebar}
-                className="flex items-center gap-1 p-2 rounded-lg hover:bg-gray-100 transition-colors shrink-0 cursor-pointer max-md:absolute max-md:left-1 md:-ml-1"
+                className="md:hidden flex items-center gap-1 p-2 rounded-lg hover:bg-gray-100 transition-colors shrink-0 cursor-pointer max-md:absolute max-md:left-1"
                 aria-label={t('backToContacts')}
                 title={t('backToContacts')}
               >
                 <ArrowLeft className="w-5 h-5 text-gray-700" />
-                <span className="md:hidden text-sm font-semibold text-gray-800">{t('chatList.chats')}</span>
+                <span className="text-sm font-semibold text-gray-800">{t('chatList.chats')}</span>
               </button>
             )}
             {(() => {
@@ -1827,7 +1827,13 @@ export default function ProBotChatArea({
             </div>
           </div>
           {!isAdminView && selectedContact?.isProBot && !businessId ? (
-            <ProBotUsageIndicator conversationId={conversationId} locale={locale} refreshKey={messages.length} />
+            <ProBotUsageIndicator
+              conversationId={conversationId}
+              locale={locale}
+              refreshKey={messages.length}
+              // Subscribe: ProBot shows the plans right in the chat (a fixed reply, no AI answer used).
+              onShowPlans={visitorId && !sending ? () => void sendMessage(SHOW_PLANS_MESSAGE[locale === 'es' || locale === 'pt' ? locale : 'en']) : undefined}
+            />
           ) : null}
           {!isAdminView && conversationId && (
             <button
@@ -2209,7 +2215,14 @@ export default function ProBotChatArea({
                           },
                         },
                       ]
-                    : undefined
+                    : [
+                        // Personal profile (homeowner): their side of the Hub.
+                        { id: 'free_estimate', label: tBot('getFreeEstimate'), onClick: () => chooseWelcomeFlow('free_estimate') },
+                        { id: 'quick_fix', label: tBot('startQuickFix'), onClick: () => router.push(`/${locale}/quick-repair`) },
+                        { id: 'find_pro', label: tBot('startFindPro'), onClick: () => router.push(`/${locale}/businesslist`) },
+                        { id: 'my_places', label: tBot('startMyPlaces'), onClick: () => router.push(`/${locale}/myplaces`) },
+                        ...(chatWithProFromWelcome ? [{ id: 'chat_pro', label: tBot('chatWithAPro'), onClick: chatWithProFromWelcome }] : []),
+                      ]
                 }
               >
                 <ChatCamFrame className="w-full max-w-[960px] mx-auto">
@@ -2440,7 +2453,7 @@ export default function ProBotChatArea({
                   <div className="md:mx-auto md:max-w-3xl flex items-start gap-2 rounded-lg border-2 border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                     <Volume2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                     <p className="min-w-0 flex-1">
-                      {"ProBot's voice is resting for today (daily voice limit reached). Your device's voice read the answer out loud instead. ProBot's own voice comes back tomorrow."}
+                      {"ProBot's voice couldn't record this answer (the voice service is out for today), so there is no voice message. Your device read it out loud instead, and it didn't use one of your voice replies."}
                     </p>
                     <a href={`/${locale}/subscription`} className="shrink-0 rounded-md bg-red-600 px-2 py-1 text-xs font-semibold text-white hover:bg-red-700">
                       Subscribe
@@ -2453,6 +2466,8 @@ export default function ProBotChatArea({
               )}
               <form
                 onSubmit={handleSubmit}
+                // Chrome on iPhone adds __gcruniqueid to forms for autofill before React loads.
+                suppressHydrationWarning
                 className="probot-chat-footer shrink-0 w-full px-2 md:px-4 pt-3 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] md:pb-[calc(max(1rem,env(safe-area-inset-bottom,0px))+50px)] bg-white md:bg-transparent border-t border-gray-200/90 shadow-[0_-2px_10px_rgba(0,0,0,0.04)] md:shadow-none"
               >
               {/* Same centered column as the messages (ProBotMessageList). */}

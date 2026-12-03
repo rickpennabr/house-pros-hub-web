@@ -10,7 +10,7 @@ import { answerHubThread } from '@/lib/chat/hub-agent-reply';
 import { photoContext } from '@/lib/chat/photo-context';
 import { chatAttachmentObjectPath, transcribeVoiceNote } from '@/lib/ai/read-attachment';
 import { attachSpokenReply } from '@/lib/ai/speech';
-import { DEFAULT_PROBOT_VOICE, isProbotVoiceId } from '@/lib/ai/voices';
+import { cleanVoiceTune, DEFAULT_PROBOT_VOICE, isProbotVoiceId } from '@/lib/ai/voices';
 import { currentPlanForUser } from '@/lib/billing/plans';
 import { PROBOT_TIERS, probotTier, voiceAllowed } from '@/lib/billing/probot-tiers';
 import { probotLimitReached, type ProbotLimit } from '@/lib/chat/probot-usage';
@@ -71,8 +71,9 @@ export async function POST(request: NextRequest) {
       const msg = parsed.error.flatten().fieldErrors?.body?.[0] ?? 'Invalid request';
       return NextResponse.json({ error: msg }, { status: 400 });
     }
-    const { conversationId: providedConvId, visitorId, body: messageBody, businessId, displayName, userId, attachments: rawAttachments, replyToId, placeShareId, locale, actingAs, actingFirstName, actingBusinessName, chatId: rawChatId, voice: rawVoice } = parsed.data;
+    const { conversationId: providedConvId, visitorId, body: messageBody, businessId, displayName, userId, attachments: rawAttachments, replyToId, placeShareId, locale, actingAs, actingFirstName, actingBusinessName, chatId: rawChatId, voice: rawVoice, voiceTune: rawVoiceTune } = parsed.data;
     const pickedVoice = isProbotVoiceId(rawVoice) ? rawVoice : null;
+    const voiceTune = cleanVoiceTune(rawVoiceTune);
     // The business profile only for someone who owns a business; anyone else talks to ProBot as personal.
     const signedInId = actingAs === 'business' ? await sessionUserId() : null;
     const ownsBusiness = signedInId ? Boolean(await getOwnedBusinessId(signedInId)) : false;
@@ -219,7 +220,7 @@ export async function POST(request: NextRequest) {
     const planSlug = planUserId ? await currentPlanForUser(planUserId).then((row) => row.plan.slug).catch(() => 'free') : 'free';
     const tier = planUserId ? probotTier(planSlug) : PROBOT_TIERS.free;
     const onFreePlan = planSlug === 'free';
-    // A voice the plan does not include falls back to the default (Max).
+    // A voice the plan does not include falls back to the default (ProBot's own voice).
     const voiceId = pickedVoice && !voiceAllowed(tier, pickedVoice) ? DEFAULT_PROBOT_VOICE : pickedVoice;
     let overLimit: ProbotLimit | undefined;
     const adminAsking = !businessId && conversationId ? await isAdminSession() : false;
@@ -401,7 +402,7 @@ export async function POST(request: NextRequest) {
               if (voiceNote && !overLimit) {
                 send('status', { label: 'recording' });
                 // The bubble waits for the finished file. Chunks are not sent ahead of it.
-                const spoken = await attachSpokenReply(supabase, answered, locale, undefined, voiceId).catch(() => null);
+                const spoken = await attachSpokenReply(supabase, answered, locale, undefined, voiceId, voiceId === pickedVoice ? voiceTune : null).catch(() => null);
                 if (spoken) send('voice', { id: answered.id, attachment: spoken });
               }
             }
@@ -451,7 +452,7 @@ export async function POST(request: NextRequest) {
           isAdmin: adminAsking,
         });
         if (answered && voiceNote && !overLimit) {
-          const spoken = await attachSpokenReply(supabase, answered, locale, undefined, voiceId).catch(() => null);
+          const spoken = await attachSpokenReply(supabase, answered, locale, undefined, voiceId, voiceId === pickedVoice ? voiceTune : null).catch(() => null);
           if (spoken) answered.attachments = [spoken];
         }
         if (answered) botMessage = answered;

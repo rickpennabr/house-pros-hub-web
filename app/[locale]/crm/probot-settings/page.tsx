@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { ArrowLeft, Check, Loader2, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { PhoneAccessCard } from '@/components/probot/PhoneAccessCard';
 import { FormField } from '@/components/ui/FormField';
 import { Select } from '@/components/ui/Select';
 import { DEFAULT_PROBOT_SETTINGS, PRO_TIME_ZONES, type ProbotSettings } from '@/lib/probot/settings-shared';
@@ -184,6 +185,8 @@ export default function ProbotSettingsPage() {
             </Button>
           </div>
           {briefNote ? <p className="text-sm text-gray-700">{briefNote}</p> : null}
+
+          <PhoneAccessCard />
         </>
       )}
     </div>

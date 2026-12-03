@@ -164,7 +164,8 @@ export interface ProToolResult {
 type PageLang = 'en' | 'es' | 'pt';
 
 /** One list page per question, not a chip for each record. */
-const TOOL_PAGE: Partial<Record<ProToolName, { href: string; label: Record<PageLang, string>; line: Record<PageLang, string> }>> = {
+/** noun: a list that joins others in one line ("your invoices and estimates"); pt keeps its own possessive. */
+const TOOL_PAGE: Partial<Record<ProToolName, { href: string; label: Record<PageLang, string>; line: Record<PageLang, string>; noun?: Record<PageLang, string> }>> = {
   get_customers: {
     href: '/crm/customers',
     label: { en: 'Contacts', es: 'Contactos', pt: 'Contatos' },
@@ -173,6 +174,7 @@ const TOOL_PAGE: Partial<Record<ProToolName, { href: string; label: Record<PageL
       es: 'Puedes ver todos tus contactos aquí.',
       pt: 'Você pode ver todos os seus contatos aqui.',
     },
+    noun: { en: 'contacts', es: 'contactos', pt: 'seus contatos' },
   },
   get_trip_costs: {
     href: '/crm/mileage',
@@ -200,6 +202,7 @@ const TOOL_PAGE: Partial<Record<ProToolName, { href: string; label: Record<PageL
       es: 'Puedes ver todas tus facturas aquí.',
       pt: 'Você pode ver todas as suas faturas aqui.',
     },
+    noun: { en: 'invoices', es: 'facturas', pt: 'suas faturas' },
   },
   get_estimates_waiting: {
     href: '/crm/estimates',
@@ -209,6 +212,7 @@ const TOOL_PAGE: Partial<Record<ProToolName, { href: string; label: Record<PageL
       es: 'Puedes ver todos tus estimados aquí.',
       pt: 'Você pode ver todos os seus orçamentos aqui.',
     },
+    noun: { en: 'estimates', es: 'estimados', pt: 'seus orçamentos' },
   },
   get_projects: {
     href: '/crm/projects',
@@ -218,6 +222,7 @@ const TOOL_PAGE: Partial<Record<ProToolName, { href: string; label: Record<PageL
       es: 'Puedes ver todos tus proyectos aquí.',
       pt: 'Você pode ver todos os seus projetos aqui.',
     },
+    noun: { en: 'projects', es: 'proyectos', pt: 'seus projetos' },
   },
   get_day_schedule: {
     href: '/crm/calendar',
@@ -236,6 +241,7 @@ const TOOL_PAGE: Partial<Record<ProToolName, { href: string; label: Record<PageL
       es: 'Puedes ver tu mantenimiento aquí.',
       pt: 'Você pode ver sua manutenção aqui.',
     },
+    noun: { en: 'maintenance', es: 'mantenimiento', pt: 'sua manutenção' },
   },
 };
 
@@ -245,15 +251,38 @@ export function pagesForTools(names: string[], locale: string | undefined): { li
   const links: { label: string; href: string }[] = [];
   const lines: string[] = [];
   const seen = new Set<string>();
+  /** The lists (invoices, estimates…) share one line, placed where the first of them was. */
+  const nouns: string[] = [];
+  let listLineAt = -1;
+  let singleListLine = '';
   for (const name of names) {
     if (!isProTool(name)) continue;
     const page = TOOL_PAGE[name];
     if (!page || seen.has(page.href)) continue;
     seen.add(page.href);
     links.push({ label: page.label[lang], href: page.href });
-    lines.push(page.line[lang]);
+    if (page.noun) {
+      if (listLineAt < 0) {
+        listLineAt = lines.length;
+        lines.push('');
+        singleListLine = page.line[lang];
+      }
+      nouns.push(page.noun[lang]);
+    } else {
+      lines.push(page.line[lang]);
+    }
   }
+  if (listLineAt >= 0) lines[listLineAt] = nouns.length === 1 ? singleListLine : listsLine(nouns, lang);
   return { links, lines };
+}
+
+/** "You can see all your invoices, estimates and projects here." in their language. */
+function listsLine(nouns: string[], lang: PageLang): string {
+  const and = { en: 'and', es: 'y', pt: 'e' }[lang];
+  const joined = `${nouns.slice(0, -1).join(', ')} ${and} ${nouns[nouns.length - 1]}`;
+  if (lang === 'es') return `Puedes ver tus ${joined} aquí.`;
+  if (lang === 'pt') return `Você pode ver ${joined} aqui.`;
+  return `You can see all your ${joined} here.`;
 }
 
 /* ---------- dates ---------- */

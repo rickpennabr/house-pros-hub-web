@@ -5,6 +5,7 @@ import { useLocale } from 'next-intl';
 import Link from 'next/link';
 import { Check, Loader2 } from 'lucide-react';
 import type { ChatProAction } from '@/lib/types/chat';
+import { resolveOpenUrl } from '@/lib/chat/pro-action-url';
 
 const DONE_TEXT: Record<ChatProAction['kind'], string> = {
   remind_invoice: 'Reminder sent',
@@ -13,6 +14,14 @@ const DONE_TEXT: Record<ChatProAction['kind'], string> = {
   log_hours: 'Hours logged',
   add_plant: 'Plant added',
   create_invoice: 'Invoice saved as a draft',
+  add_customer: 'Customer added',
+  draft_estimate: 'Estimate saved as a draft',
+  send_invoice: 'Invoice sent',
+  send_estimate: 'Estimate sent',
+  add_expense: 'Expense saved',
+  log_trip: 'Trip logged',
+  update_project: 'Project updated',
+  start_project: 'Project created',
 };
 
 /**
@@ -25,11 +34,7 @@ export function ProActionCard({ action, onDone }: { action: ChatProAction; onDon
   const [error, setError] = useState<string | null>(null);
   /** The id the API returned (a new invoice), for an openUrl with "{id}". */
   const [createdId, setCreatedId] = useState<string | null>(null);
-  const openUrl = action.openUrl?.includes('{id}')
-    ? createdId
-      ? action.openUrl.replace('{id}', encodeURIComponent(createdId))
-      : action.openUrl.slice(0, action.openUrl.indexOf('/{id}'))
-    : action.openUrl;
+  const openUrl = resolveOpenUrl(action.openUrl, createdId);
 
   const confirm = async () => {
     if (!action.url.startsWith('/api/crm/')) return;
@@ -37,7 +42,7 @@ export function ProActionCard({ action, onDone }: { action: ChatProAction; onDon
     setError(null);
     try {
       const res = await fetch(action.url, {
-        method: 'POST',
+        method: action.method === 'PUT' ? 'PUT' : 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(action.body),

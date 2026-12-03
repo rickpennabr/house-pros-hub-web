@@ -10,9 +10,11 @@ import type { OpenAiTool } from '@/lib/agent/tools';
 import { customersNamed, resolveDay, todayIn, usd } from '@/lib/agent/pro-tools';
 import { contactCanBeInvoiced } from '@/lib/crm/contact-role';
 import type { InvoiceLineItem } from '@/lib/invoices/draft';
-import type { ChatProAction } from '@/lib/types/chat';
+import { PRO_ACTION_KINDS, type ChatProAction } from '@/lib/types/chat';
+import { isOfficeAction, officeActionOpenAiTools, prepareOfficeAction } from '@/lib/agent/pro-actions-office';
 
-export const PRO_ACTION_NAMES = ['remind_invoice', 'mark_invoice_paid', 'schedule_visit', 'log_hours', 'add_plant', 'create_invoice'] as const;
+/** Every action, these and the office ones (pro-actions-office.ts): one list, shared with the card. */
+export const PRO_ACTION_NAMES = PRO_ACTION_KINDS;
 export type ProActionName = (typeof PRO_ACTION_NAMES)[number];
 
 export function isProActionTool(name: string): name is ProActionName {
@@ -148,6 +150,7 @@ export function proActionOpenAiTools(): OpenAiTool[] {
         },
       },
     },
+    ...officeActionOpenAiTools(),
   ];
 }
 
@@ -292,6 +295,7 @@ export async function prepareProAction(
   args: Record<string, unknown>,
   context: { userId: string; timeZone: string; locale?: 'en' | 'es' | 'pt' }
 ): Promise<Prepared> {
+  if (isOfficeAction(name)) return prepareOfficeAction(name, args, context);
   const db = createServiceRoleClient();
   const today = todayIn(context.timeZone);
 

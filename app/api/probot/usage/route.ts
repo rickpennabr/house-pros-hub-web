@@ -3,6 +3,7 @@ import { createClient, createServiceRoleClient } from '@/lib/supabase/server';
 import { ADMIN_EMAIL } from '@/lib/constants/admin';
 import { currentPlanForUser } from '@/lib/billing/plans';
 import { PROBOT_TIERS, probotTier } from '@/lib/billing/probot-tiers';
+import { spokenRepliesToday } from '@/lib/chat/probot-usage';
 
 /**
  * GET /api/probot/usage?conversationId=…
@@ -42,9 +43,7 @@ export async function GET(request: NextRequest) {
       .limit(1000);
     const rows = (data ?? []) as { attachments?: unknown }[];
     answers = rows.length;
-    voice = rows.filter(
-      (row) => Array.isArray(row.attachments) && row.attachments.some((att) => (att as { name?: string })?.name?.startsWith('voice-note'))
-    ).length;
+    voice = (await spokenRepliesToday(supabase, conversationId, start)) ?? 0;
   }
 
   return NextResponse.json({

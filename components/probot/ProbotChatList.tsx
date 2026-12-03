@@ -17,15 +17,27 @@ import {
  * Under the ProBot row in the chats sidebar (Gemini-style): "New chat" and the person's ProBot chats
  * for the profile picked at the top. Each has ⋮ Rename / Delete.
  */
+/** Chats listed before "See more". */
+const SHOWN_CHATS = 3;
+
 export function ProbotChatList({ onOpen }: { onOpen: () => void }) {
   const { ready, chats, activeChatId, elsewhere } = useProbotChats();
-  const [menuId, setMenuId] = useState<string | null>(null);
+  // The menu floats on the screen (fixed), not inside the scrolling list: inside it, it made the list scroll.
+  const [menu, setMenu] = useState<{ id: string; top: number; right: number } | null>(null);
+  const menuId = menu?.id ?? null;
+  const setMenuId = (id: string | null) => { if (!id) setMenu(null); };
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const voice = probotVoice(useProbotVoice());
+  const [showAll, setShowAll] = useState(false);
 
   if (!ready) return null;
+
+  // The 3 latest chats, plus the open one if it is older; "See more" shows them all.
+  const collapsed = chats.filter((chat, index) => index < SHOWN_CHATS || chat.id === activeChatId);
+  const hidden = chats.length - collapsed.length;
+  const visibleChats = showAll ? chats : collapsed;
 
   return (
     <div className="border-b border-gray-100 px-2 pb-2">
@@ -35,7 +47,7 @@ export function ProbotChatList({ onOpen }: { onOpen: () => void }) {
           startNewProbotChat();
           onOpen();
         }}
-        className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-gray-100 ${
+        className={`hidden w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-gray-100 md:flex ${
           activeChatId === null ? 'bg-gray-100' : ''
         }`}
       >
@@ -45,7 +57,7 @@ export function ProbotChatList({ onOpen }: { onOpen: () => void }) {
       <button
         type="button"
         onClick={() => setVoiceOpen(true)}
-        className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-gray-100"
+        className="hidden w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-gray-100 md:flex"
       >
         <AudioLines className="h-4 w-4 shrink-0" aria-hidden />
         Voice
@@ -57,9 +69,8 @@ export function ProbotChatList({ onOpen }: { onOpen: () => void }) {
           New ProBot messages on your other profile. Switch profile at the top to see them.
         </p>
       ) : null}
-      {chats.length > 0 ? <p className="px-3 pb-1 pt-2 text-xs font-medium text-gray-500">Chats</p> : null}
-      <ul className="max-h-72 overflow-y-auto">
-        {chats.map((chat) => {
+      <ul className={showAll ? 'max-h-72 overflow-y-auto' : ''}>
+        {visibleChats.map((chat) => {
           const title = chat.legacy ? 'Earlier chat' : chat.title || 'New chat';
           const active = activeChatId === chat.id;
           return (
@@ -106,7 +117,11 @@ export function ProbotChatList({ onOpen }: { onOpen: () => void }) {
               {renaming?.id === chat.id ? null : (
                 <button
                   type="button"
-                  onClick={() => setMenuId(menuId === chat.id ? null : chat.id)}
+                  onClick={(event) => {
+                    if (menuId === chat.id) return setMenu(null);
+                    const box = event.currentTarget.getBoundingClientRect();
+                    setMenu({ id: chat.id, top: box.bottom + 4, right: window.innerWidth - box.right });
+                  }}
                   className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-md text-gray-500 hover:bg-gray-200 hover:text-black"
                   aria-label="Chat options"
                   aria-haspopup="menu"
@@ -118,7 +133,7 @@ export function ProbotChatList({ onOpen }: { onOpen: () => void }) {
               {menuId === chat.id ? (
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setMenuId(null)} aria-hidden />
-                  <div role="menu" className="absolute right-1 top-full z-40 mt-1 w-40 overflow-hidden rounded-lg border-2 border-black bg-white py-1 shadow-lg">
+                  <div role="menu" style={{ top: menu?.top, right: menu?.right }} className="fixed z-40 w-40 overflow-hidden rounded-lg border-2 border-black bg-white py-1 shadow-lg">
                     {chat.legacy ? null : (
                       <button
                         type="button"
@@ -170,6 +185,16 @@ export function ProbotChatList({ onOpen }: { onOpen: () => void }) {
           );
         })}
       </ul>
+      {hidden > 0 ? (
+        <button
+          type="button"
+          onClick={() => setShowAll((value) => !value)}
+          aria-expanded={showAll}
+          className="mt-1 w-full cursor-pointer rounded-lg px-3 py-1.5 text-left text-sm font-medium text-gray-700 underline-offset-2 hover:bg-gray-100 hover:underline"
+        >
+          {showAll ? 'See less' : `See more (${hidden})`}
+        </button>
+      ) : null}
     </div>
   );
 }

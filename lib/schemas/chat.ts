@@ -34,6 +34,8 @@ export const sendMessageSchema = z.object({
   chatId: z.string().uuid().optional(),
   /** The ProBot voice the person picked (lib/ai/voices.ts id). */
   voice: z.string().trim().max(20).optional(),
+  /** The person's tuning of that voice (speed, pitch, robot); checked again by cleanVoiceTune. */
+  voiceTune: z.object({ speed: z.number(), pitch: z.number(), robot: z.number() }).optional(),
 }).refine((data) => (data.body?.trim()?.length ?? 0) > 0 || (data.attachments?.length ?? 0) > 0, {
   message: 'Message cannot be empty',
   path: ['body'],

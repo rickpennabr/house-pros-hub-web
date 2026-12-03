@@ -8,7 +8,7 @@ export interface ProbotTier {
   dailyAnswers: number;
   /** Voice notes ProBot listens to and answers by voice, per day. */
   dailyVoice: number;
-  /** All named voices (Free gets Max and Sofia). */
+  /** All named voices (Free gets ProBot, Max and Sofia). */
   allVoices: boolean;
   /** The smarter model with thinking for business questions. */
   smartModel: boolean;
@@ -16,7 +16,7 @@ export interface ProbotTier {
   features: string[];
 }
 
-export const FREE_VOICES = ['max', 'sofia'];
+export const FREE_VOICES = ['probot', 'max', 'sofia'];
 
 export const PROBOT_TIERS: Record<string, ProbotTier> = {
   free: {
@@ -24,7 +24,7 @@ export const PROBOT_TIERS: Record<string, ProbotTier> = {
     dailyVoice: 5,
     allVoices: false,
     smartModel: false,
-    features: ['ProBot: 25 answers a day', '5 voice replies a day', 'Voices: Max and Sofia'],
+    features: ['ProBot: 25 answers a day', '5 voice replies a day', 'Voices: ProBot, Max and Sofia'],
   },
   pro: {
     dailyAnswers: 300,

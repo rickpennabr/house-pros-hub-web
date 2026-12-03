@@ -64,7 +64,7 @@ export const MODELS = {
   visionFallbacks: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'],
   visionOpenai: 'gpt-4o-mini',
   readerLight: 'gemini-3.5-flash-lite',
-  speech: ['gemini-2.5-flash-preview-tts', 'gemini-2.5-flash-tts'],
+  speech: ['gemini-2.5-flash-preview-tts', 'gemini-2.5-pro-preview-tts'],
 } as const;
 
 const PROVIDER_ORDER: ProviderName[] = ['gemini', 'groq', 'openai'];

@@ -4,6 +4,7 @@ import { MAX_ANSWER_LINKS, docsLinksFromBody, topicAudience, topicLinks } from '
 import { estimateSummary } from '@/lib/chat/proagent-policy'
 import { replyInventsPrice } from '@/lib/chat/probot-eval'
 import { probotAutoReply } from '@/lib/chat/probot-reply'
+import { isPlansRequest, PLANS_REPLY } from '@/lib/chat/plans-request'
 import { memoryPrompt } from '@/lib/chat/probot-memory'
 import { nextSteps } from '@/lib/chat/probot-suggestions'
 import { LIMIT_COPY, UPGRADE_COPY, type ProbotLimit } from '@/lib/chat/probot-usage'
@@ -20,7 +21,7 @@ import {
 import { agentPrompt, personaPrompt, proPrompt, type ProAgentPersona } from '@/lib/probot/brain/prompt'
 import { planTurn } from '@/lib/probot/brain/router'
 import { runToolCall, type AgentStepDraft, type ToolRunState } from '@/lib/probot/brain/tools/run'
-import type { ChatAttachment, ChatCrmEstimateShare, ProAgentPayload, ProAgentProCard } from '@/lib/types/chat'
+import { PRO_ACTION_KINDS, type ChatAttachment, type ChatCrmEstimateShare, type ProAgentPayload, type ProAgentProCard } from '@/lib/types/chat'
 import { lookablePhotos, lookAtPhotosConfigured } from '@/lib/ai/look-at-photos'
 
 /**
@@ -89,6 +90,20 @@ const CONFIRM_COPY: Record<string, string> = {
   en: 'Here is the estimate request. Tap Confirm to send it. Nothing is filed until you do.',
   es: 'Esta es la solicitud de estimado. Pulsa Confirmar para enviarla. No se envía nada hasta que lo hagas.',
   pt: 'Este é o pedido de orçamento. Toque em Confirmar para enviar. Nada é enviado até você confirmar.',
+}
+
+/** A voice note with no words heard (noise, silence, a failed transcription). */
+export const UNHEARD_COPY: Record<'en' | 'es' | 'pt', string> = {
+  en: "Sorry, I couldn't make out that voice note. Could you say it again, a little closer to the phone, or type it?",
+  es: 'Perdón, no pude entender esa nota de voz. ¿Puedes repetirla un poco más cerca del teléfono, o escribirla?',
+  pt: 'Desculpe, não consegui entender essa mensagem de voz. Pode repetir um pouco mais perto do celular, ou digitar?',
+}
+
+/** A pro's request ProBot could not finish (no model answer after an action asked for more). Ask instead of guessing. */
+export const CLARIFY_COPY: Record<'en' | 'es' | 'pt', string> = {
+  en: "Sorry, I didn't get all of that. Could you say it again with the customer's name and the numbers (amount, quantity, day)?",
+  es: 'Perdón, no entendí todo. ¿Puedes repetirlo con el nombre del cliente y los números (monto, cantidad, día)?',
+  pt: 'Desculpe, não entendi tudo. Pode repetir com o nome do cliente e os números (valor, quantidade, dia)?',
 }
 
 function localeOf(locale: string | undefined): 'en' | 'es' | 'pt' {
@@ -246,6 +261,22 @@ async function runProAgentTurnInner(input: {
     }
   }
 
+  // "Show me the plans" (the Subscribe button sends it): the plan cards, no AI call, even over the limit.
+  if (trimmed && isPlansRequest(trimmed)) {
+    const body = PLANS_REPLY[localeOf(input.locale)]
+    progress?.({ type: 'token', text: body })
+    return {
+      body,
+      payload: { plansCard: true },
+      steps: [],
+      outcome: 'model',
+      provider: 'script',
+      model: 'script',
+      playbookAttached: false,
+      latencyMs: 0,
+    }
+  }
+
   if (input.overLimit) {
     const lang = localeOf(input.locale)
     const body = input.upgradeHint ? `${LIMIT_COPY[lang][input.overLimit]}\n\n${UPGRADE_COPY[lang]}` : LIMIT_COPY[lang][input.overLimit]
@@ -257,6 +288,22 @@ async function runProAgentTurnInner(input: {
       outcome: 'fallback',
       provider: 'limit',
       model: 'limit',
+      playbookAttached: false,
+      latencyMs: 0,
+    }
+  }
+
+  // A voice note nobody could hear: ask them to say it again, never answer a guess.
+  if (input.spoken && !trimmed) {
+    const body = UNHEARD_COPY[localeOf(input.locale)]
+    progress?.({ type: 'token', text: body })
+    return {
+      body,
+      payload: null,
+      steps: [],
+      outcome: 'fallback',
+      provider: 'script',
+      model: 'script',
       playbookAttached: false,
       latencyMs: 0,
     }
@@ -314,7 +361,9 @@ async function runProAgentTurnInner(input: {
   ]
 
   // What the tools gather this turn: steps, pro cards, a shared estimate, and the figures the reply may repeat.
-  const state: ToolRunState = { steps: [], pros: [], grounding: `${input.portalBrief ?? ''}${plan.recentEvents}` }
+  // Amounts the person said themselves may be repeated back ("was that $1,500 or $15?"), so their own words count too.
+  const saidByThem = [...safeHistory.filter((turn) => turn.sender !== 'admin').slice(-4).map((turn) => turn.body), safeBody].join('\n')
+  const state: ToolRunState = { steps: [], pros: [], grounding: `${input.portalBrief ?? ''}${plan.recentEvents}\n${saidByThem}` }
   const { steps } = state
   const toolContext = { userId: input.userId, isPro, timeZone, locale, memoryMode: plan.memoryMode, origin, photos: input.chatPhotos }
   const endpoints = plan.smartModel ? smartChatEndpoints() : configured
@@ -391,7 +440,7 @@ async function runProAgentTurnInner(input: {
       messages.push(completion.assistantMessage)
       for (const call of completion.toolCalls) {
         if (steps.length >= PROAGENT_MAX_STEPS) break
-        progress?.({ type: 'status', label: TOOL_STATUS[call.name] ?? call.name })
+        progress?.({ type: 'status', label: TOOL_STATUS[call.name] ?? ((PRO_ACTION_KINDS as readonly string[]).includes(call.name) ? 'reading_books' : call.name) })
         const outcome = await runToolCall(call, state, toolContext)
         if (outcome.type === 'continue') {
           messages.push({ role: 'tool', tool_call_id: call.id, content: outcome.content })
@@ -440,6 +489,23 @@ async function runProAgentTurnInner(input: {
     console.error('ProBot loop failed:', error instanceof Error ? error.message : error)
   }
   console.warn('[probot] no model answer; using the plain reply. Tools run:', steps.map((step) => `${step.toolName}:${step.status}`).join(', ') || 'none')
+
+  // A pro's business request that stalled (an action asked for more, or a voice command got no answer):
+  // ask them to say it again rather than give a general reply that may not fit.
+  if (isPro && (input.spoken || steps.some((step) => step.status === 'failed'))) {
+    const body = CLARIFY_COPY[locale]
+    progress?.({ type: 'token', text: body })
+    return {
+      body,
+      payload: state.pros.length ? { pros: state.pros } : null,
+      steps,
+      outcome: 'fallback',
+      provider: lastEndpoint.name,
+      model: lastEndpoint.model,
+      playbookAttached: playbook.length > 0,
+      latencyMs: Date.now() - started,
+    }
+  }
 
   const body = await createProbotReply({
     body: input.body,

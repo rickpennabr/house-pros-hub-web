@@ -113,13 +113,35 @@ export interface ChatCrmInvoiceShare {
 }
 
 /** Cards attached to a ProAgent chat message. Plain text stays in body. */
+/** Every CRM action ProBot can prepare behind a Confirm card (lib/agent/pro-actions.ts). */
+export const PRO_ACTION_KINDS = [
+  'remind_invoice',
+  'mark_invoice_paid',
+  'schedule_visit',
+  'log_hours',
+  'add_plant',
+  'create_invoice',
+  'add_customer',
+  'draft_estimate',
+  'send_invoice',
+  'send_estimate',
+  'add_expense',
+  'log_trip',
+  'update_project',
+  'start_project',
+] as const;
+
+export type ChatProActionKind = (typeof PRO_ACTION_KINDS)[number];
+
 /** A CRM action ProBot prepared; the pro taps Confirm and the card calls url with body. */
 export interface ChatProAction {
-  kind: 'remind_invoice' | 'mark_invoice_paid' | 'schedule_visit' | 'log_hours' | 'add_plant' | 'create_invoice';
+  kind: ChatProActionKind;
   title: string;
   lines: string[];
   /** Always a /api/crm/ path, called with the pro's own session. */
   url: string;
+  /** Default POST; PUT for an update (a project's status or dates). */
+  method?: 'POST' | 'PUT';
   body: Record<string, unknown>;
   /** Hub page to open after it is done (no locale). "{id}" becomes the id the API returned. */
   openUrl?: string;
@@ -170,6 +192,8 @@ export interface ProAgentPayload {
   expenseDraft?: ChatExpenseDraft;
   /** A prepared CRM action waiting for Confirm. */
   proAction?: ChatProAction;
+  /** Show the Hub plans as cards under the answer (pick one right in the chat). */
+  plansCard?: boolean;
   /** Records ProBot talked about (invoice, project): "Open" links under the answer. */
   links?: { label: string; href: string }[];
   /** Morning follow-up for a pro: an unpaid invoice or an unanswered estimate, with action buttons. */

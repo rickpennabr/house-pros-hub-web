@@ -4,16 +4,18 @@ import { useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { ArrowRight, Mic, RotateCcw, ThumbsDown, ThumbsUp, Building2, User, Check, CheckCheck, ChevronDown, Copy, Download, Forward, ImageIcon, Reply, Trash2, UserPlus, CalendarDays, Home as HomeIcon, FileText, Receipt, Sprout } from 'lucide-react';
+import { ArrowRight, Mic, RotateCcw, Square, Volume2, ThumbsDown, ThumbsUp, Building2, User, Check, CheckCheck, ChevronDown, Copy, Download, Forward, ImageIcon, Reply, Trash2, UserPlus, CalendarDays, Home as HomeIcon, FileText, Receipt, Sprout } from 'lucide-react';
 import { ChatMediaAttachment } from '@/components/chat/ChatMediaAttachment';
 import { ProbotWorkWord } from '@/components/probot/ProbotWorkWord';
 import { ExpenseDraftCard } from '@/components/probot/ExpenseDraftCard';
 import { ProActionCard } from '@/components/probot/ProActionCard';
+import { ProBotPlansCard } from '@/components/probot/ProBotPlansCard';
 import { useChatOptional } from '@/contexts/ChatContext';
 import ChatEstimateShareCard from '@/components/chat/ChatEstimateShareCard';
 import ChatInvoiceShareCard from '@/components/chat/ChatInvoiceShareCard';
 import ChatDocCard, { CHAT_DOC_BUBBLE_WIDTH } from '@/components/chat/ChatDocCard';
 import { LeadOfferCard } from '@/components/probot/LeadOfferCard';
+import { MobileActionsSheet } from '@/components/probot/MobileActionsSheet';
 import { ProbotFollowupCard } from '@/components/probot/ProbotFollowupCard';
 import { PROBOT_ASSETS } from '@/lib/constants/probot';
 import { downloadFile } from '@/lib/media/download-file';
@@ -21,6 +23,7 @@ import type { ChatCrmEstimateShare, ChatMessage } from '@/lib/types/chat';
 import ProAgentCards from './ProAgentCards';
 import { MessageActionsMenu, type MessageAction } from './MessageActionsMenu';
 import type { ProBotContact, ProBotRecentConversation } from './ProBotSidebar';
+import { speakOnDevice, stopDeviceSpeech } from '@/lib/chat/device-speech';
 
 interface ProBotMessageBubbleProps {
   msg: ChatMessage;
@@ -62,6 +65,13 @@ interface ProBotMessageBubbleProps {
   onSuggestion?: (text: string) => void;
 }
 
+/** The phone button that opens a morning card's actions. */
+const FOLLOWUP_SHEET = {
+  en: { label: 'See actions', title: 'Actions', close: 'Close' },
+  es: { label: 'Ver acciones', title: 'Acciones', close: 'Cerrar' },
+  pt: { label: 'Ver ações', title: 'Ações', close: 'Fechar' },
+} as const;
+
 export default function ProBotMessageBubble({
   msg,
   isAdminView,
@@ -97,6 +107,8 @@ export default function ProBotMessageBubble({
   const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const t = useTranslations('probot');
   const locale = useLocale();
+  /** This answer is being read aloud in the device's voice (answers with no voice message). */
+  const [deviceSpeaking, setDeviceSpeaking] = useState(false);
   const isVisitor = msg.sender === 'visitor';
   /** WhatsApp layout: the viewer's own messages sit on the right in green. */
   const isOwn = isAdminView ? !isVisitor : isVisitor;
@@ -275,14 +287,15 @@ export default function ProBotMessageBubble({
         className={
           assistantLayout
             ? `group relative max-md:select-none max-md:[-webkit-touch-callout:none] flex items-start text-[15px] leading-relaxed text-gray-900 ${
-                isOwn ? 'max-w-[80%] rounded-lg bg-gray-100 px-4 py-2.5' : `${hasDocCard ? CHAT_DOC_BUBBLE_WIDTH : 'w-full'} px-1 py-1`
+                isOwn ? 'max-w-[80%] rounded-lg bg-gray-100 px-4 py-2.5' : `${hasDocCard ? CHAT_DOC_BUBBLE_WIDTH : 'w-full'} gap-3 px-1 py-1`
               }`
             : `group relative max-md:select-none max-md:[-webkit-touch-callout:none] ${hasDocCard ? CHAT_DOC_BUBBLE_WIDTH : 'max-w-[85%]'} rounded-lg px-2.5 py-1.5 text-sm text-gray-900 flex items-start gap-2 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ${
                 isOwn ? 'rounded-tr-none bg-[#d9fdd3]' : 'rounded-tl-none bg-white'
               }`
         }
       >
-        {assistantLayout ? null : (
+        {assistantLayout && isOwn ? null : (
+          // Who is talking (ProBot, the pro's logo or the customer's photo); your own messages need none.
           <div className="w-8 h-8 shrink-0 rounded-lg border-2 border-black overflow-hidden bg-gray-200 flex items-center justify-center">
             {avatarContent}
           </div>
@@ -404,6 +417,7 @@ export default function ProBotMessageBubble({
               }}
             />
           ) : null}
+          {msg.payload?.plansCard && !isOwn && !isAdminView ? <ProBotPlansCard /> : null}
           {msg.payload?.expenseDraft && !isOwn ? (
             <ExpenseDraftCard
               draft={msg.payload.expenseDraft}
@@ -523,7 +537,17 @@ export default function ProBotMessageBubble({
             </Link>
           ) : null}
           {msg.payload?.followup ? (
-            <ProbotFollowupCard key={`${msg.payload.followup.followupId}-${msg.payload.followup.status}`} card={msg.payload.followup} canAnswer={!isAdminView} />
+            <MobileActionsSheet
+              key={`${msg.payload.followup.followupId}-${msg.payload.followup.status}`}
+              summary={
+                body.trim() ? <p className="min-w-0 whitespace-pre-wrap break-words leading-relaxed">{renderBody(body)}</p> : null
+              }
+              label={FOLLOWUP_SHEET[msg.payload.followup.locale ?? 'en'].label}
+              title={FOLLOWUP_SHEET[msg.payload.followup.locale ?? 'en'].title}
+              closeLabel={FOLLOWUP_SHEET[msg.payload.followup.locale ?? 'en'].close}
+            >
+              <ProbotFollowupCard card={msg.payload.followup} canAnswer={!isAdminView} />
+            </MobileActionsSheet>
           ) : null}
           {msg.payload?.placeLinked ? (
             <ChatDocCard
@@ -628,6 +652,26 @@ export default function ProBotMessageBubble({
                       <ThumbsDown className={`h-4 w-4 ${msg.payload?.feedback === 'down' ? 'fill-current' : ''}`} />
                     </button>
                   </>
+                ) : null}
+                {!msg.attachments?.some((att) => att.contentType.startsWith('audio/')) && showBody ? (
+                  // No voice message on this answer: read it aloud in the device's voice.
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (deviceSpeaking) {
+                        stopDeviceSpeech();
+                        setDeviceSpeaking(false);
+                      } else if (speakOnDevice(body, locale, () => setDeviceSpeaking(false))) {
+                        setDeviceSpeaking(true);
+                      }
+                    }}
+                    aria-label={deviceSpeaking ? 'Stop reading' : 'Read aloud'}
+                    title={deviceSpeaking ? 'Stop reading' : 'Read aloud'}
+                    aria-pressed={deviceSpeaking}
+                    className={`flex h-8 w-8 items-center justify-center rounded-md hover:bg-gray-100 hover:text-black ${deviceSpeaking ? 'text-black' : ''}`}
+                  >
+                    {deviceSpeaking ? <Square className="h-3.5 w-3.5 fill-current" /> : <Volume2 className="h-4 w-4" />}
+                  </button>
                 ) : null}
                 {onRetry ? (
                   <button

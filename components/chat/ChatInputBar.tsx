@@ -517,6 +517,8 @@ export default function ChatInputBar({
         <div className={`min-w-0 flex-1 ${recording ? 'hidden' : ''}`}>
           <input
             ref={inputRef}
+            // Chrome on iPhone adds __gcruniqueid to text boxes for autofill before React loads.
+            suppressHydrationWarning
             type="text"
             onPaste={onPaste}
             value={value}

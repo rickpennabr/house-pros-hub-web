@@ -1,5 +1,5 @@
 import type { AgentPro } from '@/lib/agent/present';
-import type { ProAgentEstimateSummary, ProAgentPayload, ProAgentProCard } from '@/lib/types/chat';
+import { PRO_ACTION_KINDS, type ProAgentEstimateSummary, type ProAgentPayload, type ProAgentProCard } from '@/lib/types/chat';
 
 export const PROAGENT_WRITE_TOOL = 'create_estimate';
 
@@ -240,16 +240,17 @@ export function parseAgentPayload(value: unknown): ProAgentPayload | null {
     }
   }
   if (row.feedback === 'up' || row.feedback === 'down') payload.feedback = row.feedback;
+  if (row.plansCard === true) payload.plansCard = true;
   if (row.proAction && typeof row.proAction === 'object') {
     const action = row.proAction as Record<string, unknown>;
-    const kinds = ['remind_invoice', 'mark_invoice_paid', 'schedule_visit', 'log_hours', 'add_plant', 'create_invoice'] as const;
-    const kind = kinds.find((value) => value === action.kind);
+    const kind = PRO_ACTION_KINDS.find((value) => value === action.kind);
     if (kind && typeof action.url === 'string' && action.url.startsWith('/api/crm/')) {
       payload.proAction = {
         kind,
         title: typeof action.title === 'string' ? action.title : '',
         lines: Array.isArray(action.lines) ? action.lines.filter((line): line is string => typeof line === 'string').slice(0, 5) : [],
         url: action.url,
+        ...(action.method === 'PUT' ? { method: 'PUT' as const } : {}),
         body: action.body && typeof action.body === 'object' && !Array.isArray(action.body) ? (action.body as Record<string, unknown>) : {},
         ...(typeof action.openUrl === 'string' && action.openUrl.startsWith('/') ? { openUrl: action.openUrl } : {}),
         ...(action.done === true ? { done: true } : {}),
@@ -283,7 +284,38 @@ export function parseAgentPayload(value: unknown): ProAgentPayload | null {
     if (suggestions.length) payload.suggestions = suggestions.map((item) => item.slice(0, 120));
   }
   if (row.forwarded === true) payload.forwarded = true;
-  if (!payload.pros && !payload.confirm && !payload.confirmed && !payload.crmEstimate && !payload.crmInvoice && !payload.placeShare && !payload.leadOffer && !payload.bookingInvite && !payload.placeLinked && !payload.plantId && !payload.feedback && !payload.suggestions && !payload.expenseDraft && !payload.proAction && !payload.links && !payload.forwarded) return null;
+  // ProBot's morning cards (lib/probot/morning.ts): written by the server, so the shape is checked, not rebuilt.
+  if (row.followup && typeof row.followup === 'object') {
+    const card = row.followup as Record<string, unknown>;
+    const kinds = ['invoice_unpaid', 'estimate_waiting', 'estimate_accepted', 'project_finishing', 'project_starting', 'deposit_paid', 'project_completed'];
+    const statuses = ['open', 'snoozed', 'sent', 'done'];
+    if (
+      typeof card.followupId === 'string' &&
+      typeof card.documentId === 'string' &&
+      kinds.includes(card.kind as string) &&
+      statuses.includes(card.status as string)
+    ) {
+      payload.followup = {
+        ...(card as unknown as NonNullable<ProAgentPayload['followup']>),
+        documentNumber: typeof card.documentNumber === 'string' ? card.documentNumber : '',
+        customerName: typeof card.customerName === 'string' ? card.customerName : '',
+        customerPhone: typeof card.customerPhone === 'string' ? card.customerPhone : null,
+        amountCents: typeof card.amountCents === 'number' ? card.amountCents : 0,
+        waitingDays: typeof card.waitingDays === 'number' ? card.waitingDays : 0,
+        followedUpBefore: card.followedUpBefore === true,
+      };
+    }
+  }
+  if (row.morningBrief && typeof row.morningBrief === 'object') {
+    const brief = row.morningBrief as Record<string, unknown>;
+    if (typeof brief.date === 'string') {
+      payload.morningBrief = {
+        date: brief.date,
+        ...(brief.locale === 'en' || brief.locale === 'es' || brief.locale === 'pt' ? { locale: brief.locale } : {}),
+      };
+    }
+  }
+  if (!payload.pros && !payload.confirm && !payload.confirmed && !payload.crmEstimate && !payload.crmInvoice && !payload.placeShare && !payload.leadOffer && !payload.bookingInvite && !payload.placeLinked && !payload.plantId && !payload.feedback && !payload.suggestions && !payload.expenseDraft && !payload.proAction && !payload.links && !payload.forwarded && !payload.followup && !payload.morningBrief && !payload.plansCard) return null;
   return payload;
 }
 

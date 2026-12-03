@@ -71,7 +71,7 @@ export function formatBusinessEvents(events: BusinessEvent[], today: string): st
   return [
     `\n\nWhat happened in their business lately (last ${EVENT_DAYS} days, from their records; newest first):`,
     ...lines,
-    'Use this when it helps: if they say hi or ask "anything new?", "what should I do?", lead with the one thing that needs them most (an open card). Mention an event once; do not repeat it every message. These are facts from their records; do not add amounts that are not written here.',
+    'Use this only when they say hi or ask something open ("anything new?", "what should I do?"): then lead with the one thing that needs them most (an open card). When they ask about one subject (projects, invoices, a customer), do not bring these up. Mention an event once; do not repeat it every message. These are facts from their records; do not add amounts that are not written here.',
   ].join('\n');
 }
 

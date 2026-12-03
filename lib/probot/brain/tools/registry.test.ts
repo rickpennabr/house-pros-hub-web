@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { allProbotTools, toolSpec, toolsFor } from './registry';
+import { PRO_ACTION_KINDS } from '@/lib/types/chat';
 
 const names = (access: { signedIn: boolean; crmOwner: boolean }) => toolsFor(access).map((tool) => tool.function.name);
 
@@ -38,9 +39,15 @@ test('the CRM owner flag alone does nothing without a session', () => {
 test('every tool name is listed once, and changes only prepare a Confirm card', () => {
   const all = allProbotTools();
   assert.equal(new Set(all.map((spec) => spec.name)).size, all.length);
-  for (const name of ['create_estimate', 'approve_estimate', 'remind_invoice', 'mark_invoice_paid', 'schedule_visit', 'log_hours', 'add_plant', 'create_invoice']) {
+  for (const name of ['create_estimate', 'approve_estimate', ...PRO_ACTION_KINDS]) {
     assert.equal(toolSpec(name)?.effect, 'confirm', name);
   }
   assert.equal(toolSpec('get_open_invoices')?.audience, 'crm_owner');
   assert.equal(toolSpec('nope'), null);
+});
+
+test('the business owner gets every action ProBot can prepare, and the model sees each one', () => {
+  const list = names({ signedIn: true, crmOwner: true });
+  for (const kind of PRO_ACTION_KINDS) assert.ok(list.includes(kind), kind);
+  for (const kind of PRO_ACTION_KINDS) assert.ok(!names({ signedIn: true, crmOwner: false }).includes(kind), kind);
 });

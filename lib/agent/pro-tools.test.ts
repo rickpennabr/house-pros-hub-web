@@ -72,7 +72,23 @@ describe('pro tools', () => {
       { label: 'Contacts', href: '/crm/customers' },
       { label: 'Invoices', href: '/crm/invoices' },
     ]);
-    assert.deepEqual(pages.lines, ['You can see all your contacts here.', 'You can see all your invoices here.']);
+    assert.deepEqual(pages.lines, ['You can see all your contacts and invoices here.']);
+  });
+
+  it('puts the lists in one line, and keeps other pages on their own line', () => {
+    assert.deepEqual(pagesForTools(['get_open_invoices'], 'en').lines, ['You can see all your invoices here.']);
+    assert.deepEqual(pagesForTools(['get_open_invoices', 'get_estimates_waiting', 'get_projects'], 'en').lines, [
+      'You can see all your invoices, estimates and projects here.',
+    ]);
+    assert.deepEqual(pagesForTools(['get_open_invoices', 'get_projects', 'get_maintenance_on'], 'en').lines, [
+      'You can see all your invoices, projects and maintenance here.',
+    ]);
+    assert.deepEqual(pagesForTools(['get_open_invoices', 'get_estimates_waiting'], 'es').lines, ['Puedes ver tus facturas y estimados aquí.']);
+    assert.deepEqual(pagesForTools(['get_open_invoices', 'get_estimates_waiting'], 'pt').lines, ['Você pode ver suas faturas e seus orçamentos aqui.']);
+    assert.deepEqual(pagesForTools(['get_day_schedule', 'get_open_invoices', 'get_projects'], 'en').lines, [
+      'You can see your schedule here.',
+      'You can see all your invoices and projects here.',
+    ]);
   });
 
   it('works out today in the pro time zone', () => {
