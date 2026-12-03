@@ -134,6 +134,8 @@ export async function answerHubThread(input: {
   /** From the plan: smart model allowed, and the upgrade line on the limit message. */
   smartModel?: boolean
   upgradeHint?: boolean
+  /** The Hub admin is asking (their action buttons). */
+  isAdmin?: boolean
 }): Promise<HubBotMessage | null> {
   const [paused, portalBrief] = await Promise.all([
     conversationPaused(input.conversationId),
@@ -162,6 +164,7 @@ export async function answerHubThread(input: {
     smartModel: input.smartModel,
     upgradeHint: input.upgradeHint,
     chatPhotos,
+    isAdmin: input.isAdmin,
   })
   await withChatPhotos(turn, { conversationId: input.conversationId, chatId: input.chatId, locale: input.locale })
 

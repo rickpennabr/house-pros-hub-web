@@ -19,7 +19,8 @@ function loadEnvLocal(): void {
   } catch {
     return
   }
-  for (const line of text.split('\n')) {
+  // Windows saves .env.local with CRLF: split on both, or no line matches ("." never matches "\r").
+  for (const line of text.split(/\r?\n/)) {
     const match = line.match(/^([A-Z0-9_]+)=(.*)$/)
     if (!match || process.env[match[1]]) continue
     process.env[match[1]] = match[2].trim().replace(/^['"]|['"]$/g, '')

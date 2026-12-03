@@ -1,5 +1,6 @@
 import { PROAGENT_MAX_STEPS, siteOrigin } from '@/lib/agent/constants'
 import { pagesForTools, todayIn } from '@/lib/agent/pro-tools'
+import { MAX_ANSWER_LINKS, docsLinksFromBody, topicAudience, topicLinks } from '@/lib/chat/topic-actions'
 import { estimateSummary } from '@/lib/chat/proagent-policy'
 import { replyInventsPrice } from '@/lib/chat/probot-eval'
 import { probotAutoReply } from '@/lib/chat/probot-reply'
@@ -153,7 +154,12 @@ function finish(input: {
 /**
  * One homeowner turn, plus next-step buttons picked from the tools that ran (no AI call).
  */
-export async function runProAgentTurn(input: Parameters<typeof runProAgentTurnInner>[0]): Promise<ProAgentTurnResult> {
+export async function runProAgentTurn(
+  input: Parameters<typeof runProAgentTurnInner>[0] & {
+    /** The Hub admin is asking: their buttons (ProBot settings) on top of a pro's. */
+    isAdmin?: boolean
+  }
+): Promise<ProAgentTurnResult> {
   const raw = await runProAgentTurnInner(input)
   const ran = raw.steps.filter((step) => step.status === 'ok').map((step) => step.toolName)
   const pages = pagesForTools(ran, input.locale)
@@ -170,6 +176,22 @@ export async function runProAgentTurn(input: Parameters<typeof runProAgentTurnIn
   let body = raw.body.trim()
   for (const line of pages.lines) {
     if (!body.toLowerCase().includes(line.replace(/\.$/, '').toLowerCase())) body = `${body}\n\n${line}`
+  }
+  // Action buttons for what the answer talks about (estimates, invoices, Quick FIX…), for who is asking.
+  // Scripted answers (a greeting, a thank-you) and the no-model fallback get none.
+  if (raw.provider !== 'script' && raw.provider !== 'none') {
+    const docs = docsLinksFromBody(body, input.locale)
+    body = docs.body
+    const topics = topicLinks({
+      question: input.body,
+      reply: body,
+      audience: topicAudience({ isAdmin: input.isAdmin, business: input.persona?.mode === 'business', signedIn: Boolean(input.userId) }),
+      locale: input.locale,
+      existing: [...pages.links, ...docs.links],
+    })
+    // The main action first (it is the black button); the guide last.
+    const docsLinks = docs.links.filter((link) => !pages.links.some((item) => item.href === link.href))
+    pages.links = [...pages.links, ...topics, ...docsLinks].slice(0, MAX_ANSWER_LINKS)
   }
   const result = pages.links.length ? { ...raw, body, payload: { ...(raw.payload ?? {}), links: pages.links } } : { ...raw, body }
   if (result.outcome !== 'model' || result.payload?.confirm || result.payload?.proAction) return result

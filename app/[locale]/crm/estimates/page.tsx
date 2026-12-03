@@ -206,7 +206,7 @@ export default function CRMEstimatesPage() {
   const [presentLoadingId, setPresentLoadingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const prefillsAppliedRef = useRef(false);
+  const [prefillsApplied, setPrefillsApplied] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; label: string } | null>(null);
   const [bulkDeleteIds, setBulkDeleteIds] = useState<string[] | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -234,8 +234,7 @@ export default function CRMEstimatesPage() {
   const fetchEstimates = useCallback(async () => {
     const isFirst = !hasLoadedOnceRef.current;
     try {
-      if (isFirst) setIsLoading(true);
-      setError(null);
+      // isLoading starts true, so the first load shows the spinner without setting it here.
       const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), sortBy, sortDir });
       if (search) params.set('search', search);
       if (statusFilter) params.set('status', statusFilter);
@@ -249,6 +248,7 @@ export default function CRMEstimatesPage() {
         throw new Error(data.error || `HTTP ${res.status}`);
       }
       const data = await res.json();
+      setError(null);
       setEstimates(data.estimates ?? []);
       setTotal(data.total ?? 0);
       if (data.statusSummary) setStatusSummary(data.statusSummary);
@@ -263,6 +263,7 @@ export default function CRMEstimatesPage() {
     }
   }, [page, sortBy, sortDir, search, statusFilter, listView]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load the list; fetchEstimates sets state only after its fetch returns
   useEffect(() => { fetchEstimates(); }, [fetchEstimates]);
 
   useEffect(() => {
@@ -271,34 +272,38 @@ export default function CRMEstimatesPage() {
     return () => window.clearTimeout(id);
   }, [sendSuccessMessage]);
 
-  useEffect(() => {
+  // The link (?id=, ?next=, ?created=1, ?new=1) opens the right view. State follows the link while
+  // rendering (React's "adjust state when a prop changes"); only the URL cleanup runs in the effect below.
+  const paramsKey = searchParams.toString();
+  const [appliedParams, setAppliedParams] = useState<string | null>(null);
+  if (appliedParams !== paramsKey) {
+    setAppliedParams(paramsKey);
     const id = searchParams.get('id');
     if (id) {
       setEditingId(id);
       setViewMode('edit');
       // From the Estimate approved email or ProBot: open the next step right away.
       const next = searchParams.get('next');
-      if (next === 'project' || next === 'deposit') {
-        if (next === 'project') setProjectEstimateId(id);
-        else {
-          setProgressPercent(50);
-          setProgressEstimateId(id);
-        }
-        const params = new URLSearchParams(searchParams.toString());
-        params.delete('next');
-        router.replace(`/${locale}/crm/estimates?${params}`, { scroll: false });
+      if (next === 'project') setProjectEstimateId(id);
+      if (next === 'deposit') {
+        setProgressPercent(50);
+        setProgressEstimateId(id);
       }
-      if (searchParams.get('created') === '1') {
-        setSendPrompt({ id, customerId: null });
-        // Drop the flag so a refresh does not ask again.
-        const params = new URLSearchParams(searchParams.toString());
-        params.delete('created');
-        router.replace(`/${locale}/crm/estimates?${params}`, { scroll: false });
-      }
-      return;
-    }
-    if (searchParams.get('customerId') || searchParams.get('new') === '1') {
+      if (searchParams.get('created') === '1') setSendPrompt({ id, customerId: null });
+    } else if (searchParams.get('customerId') || searchParams.get('new') === '1') {
       setViewMode('add');
+    }
+  }
+
+  useEffect(() => {
+    if (!searchParams.get('id')) return;
+    // Drop the one-time flags so a refresh does not open the step or ask again.
+    const params = new URLSearchParams(searchParams.toString());
+    const next = params.get('next');
+    if (next === 'project' || next === 'deposit') params.delete('next');
+    params.delete('created');
+    if (params.toString() !== searchParams.toString()) {
+      router.replace(`/${locale}/crm/estimates?${params}`, { scroll: false });
     }
   }, [searchParams, router, locale]);
 
@@ -319,23 +324,28 @@ export default function CRMEstimatesPage() {
     }
   }, [viewMode]);
 
-  useEffect(() => {
-    if (viewMode !== 'add') return;
-    if (prefillsAppliedRef.current) return;
-    if (customers.length === 0) return;
+  // Once the customer list is in: pick the customer from the link, once (set while rendering).
+  if (viewMode === 'add' && !prefillsApplied && customers.length > 0) {
+    setPrefillsApplied(true);
     const requestedCustomerId = searchParams.get('customerId');
     if (requestedCustomerId && customers.some((customer) => customer.id === requestedCustomerId)) {
       setFormCustomerId(requestedCustomerId);
     }
     // ProBot's Offer maintenance plan: a new maintenance agreement.
     if (searchParams.get('maintenance') === '1') setFormAgreementKind('maintenance');
-    prefillsAppliedRef.current = true;
-  }, [customers, searchParams, viewMode]);
+  }
+
+  // Opening an estimate (or another one) clears the old one while the new one loads.
+  const editingKey = viewMode === 'edit' && editingId ? editingId : null;
+  const [loadedEditingKey, setLoadedEditingKey] = useState<string | null>(null);
+  if (loadedEditingKey !== editingKey) {
+    setLoadedEditingKey(editingKey);
+    if (editingKey) setEditingData(null);
+  }
 
   useEffect(() => {
     if (viewMode !== 'edit' || !editingId) return;
     let cancelled = false;
-    setEditingData(null);
     fetch(`/api/crm/estimates/${editingId}`, { credentials: 'include' })
       .then((r) => r.json())
       .then((data) => {

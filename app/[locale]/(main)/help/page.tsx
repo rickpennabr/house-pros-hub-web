@@ -42,7 +42,7 @@ export default function HelpPage() {
         <div className="mb-6">
           <h1 className="text-2xl md:text-4xl font-bold text-black mb-2">Help & Support</h1>
           <p className="text-base md:text-lg text-gray-600">
-            We're here to help! Find answers to common questions or contact us directly.
+            We&apos;re here to help! Find answers to common questions or contact us directly.
           </p>
         </div>
 
@@ -82,7 +82,7 @@ export default function HelpPage() {
         <div className="mt-8">
           <h2 className="text-xl md:text-2xl font-bold text-black mb-4">Contact Us</h2>
           <p className="text-sm md:text-base text-gray-600 mb-4">
-            Still have questions? Reach out to us directly and we'll be happy to help.
+            Still have questions? Reach out to us directly and we&apos;ll be happy to help.
           </p>
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

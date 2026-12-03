@@ -222,7 +222,8 @@ export async function POST(request: NextRequest) {
     // A voice the plan does not include falls back to the default (Max).
     const voiceId = pickedVoice && !voiceAllowed(tier, pickedVoice) ? DEFAULT_PROBOT_VOICE : pickedVoice;
     let overLimit: ProbotLimit | undefined;
-    if (!businessId && conversationId && !(await isAdminSession())) {
+    const adminAsking = !businessId && conversationId ? await isAdminSession() : false;
+    if (!businessId && conversationId && !adminAsking) {
       overLimit = await probotLimitReached(supabase, conversationId, Boolean(voiceNote), {
         turns: tier.dailyAnswers,
         voice: tier.dailyVoice,
@@ -387,6 +388,7 @@ export async function POST(request: NextRequest) {
               spoken: Boolean(voiceNote && !overLimit),
               smartModel: tier.smartModel,
               upgradeHint: onFreePlan,
+          isAdmin: adminAsking,
               onProgress: (progress) => {
                 if (progress.type === 'status') send('status', { label: progress.label });
                 if (progress.type === 'token') send('token', { text: progress.text });
@@ -446,6 +448,7 @@ export async function POST(request: NextRequest) {
           spoken: Boolean(voiceNote && !overLimit),
           smartModel: tier.smartModel,
           upgradeHint: onFreePlan,
+          isAdmin: adminAsking,
         });
         if (answered && voiceNote && !overLimit) {
           const spoken = await attachSpokenReply(supabase, answered, locale, undefined, voiceId).catch(() => null);
@@ -795,7 +798,7 @@ export async function GET(request: NextRequest) {
 
     const adminUserIds = [...new Set(rows.filter((m) => m.sender === 'admin' && m.admin_user_id).map((m) => m.admin_user_id!))];
     type ProfileRow = { id: string; first_name: string | null; last_name: string | null; user_picture: string | null };
-    let adminProfiles: Record<string, { admin_avatar_url: string | null; admin_display_name: string | null }> = {};
+    const adminProfiles: Record<string, { admin_avatar_url: string | null; admin_display_name: string | null }> = {};
     if (adminUserIds.length > 0) {
       const { data: profiles } = await supabase
         .from('profiles')

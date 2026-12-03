@@ -41,12 +41,18 @@ export function ProgressInvoiceDialog({ estimateId, onClose, onCreated, initialP
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Opening it for an estimate starts clean (set while rendering, React's "adjust state when a prop changes").
+  const [openedFor, setOpenedFor] = useState<string | null>(null);
+  if (openedFor !== estimateId) {
+    setOpenedFor(estimateId);
+    setLoading(Boolean(estimateId));
+    setError(null);
+    setBilling(null);
+  }
+
   useEffect(() => {
     if (!estimateId) return;
     let cancelled = false;
-    setLoading(true);
-    setError(null);
-    setBilling(null);
     fetch(`/api/crm/estimates/${estimateId}/billing`, { credentials: 'include' })
       .then((response) => response.json())
       .then((data) => {

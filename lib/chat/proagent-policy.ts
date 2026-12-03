@@ -3,6 +3,13 @@ import type { ProAgentEstimateSummary, ProAgentPayload, ProAgentProCard } from '
 
 export const PROAGENT_WRITE_TOOL = 'create_estimate';
 
+/** Most buttons under one ProBot answer. */
+export const MAX_ANSWER_LINKS = 4;
+
+/** Pages a button under a ProBot answer may open: CRM screens and a few public pages. */
+export const ANSWER_LINK_HREF =
+  /^\/(?:crm\/[\w/-]+(?:\?q=[\w%.~*!()+-]{1,240})?|estimate|quick-repair|businesslist|myplaces|business\/add|subscription|help|docs(?:\/[a-z0-9-]+)*)$/;
+
 export function toolNeedsHomeownerConfirm(name: string): boolean {
   return name === PROAGENT_WRITE_TOOL;
 }
@@ -252,8 +259,8 @@ export function parseAgentPayload(value: unknown): ProAgentPayload | null {
   if (Array.isArray(row.links)) {
     const links = row.links
       .filter((item): item is { label: string; href: string } =>
-        Boolean(item) && typeof item.label === 'string' && typeof item.href === 'string' && /^\/crm\/[\w/-]+(\?q=[\w%.~*!()+-]{1,240})?$/.test(item.href))
-      .slice(0, 3);
+        Boolean(item) && typeof item.label === 'string' && typeof item.href === 'string' && ANSWER_LINK_HREF.test(item.href))
+      .slice(0, MAX_ANSWER_LINKS);
     if (links.length) payload.links = links.map((item) => ({ label: item.label.slice(0, 80), href: item.href }));
   }
   if (row.expenseDraft && typeof row.expenseDraft === 'object') {

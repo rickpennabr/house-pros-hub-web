@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { Mic, RotateCcw, ThumbsDown, ThumbsUp, Building2, User, Check, CheckCheck, ChevronDown, Copy, Download, Forward, ImageIcon, Reply, Trash2, UserPlus, CalendarDays, Home as HomeIcon, FileText, Receipt, Sprout } from 'lucide-react';
+import { ArrowRight, Mic, RotateCcw, ThumbsDown, ThumbsUp, Building2, User, Check, CheckCheck, ChevronDown, Copy, Download, Forward, ImageIcon, Reply, Trash2, UserPlus, CalendarDays, Home as HomeIcon, FileText, Receipt, Sprout } from 'lucide-react';
 import { ChatMediaAttachment } from '@/components/chat/ChatMediaAttachment';
 import { ProbotWorkWord } from '@/components/probot/ProbotWorkWord';
 import { ExpenseDraftCard } from '@/components/probot/ExpenseDraftCard';
@@ -130,9 +130,30 @@ export default function ProBotMessageBubble({
       return <span key={key}>{part}</span>;
     });
 
+  /** List lines ("- item" / "* item") become bullets with a hanging indent; other lines keep their breaks. */
   const renderBody = (raw: string) => {
-    // List lines: "- item" / "* item" → "• item" (whitespace-pre-wrap keeps the line breaks).
-    const text = raw.replace(/^([ \t]*)[-*][ \t]+/gm, '$1• ');
+    const lines = raw.split('\n');
+    return lines.map((line, index) => {
+      const bullet = line.match(/^[ \t]*[-*•][ \t]+(.*)$/);
+      const last = index === lines.length - 1;
+      if (bullet) {
+        return (
+          <span key={`l-${index}`} className="my-0.5 flex gap-2">
+            <span aria-hidden className="select-none">•</span>
+            <span className="min-w-0 flex-1">{renderLine(bullet[1], `l-${index}`)}</span>
+          </span>
+        );
+      }
+      return (
+        <span key={`l-${index}`}>
+          {renderLine(line, `l-${index}`)}
+          {last || /^[ \t]*[-*•][ \t]+/.test(lines[index + 1] ?? '') ? null : '\n'}
+        </span>
+      );
+    });
+  };
+
+  const renderLine = (text: string, keyPrefix: string) => {
     return text.split(/(https?:\/\/[^\s]+)/g).map((part, index) =>
       /^https?:\/\//.test(part) ? (
         <a
@@ -145,7 +166,7 @@ export default function ProBotMessageBubble({
           {part}
         </a>
       ) : (
-        <span key={`t-${index}`}>{renderInline(part, `t-${index}`)}</span>
+        <span key={`t-${index}`}>{renderInline(part, `${keyPrefix}-${index}`)}</span>
       )
     );
   };
@@ -353,14 +374,17 @@ export default function ProBotMessageBubble({
             <p className="min-w-0 whitespace-pre-wrap break-words pr-5 leading-relaxed">{renderBody(body)}</p>
           ) : null}
           {msg.payload?.links?.length && !isOwn && !isAdminView ? (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {msg.payload.links.map((link) => (
+            <div className="mt-3 flex flex-wrap gap-2 border-t border-gray-200 pt-3">
+              {msg.payload.links.map((link, index) => (
                 <a
                   key={link.href}
                   href={`/${locale}${link.href}`}
-                  className="inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs font-medium text-gray-800 hover:border-black"
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-black px-3 py-1.5 text-sm font-semibold transition-colors ${
+                    index === 0 ? 'bg-black text-white hover:bg-gray-800' : 'bg-white text-black hover:bg-gray-100'
+                  }`}
                 >
-                  {link.label} →
+                  {link.label}
+                  <ArrowRight className="h-4 w-4" aria-hidden />
                 </a>
               ))}
             </div>
