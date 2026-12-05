@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
 import { Bell, ChevronRight } from 'lucide-react';
+import { markActivitySeen } from '@/lib/activity/unreadClient';
 
 export type PortalActivityTab = 'estimates' | 'invoices' | 'timeline';
 
@@ -39,15 +40,8 @@ export function PortalNewActivity({ onOpen }: { onOpen: (customerId: string, tab
         const total = json.crmTotal ?? 0;
         const recent = ((json.recent ?? []) as RecentItem[]).filter((item) => item.who === 'customer');
         setData({ total, recent });
-        if (total > 0) {
-          void fetch('/api/activity/seen', {
-            method: 'POST',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ scopes: ['feed:crm'] }),
-            keepalive: true,
-          }).catch(() => undefined);
-        }
+        // Also refreshes the house button's count (lib/activity/unreadClient.ts).
+        if (total > 0) markActivitySeen(['feed:crm'], { keepalive: true });
       })
       .catch(() => undefined);
     return () => {

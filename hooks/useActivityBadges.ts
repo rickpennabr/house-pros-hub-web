@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { unreadCounts, stepTab, type TimelineStep } from '@/lib/timeline/steps';
+import { markActivitySeen } from '@/lib/activity/unreadClient';
 
 /** How long a tab must stay open before its badge clears. */
 const SEEN_DELAY_MS = 1500;
@@ -39,12 +40,8 @@ export function useActivityBadges(prefix: string | null, steps: TimelineStep[], 
       if (!prefix) return;
       const now = new Date().toISOString();
       setSeen((current) => ({ ...(current ?? {}), [tab]: now }));
-      void fetch('/api/activity/seen', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scopes: [`${prefix}${tab}`] }),
-      }).catch(() => undefined);
+      // A place's timeline also refreshes the house button's count (lib/activity/unreadClient.ts).
+      markActivitySeen([`${prefix}${tab}`]);
     },
     [prefix]
   );

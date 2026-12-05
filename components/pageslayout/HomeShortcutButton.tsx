@@ -7,6 +7,12 @@ import { HouseMark } from '@/components/icons/HouseMark';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAccountSwitch } from '@/contexts/AccountSwitchContext';
 import { NotificationCount } from '@/components/ui/NotificationCount';
+import {
+  cachedActivityUnread,
+  loadActivityUnread,
+  subscribeActivityUnread,
+  type ActivityUnread,
+} from '@/lib/activity/unreadClient';
 
 /** The admin's house: every important event on the site (no locale prefix). */
 export const ADMIN_HUB_PORTAL = '/admin/timeline';
@@ -36,15 +42,15 @@ export function useHomeShortcut(): {
 
   const [counts, setCounts] = useState({ crm: 0, places: 0 });
   useEffect(() => {
-    if (!user?.id) return;
-    let cancelled = false;
-    const load = () =>
-      void fetch('/api/activity/unread', { credentials: 'include', cache: 'no-store' })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data: { crmTotal?: number; placesTotal?: number } | null) => {
-          if (!cancelled && data) setCounts({ crm: data.crmTotal ?? 0, places: data.placesTotal ?? 0 });
-        })
-        .catch(() => undefined);
+    const userId = user?.id;
+    if (!userId) return;
+    // This hook runs in several places at once (bottom bar, view toggle): they share one request.
+    const apply = (data: ActivityUnread | null) => {
+      if (data) setCounts({ crm: data.crmTotal, places: data.placesTotal });
+    };
+    apply(cachedActivityUnread(userId));
+    const unsubscribe = subscribeActivityUnread(apply);
+    const load = () => void loadActivityUnread(userId);
     load();
     const onVisible = () => {
       if (document.visibilityState === 'visible') load();
@@ -53,7 +59,7 @@ export function useHomeShortcut(): {
     window.addEventListener('focus', onVisible);
     const timer = window.setInterval(onVisible, 60_000);
     return () => {
-      cancelled = true;
+      unsubscribe();
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
       window.clearInterval(timer);

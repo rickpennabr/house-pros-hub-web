@@ -6,8 +6,14 @@ import { useLocale } from 'next-intl';
 import { Bell, Home } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { NotificationCount } from '@/components/ui/NotificationCount';
-
-type RecentItem = { id: string; title: string; detail: string | null; at: string; href: string; who: 'pro' | 'customer' };
+import {
+  cachedActivityUnread,
+  loadActivityUnread,
+  markActivitySeen,
+  subscribeActivityUnread,
+  type ActivityRecentItem,
+  type ActivityUnread,
+} from '@/lib/activity/unreadClient';
 
 /**
  * Top of the feed: new things from pros on the user's places, and (for pros) new things customers did.
@@ -15,35 +21,27 @@ type RecentItem = { id: string; title: string; detail: string | null; at: string
  */
 export function FeedActivityBanner() {
   const locale = useLocale();
-  const { isAuthenticated, roles } = useAuth();
+  const { user, roles } = useAuth();
   const isPro = (roles as string[]).includes('contractor');
-  const [unread, setUnread] = useState<{ placesTotal: number; crmTotal: number; recent: RecentItem[] } | null>(null);
+  const userId = user?.id ?? null;
+  const [unread, setUnread] = useState<{ placesTotal: number; crmTotal: number; recent: ActivityRecentItem[] } | null>(null);
 
   useEffect(() => {
-    if (!isAuthenticated) return;
-    let cancelled = false;
-    void fetch('/api/activity/unread', { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!cancelled && data) setUnread({ placesTotal: data.placesTotal ?? 0, crmTotal: data.crmTotal ?? 0, recent: data.recent ?? [] });
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
+    if (!userId) return;
+    // Shares the request with the house button (lib/activity/unreadClient.ts).
+    const apply = (data: ActivityUnread | null) => {
+      if (data) setUnread({ placesTotal: data.placesTotal, crmTotal: data.crmTotal, recent: data.recent });
     };
-  }, [isAuthenticated]);
+    apply(cachedActivityUnread(userId));
+    const unsubscribe = subscribeActivityUnread(apply);
+    void loadActivityUnread(userId);
+    return unsubscribe;
+  }, [userId]);
 
   if (!unread || (unread.placesTotal === 0 && (!isPro || unread.crmTotal === 0))) return null;
 
-  const markCrmSeen = () => {
-    void fetch('/api/activity/seen', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ scopes: ['feed:crm'] }),
-      keepalive: true,
-    }).catch(() => undefined);
-  };
+  // keepalive: the link leaves the page right away.
+  const markCrmSeen = () => markActivitySeen(['feed:crm'], { keepalive: true });
 
   const row = 'flex items-center gap-2 rounded-lg border-2 border-black bg-white px-3 py-2 text-sm font-medium hover:bg-gray-50';
   const recent = unread.recent.filter((item) => isPro || item.who === 'pro');

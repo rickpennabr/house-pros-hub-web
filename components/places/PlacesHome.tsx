@@ -18,6 +18,7 @@ import { useTypingPlaceholder } from '@/hooks/useTypingPlaceholder';
 import type { PendingPro, PlaceCard, PlaceKind } from '@/lib/places/portal';
 import { PendingProsCard } from '@/components/places/PendingProsCard';
 import { FileDropTarget } from '@/components/ui/FileDropTarget';
+import { cachedActivityUnread, loadActivityUnread, subscribeActivityUnread, type ActivityUnread } from '@/lib/activity/unreadClient';
 
 const KINDS: PlaceKind[] = ['house', 'business', 'building'];
 
@@ -81,7 +82,8 @@ export function PlacesHome() {
   const tAccount = useTranslations('common.account');
   const locale = useLocale();
   const router = useRouter();
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
+  const userId = user?.id ?? null;
   const [listView, setListView] = useState<ViewType>('list');
   const [places, setPlaces] = useState<PlaceCard[]>([]);
   const [pendingPros, setPendingPros] = useState<PendingPro[]>([]);
@@ -145,15 +147,23 @@ export function PlacesHome() {
         setPlaces(data.places ?? []);
         setPendingPros(data.pendingPros ?? []);
         setEmailConfirmed(data.emailConfirmed !== false);
-        // New things from pros on each place (badge on the card).
-        void fetch('/api/activity/unread', { credentials: 'include' })
-          .then((res) => (res.ok ? res.json() : null))
-          .then((unread) => setUnreadByPlace(unread?.places ?? {}))
-          .catch(() => undefined);
       })
       .catch(() => setError(t('loadFailed')))
       .finally(() => setLoading(false));
   }, [isAuthenticated, t]);
+
+  // New things from pros on each place (badge on the card). Loads alongside the places, sharing
+  // the request with the house button (lib/activity/unreadClient.ts).
+  useEffect(() => {
+    if (!userId) return;
+    const apply = (data: ActivityUnread | null) => {
+      if (data) setUnreadByPlace(data.places);
+    };
+    apply(cachedActivityUnread(userId));
+    const unsubscribe = subscribeActivityUnread(apply);
+    void loadActivityUnread(userId);
+    return unsubscribe;
+  }, [userId]);
 
   const clearFieldError = (field: 'name' | 'street' | 'city' | 'state' | 'zip') => {
     setFieldErrors((current) => {
