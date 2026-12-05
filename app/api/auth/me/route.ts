@@ -76,6 +76,11 @@ export async function GET() {
       return notAuthenticatedResponse(false, !timedOut);
     }
 
+    // Each query is a network round trip: the address and roles load while the profile
+    // (and then its business) does, instead of one after another.
+    const addressPromise = getPersonalAddress(supabase, user.id);
+    const rolesPromise = getUserRoles(user.id);
+
     // Fetch user profile
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
@@ -101,7 +106,7 @@ export async function GET() {
       businessLogo = business?.business_logo ?? null;
     }
 
-    const address = await getPersonalAddress(supabase, user.id);
+    const address = await addressPromise;
 
     // Return user data
     const userData = {
@@ -133,7 +138,7 @@ export async function GET() {
       !!user.email &&
       user.email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
 
-    const roles: UserRole[] = await getUserRoles(user.id);
+    const roles: UserRole[] = await rolesPromise;
 
     return NextResponse.json(
       { user: userData, isAdmin, roles },

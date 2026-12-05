@@ -34,14 +34,17 @@ export async function getFeedViewer(): Promise<FeedViewer> {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { userId: null, isAdmin: false, city: null };
     const isAdminEmail = !!ADMIN_EMAIL && user.email?.toLowerCase().trim() === ADMIN_EMAIL.toLowerCase().trim();
-    const isAdmin = isAdminEmail && (await adminSessionVerified(supabase));
-    const { data: address } = await supabase
-      .from('addresses')
-      .select('city')
-      .eq('user_id', user.id)
-      .eq('address_type', 'personal')
-      .limit(1)
-      .maybeSingle();
+    // The admin check and the city load together.
+    const [isAdmin, { data: address }] = await Promise.all([
+      isAdminEmail ? adminSessionVerified(supabase) : Promise.resolve(false),
+      supabase
+        .from('addresses')
+        .select('city')
+        .eq('user_id', user.id)
+        .eq('address_type', 'personal')
+        .limit(1)
+        .maybeSingle(),
+    ]);
     return { userId: user.id, isAdmin, city: address?.city?.trim() || null };
   } catch {
     return { userId: null, isAdmin: false, city: null };
@@ -101,50 +104,52 @@ export async function loadFeedPage(options: {
   // Hub members only (the database enforces this too, migration 162).
   const pageRows = fetchedPage.filter(isHubMemberRow);
 
-  // Business slugs for "Book this pro" / "View pro".
+  // The business slugs, the signed photo links and the pro cards do not depend on each other:
+  // each is one or more network round trips, so they load together.
   const businessIds = [...new Set(pageRows.map((r) => r.business_id).filter((v): v is string => !!v))];
   const businesses = new Map<string, { slug: string; name: string; ownerId: string }>();
-  if (businessIds.length > 0) {
-    const { data: rowsB } = await db
-      .from('businesses')
-      .select('id, slug, business_name, owner_id, is_active')
-      .in('id', businessIds);
-    for (const b of rowsB ?? []) {
-      if (b.slug && b.is_active !== false) businesses.set(b.id, { slug: b.slug, name: b.business_name, ownerId: b.owner_id });
-    }
-  }
-
-  // Job photos live in the private pro-drive bucket: sign them for this page view.
   const fileIds = [...new Set(pageRows.flatMap((r) => r.photo_drive_file_ids ?? []))];
   const signedByFile = new Map<string, string>();
-  if (fileIds.length > 0) {
-    const { data: files } = await db.from('pro_drive_files').select('id, storage_path').in('id', fileIds);
-    const paths = (files ?? []).map((f) => f.storage_path);
-    if (paths.length > 0) {
+  const cardBusinessIds = [
+    ...new Set(pageRows.filter((r) => r.kind === 'pro_joined' && r.business_id).map((r) => r.business_id as string)),
+  ];
+  const cards = new Map<string, ProCardData>();
+
+  await Promise.all([
+    // Business slugs for "Book this pro" / "View pro".
+    (async () => {
+      if (businessIds.length === 0) return;
+      const { data: rowsB } = await db
+        .from('businesses')
+        .select('id, slug, business_name, owner_id, is_active')
+        .in('id', businessIds);
+      for (const b of rowsB ?? []) {
+        if (b.slug && b.is_active !== false) businesses.set(b.id, { slug: b.slug, name: b.business_name, ownerId: b.owner_id });
+      }
+    })(),
+    // Job photos live in the private pro-drive bucket: sign them for this page view.
+    (async () => {
+      if (fileIds.length === 0) return;
+      const { data: files } = await db.from('pro_drive_files').select('id, storage_path').in('id', fileIds);
+      const paths = (files ?? []).map((f) => f.storage_path);
+      if (paths.length === 0) return;
       const { data: signed } = await db.storage.from(PRO_DRIVE_BUCKET).createSignedUrls(paths, PRO_DRIVE_SIGNED_URL_SECONDS);
       const urlByPath = new Map((signed ?? []).filter((s) => s.signedUrl && s.path).map((s) => [s.path as string, s.signedUrl]));
       for (const f of files ?? []) {
         const url = urlByPath.get(f.storage_path);
         if (url) signedByFile.set(f.id, url);
       }
-    }
-  }
-
-  // New pro posts render the real directory ProCard, like BrazaFeed reuses its listing cards.
-  const cardBusinessIds = [
-    ...new Set(pageRows.filter((r) => r.kind === 'pro_joined' && r.business_id).map((r) => r.business_id as string)),
-  ];
-  const cards = new Map<string, ProCardData>();
-  await Promise.all(
-    cardBusinessIds.map(async (id) => {
+    })(),
+    // New pro posts render the real directory ProCard, like BrazaFeed reuses its listing cards.
+    ...cardBusinessIds.map(async (id) => {
       try {
         const card = await getPublicBusiness(id);
         if (card) cards.set(id, card);
       } catch {
         // A missing card falls back to the compact activity card.
       }
-    })
-  );
+    }),
+  ]);
 
   const items: FeedItem[] = pageRows.map((r) => {
     const business = r.business_id ? businesses.get(r.business_id) ?? null : null;
