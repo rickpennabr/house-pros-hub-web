@@ -26,6 +26,7 @@ import { getOwnedBusinessId } from '@/lib/auth/ownedBusiness';
 import { visitorCookieDenied } from '@/lib/utils/chatVisitorCookie';
 import { parseStoredReply, snapshotFromRow } from '@/lib/chat/reply-snapshot';
 import { resolveVisitorConversation, visitorOwnsConversation } from '@/lib/chat/resolveConversation';
+import { customerNameHints } from '@/lib/agent/pro-tools';
 
 /** Columns that succeeded last time, so a missing chat_id is not queried and logged on every poll. */
 let messageSelectColumns: string | null = null;
@@ -264,7 +265,9 @@ export async function POST(request: NextRequest) {
     const hear = async () => {
       if (!voiceNote || overLimit) return;
       const started = Date.now();
-      const heard = await transcribeVoiceNote(voiceNote, loadVoiceBytes).catch(() => null);
+      // A pro on the business profile: their customer names help the speech-to-text spell them right.
+      const hints = actingAsChecked === 'business' && planUserId ? await customerNameHints(supabase, planUserId).catch(() => []) : [];
+      const heard = await transcribeVoiceNote(voiceNote, loadVoiceBytes, hints).catch(() => null);
       console.info(`[probot-voice] stt ${Date.now() - started}ms`);
       if (!heard) return;
       spokenBody = heard;

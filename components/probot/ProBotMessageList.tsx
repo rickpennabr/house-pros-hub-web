@@ -23,6 +23,7 @@ interface ProBotMessageListProps {
   adminViewingConversation: ProBotRecentConversation | null;
   selectedContact: ProBotContact | null;
   visitorAvatarUrl: string | null;
+  visitorLabel?: string | null;
   businessReplyName?: string | null;
   businessReplyLogo?: string | null;
   confirmingStepId?: string | null;
@@ -57,6 +58,7 @@ export default function ProBotMessageList({
   adminViewingConversation,
   selectedContact,
   visitorAvatarUrl,
+  visitorLabel,
   businessReplyName,
   businessReplyLogo,
   confirmingStepId,
@@ -147,6 +149,7 @@ export default function ProBotMessageList({
           adminViewingConversation={adminViewingConversation}
           selectedContact={selectedContact}
           visitorAvatarUrl={visitorAvatarUrl}
+          visitorLabel={visitorLabel}
           businessReplyName={businessReplyName}
           businessReplyLogo={businessReplyLogo}
           confirmingStepId={confirmingStepId}

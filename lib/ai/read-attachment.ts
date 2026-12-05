@@ -186,7 +186,7 @@ export function chatAttachmentObjectPath(url: string): string | null {
 }
 
 /** Groq Whisper when a key is set: a short note comes back in well under a second. */
-async function transcribeWithGroq(bytes: Buffer, mime: string, name: string): Promise<string | null> {
+async function transcribeWithGroq(bytes: Buffer, mime: string, name: string, hints: string[] = []): Promise<string | null> {
   const key = groqApiKey();
   if (!key) return null;
   const ext = mime.includes('mp4') || mime.includes('aac') || name.endsWith('.m4a') ? 'm4a' : 'webm';
@@ -196,6 +196,8 @@ async function transcribeWithGroq(bytes: Buffer, mime: string, name: string): Pr
   form.append('model', env('PROBOT_STT_MODEL') || 'whisper-large-v3-turbo');
   form.append('response_format', 'json');
   form.append('temperature', '0');
+  // Whisper takes a short prompt as spelling hints (names it may hear).
+  if (hints.length) form.append('prompt', `Customers: ${hints.join(', ')}.`.slice(0, 600));
   const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}` },
@@ -211,7 +213,7 @@ async function transcribeWithGroq(bytes: Buffer, mime: string, name: string): Pr
 }
 
 /** Gemini fallback that uses the bytes already in memory (no second download). */
-async function transcribeWithGeminiBytes(bytes: Buffer, mime: string, name: string): Promise<string | null> {
+async function transcribeWithGeminiBytes(bytes: Buffer, mime: string, name: string, hints: string[] = []): Promise<string | null> {
   const key = geminiApiKey();
   if (!key) return null;
   const models = readerModels(true);
@@ -222,7 +224,8 @@ async function transcribeWithGeminiBytes(bytes: Buffer, mime: string, name: stri
         role: 'user',
         parts: [
           { inline_data: { mime_type: audioMime(true, mime), data: bytes.toString('base64') } },
-          { text: `The voice note is named "${name.slice(0, 120)}". The person asked: "(no words, only the file)"` },
+          { text: `The voice note is named "${name.slice(0, 120)}". The person asked: "(no words, only the file)"${hints.length ? `
+Names they may say (spell them like this when you hear them): ${hints.join(', ').slice(0, 1500)}` : ''}` },
         ],
       },
     ],
@@ -259,16 +262,18 @@ async function transcribeWithGeminiBytes(bytes: Buffer, mime: string, name: stri
  */
 export async function transcribeVoiceNote(
   att: ChatAttachment,
-  load?: () => Promise<{ bytes: Buffer; mime: string } | null>
+  load?: () => Promise<{ bytes: Buffer; mime: string } | null>,
+  /** Names the person may say (their customers), as spelling hints. */
+  hints: string[] = []
 ): Promise<string | null> {
   const loaded = await load?.().catch(() => null);
   if (loaded?.bytes.length) {
     const mime = loaded.mime || att.contentType;
-    const groq = await transcribeWithGroq(loaded.bytes, mime, att.name).catch((error) => {
+    const groq = await transcribeWithGroq(loaded.bytes, mime, att.name, hints).catch((error) => {
       console.error('transcribeWithGroq', error instanceof Error ? error.message : error);
       return null;
     });
-    const heard = cleanTranscript(groq) ?? cleanTranscript(await transcribeWithGeminiBytes(loaded.bytes, mime, att.name));
+    const heard = cleanTranscript(groq) ?? cleanTranscript(await transcribeWithGeminiBytes(loaded.bytes, mime, att.name, hints));
     if (heard) return heard;
   }
   const reading = await readAttachment(att, '', TRANSCRIBE_PROMPT, true, 8000);

@@ -31,6 +31,8 @@ interface ProBotMessageBubbleProps {
   adminViewingConversation: ProBotRecentConversation | null;
   selectedContact: ProBotContact | null;
   visitorAvatarUrl: string | null;
+  /** Name for the avatar tile when the photo is missing (first letter). */
+  visitorLabel?: string | null;
   /** Business branding when replying in a customer→pro thread */
   businessReplyName?: string | null;
   businessReplyLogo?: string | null;
@@ -78,6 +80,7 @@ export default function ProBotMessageBubble({
   adminViewingConversation,
   selectedContact,
   visitorAvatarUrl,
+  visitorLabel,
   businessReplyName,
   businessReplyLogo,
   confirmingStepId,
@@ -99,6 +102,8 @@ export default function ProBotMessageBubble({
   onSuggestion,
 }: ProBotMessageBubbleProps) {
   const [copied, setCopied] = useState(false);
+  /** Photo URL that failed to load, so the tile falls back to a letter or icon. */
+  const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null);
   const chatContext = useChatOptional();
   const [addingToCrm, setAddingToCrm] = useState(false);
   const [crmError, setCrmError] = useState<string | null>(null);
@@ -199,23 +204,12 @@ export default function ProBotMessageBubble({
     'Business';
   const businessLogo = businessReplyLogo || selectedContact?.logo || null;
 
-  const avatarContent = isVisitor ? (
-    visitorAvatarUrl ? (
-      <img src={visitorAvatarUrl} alt="" width={32} height={32} className="w-full h-full object-cover" />
-    ) : (
-      <User className="w-4 h-4 text-gray-300" aria-hidden />
-    )
-  ) : isBusinessReply ? (
-    businessLogo ? (
-      <img src={businessLogo} alt="" width={32} height={32} className="w-full h-full object-cover" />
-    ) : (
-      <Building2 className="w-4 h-4 text-gray-500" aria-hidden />
-    )
-  ) : isHubAgent && msg.admin_avatar_url ? (
-    <img src={msg.admin_avatar_url} alt="" width={32} height={32} className="w-full h-full object-cover" />
-  ) : msg.admin_avatar_url ? (
-    <img src={msg.admin_avatar_url} alt="" width={32} height={32} className="w-full h-full object-cover" />
-  ) : (
+  const personPhotoUrl = isVisitor ? visitorAvatarUrl : isBusinessReply ? businessLogo : msg.admin_avatar_url || null;
+  const isProbotReply = !isVisitor && !isBusinessReply && !personPhotoUrl;
+  const personLabel = isVisitor ? visitorLabel || '' : isBusinessReply ? businessName : msg.admin_display_name || '';
+  const initial = personLabel.trim().charAt(0).toUpperCase();
+  const showPhoto = Boolean(personPhotoUrl) && failedPhotoUrl !== personPhotoUrl;
+  const avatarContent = isProbotReply ? (
     <Image
       src={isDraft ? PROBOT_ASSETS.avatarAnimated : PROBOT_ASSETS.avatar}
       alt=""
@@ -224,6 +218,23 @@ export default function ProBotMessageBubble({
       unoptimized={isDraft}
       className="w-full h-full object-contain"
     />
+  ) : showPhoto ? (
+    <img
+      src={personPhotoUrl!}
+      alt=""
+      width={32}
+      height={32}
+      className="w-full h-full object-cover"
+      onError={() => setFailedPhotoUrl(personPhotoUrl)}
+    />
+  ) : initial ? (
+    <span className="text-sm font-semibold text-gray-800" aria-hidden>
+      {initial}
+    </span>
+  ) : isBusinessReply ? (
+    <Building2 className="w-4 h-4 text-gray-600" aria-hidden />
+  ) : (
+    <User className="w-4 h-4 text-gray-600" aria-hidden />
   );
 
   /** Open the menu above the arrow when the message sits low in the window. */
@@ -286,20 +297,17 @@ export default function ProBotMessageBubble({
         onTouchMove={cancelPress}
         className={
           assistantLayout
-            ? `group relative max-md:select-none max-md:[-webkit-touch-callout:none] flex items-start text-[15px] leading-relaxed text-gray-900 ${
-                isOwn ? 'max-w-[80%] rounded-lg bg-gray-100 px-4 py-2.5' : `${hasDocCard ? CHAT_DOC_BUBBLE_WIDTH : 'w-full'} gap-3 px-1 py-1`
+            ? `group relative max-md:select-none max-md:[-webkit-touch-callout:none] flex items-start gap-2 text-[15px] leading-relaxed text-gray-900 ${
+                isOwn ? 'max-w-[85%]' : `${hasDocCard ? CHAT_DOC_BUBBLE_WIDTH : 'w-full'} px-1 py-1`
               }`
             : `group relative max-md:select-none max-md:[-webkit-touch-callout:none] ${hasDocCard ? CHAT_DOC_BUBBLE_WIDTH : 'max-w-[85%]'} rounded-lg px-2.5 py-1.5 text-sm text-gray-900 flex items-start gap-2 shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] ${
                 isOwn ? 'rounded-tr-none bg-[#d9fdd3]' : 'rounded-tl-none bg-white'
               }`
         }
       >
-        {assistantLayout && isOwn ? null : (
-          // Who is talking (ProBot, the pro's logo or the customer's photo); your own messages need none.
-          <div className="w-8 h-8 shrink-0 rounded-lg border-2 border-black overflow-hidden bg-gray-200 flex items-center justify-center">
-            {avatarContent}
-          </div>
-        )}
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-black bg-gray-100">
+          {avatarContent}
+        </div>
         {hasMenu ? (
           <button
             type="button"
@@ -337,7 +345,7 @@ export default function ProBotMessageBubble({
             {reactionList.length > 1 ? <span className="ml-0.5 text-xs text-gray-500">{reactionList.length}</span> : null}
           </button>
         ) : null}
-        <div className="min-w-0 flex-1">
+        <div className={`min-w-0 flex-1 ${assistantLayout && isOwn ? 'rounded-lg bg-gray-100 px-4 py-2.5' : ''}`}>
           {msg.sender === 'admin' && !assistantLayout && (
             <p className="text-xs font-medium text-gray-500 mb-1">
               {isBusinessReply

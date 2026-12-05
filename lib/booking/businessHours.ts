@@ -113,9 +113,29 @@ export function scheduleIsValid(schedule: WeekSchedule): boolean {
   });
 }
 
+const zoneCache = new Map<string, string>();
+
+/** A timezone Intl will accept. Anything else uses the default so the calendar does not crash. */
+function knownZone(timeZone: string): string {
+  const cached = zoneCache.get(timeZone);
+  if (cached) return cached;
+  const zone = timeZone?.trim() || DEFAULT_TIMEZONE;
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: zone }).format(0);
+    zoneCache.set(timeZone, zone);
+    return zone;
+  } catch {
+    zoneCache.set(timeZone, DEFAULT_TIMEZONE);
+    return DEFAULT_TIMEZONE;
+  }
+}
+
 function partMap(instant: Date, timeZone: string): Record<string, string> {
+  if (!Number.isFinite(instant.getTime())) {
+    return { year: '1970', month: '01', day: '01', hour: '00', minute: '00', second: '00' };
+  }
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
+    timeZone: knownZone(timeZone),
     hourCycle: 'h23',
     year: 'numeric',
     month: '2-digit',
@@ -141,12 +161,17 @@ export function timeZoneOffsetMs(instant: Date, timeZone: string): number {
   return asUtc - instant.getTime();
 }
 
-/** Wall-clock date + HH:mm in `timeZone` → UTC instant. */
+/** Wall-clock date + HH:mm in `timeZone` → UTC instant. An unusable date or time is an invalid Date. */
 export function zonedLocalToUtc(dateKey: string, timeHm: string, timeZone: string): Date {
   const [year, month, day] = dateKey.split('-').map(Number);
-  const [hour, minute] = timeHm.split(':').map(Number);
+  const match = TIME_RE.exec(timeHm);
+  if (!match || ![year, month, day].every((part) => Number.isInteger(part))) return new Date(NaN);
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
   const utcGuess = Date.UTC(year, month - 1, day, hour, minute, 0);
+  if (!Number.isFinite(utcGuess)) return new Date(NaN);
   const corrected = utcGuess - timeZoneOffsetMs(new Date(utcGuess), timeZone);
+  if (!Number.isFinite(corrected)) return new Date(NaN);
   return new Date(utcGuess - timeZoneOffsetMs(new Date(corrected), timeZone));
 }
 
@@ -167,13 +192,15 @@ export function zonedDayRange(dateKey: string, timeZone: string): { start: Date;
 }
 
 export function dateKeyInZone(instant: Date, timeZone: string): string {
+  if (!Number.isFinite(instant.getTime())) return '';
   const map = partMap(instant, timeZone);
   return `${map.year}-${map.month}-${map.day}`;
 }
 
 export function dayKeyForDateKey(dateKey: string, timeZone: string): DayKey {
   const noon = zonedLocalToUtc(dateKey, '12:00', timeZone);
-  const name = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'long' }).format(noon).toLowerCase();
+  if (!Number.isFinite(noon.getTime())) return 'monday';
+  const name = new Intl.DateTimeFormat('en-US', { timeZone: knownZone(timeZone), weekday: 'long' }).format(noon).toLowerCase();
   return (DAY_KEYS as readonly string[]).includes(name) ? (name as DayKey) : 'monday';
 }
 
@@ -202,6 +229,7 @@ export function formatHm(timeHm: string, locale: string): string {
 }
 
 export function minutesSinceMidnight(instant: Date, timeZone: string): number {
+  if (!Number.isFinite(instant.getTime())) return 0;
   const map = partMap(instant, timeZone);
   return (Number(map.hour) % 24) * 60 + Number(map.minute);
 }
@@ -220,8 +248,11 @@ export function slotsForDateKey(input: {
 }): SlotInterval[] {
   const day = input.schedule[dayKeyForDateKey(input.dateKey, input.timeZone)];
   if (!day?.open) return [];
+  // A cleared or half-typed hour (the time input's "") is not a slot. Skip it instead of throwing.
+  if (minutesOf(day.start) == null || minutesOf(day.end) == null) return [];
   const open = zonedLocalToUtc(input.dateKey, day.start, input.timeZone);
   const close = zonedLocalToUtc(input.dateKey, day.end, input.timeZone);
+  if (!Number.isFinite(open.getTime()) || !Number.isFinite(close.getTime())) return [];
   const duration = input.slotMinutes * 60 * 1000;
   if (!Number.isFinite(duration) || duration <= 0) return [];
   const nowMs = input.now?.getTime();

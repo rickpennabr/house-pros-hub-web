@@ -409,7 +409,97 @@ export async function customersNamed(db: Db, ownerId: string, name: string): Pro
     query = query.or(`first_name.ilike.${like},last_name.ilike.${like},display_name.ilike.${like},company_name.ilike.${like}`);
   }
   const { data } = await query.limit(10);
-  return (data ?? []) as CustomerRow[];
+  const rows = (data ?? []) as CustomerRow[];
+  if (rows.length > 0) return rows;
+  // Nothing spelled that way: voice notes get names a letter off ("Rick Pena" for Rick Penna),
+  // so look for names that sound the same.
+  const { data: all } = await db
+    .from('pro_crm_customers')
+    .select('id, first_name, last_name, display_name, company_name')
+    .eq('owner_id', ownerId)
+    .limit(1000);
+  return closeNameMatches(words, (all ?? []) as CustomerRow[]);
+}
+
+/** A rough sound of a word: lower case, no accents, double letters made single, h after a consonant dropped. */
+export function nameSound(word: string): string {
+  return word
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/ph/g, 'f')
+    .replace(/ck/g, 'k')
+    .replace(/([bcdfgjklmnpqrstvwxz])h/g, '$1')
+    .replace(/(.)\1+/g, '$1');
+}
+
+function editDistance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    let prev = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const keep = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = keep;
+    }
+  }
+  return row[b.length];
+}
+
+/** Two words that are the same name heard a little wrong (Pena/Penna, Jon/John, Smyth/Smith). */
+function sameSound(said: string, real: string): boolean {
+  const a = nameSound(said);
+  const b = nameSound(real);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const longest = Math.max(a.length, b.length);
+  if (longest < 4) return false;
+  return editDistance(a, b) <= (longest >= 7 ? 2 : 1);
+}
+
+/**
+ * Customers whose name has a close word for every word said (each said word sounds like some word
+ * of the name). Best first: the most words that sound exactly the same. Up to 5.
+ */
+export function closeNameMatches<T extends CustomerRow>(words: string[], rows: T[]): T[] {
+  const scored: { row: T; exact: number }[] = [];
+  for (const row of rows) {
+    const nameWords = [row.first_name, row.last_name, row.display_name, row.company_name]
+      .filter(Boolean)
+      .join(' ')
+      .split(/\s+/)
+      .filter((word) => word.length >= 2);
+    let exact = 0;
+    const all = words.every((said) => {
+      const hit = nameWords.find((real) => sameSound(said, real));
+      if (hit && nameSound(hit) === nameSound(said)) exact += 1;
+      return Boolean(hit);
+    });
+    if (all) scored.push({ row, exact });
+  }
+  scored.sort((a, b) => b.exact - a.exact);
+  // When one name sounds exactly right on every word, the looser ones are noise.
+  const best = scored[0]?.exact ?? 0;
+  const top = best === words.length ? scored.filter((item) => item.exact === best) : scored;
+  return top.slice(0, 5).map((item) => item.row);
+}
+
+/** Customer names for speech-to-text, so a voice note hears "Rick Penna" and not "Rick and Payroll". */
+export async function customerNameHints(db: Db, ownerId: string): Promise<string[]> {
+  const { data } = await db
+    .from('pro_crm_customers')
+    .select('first_name, last_name, display_name, company_name')
+    .eq('owner_id', ownerId)
+    .order('updated_at', { ascending: false })
+    .limit(60);
+  const names = new Set<string>();
+  for (const row of (data ?? []) as Omit<CustomerRow, 'id'>[]) {
+    const name = (row.display_name || [row.first_name, row.last_name].filter(Boolean).join(' ') || row.company_name || '').trim();
+    if (name) names.add(name.slice(0, 60));
+  }
+  return [...names];
 }
 
 async function customerNames(db: Db, ownerId: string, ids: string[]): Promise<Map<string, string>> {

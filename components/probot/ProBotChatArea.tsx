@@ -2327,6 +2327,16 @@ export default function ProBotChatArea({
                             ? user.businessLogo
                             : user?.userPicture ?? null
                   }
+                  visitorLabel={
+                    isAdminView && adminViewingConversation
+                      ? (adminViewingConversation.participant_type === 'contractor' && adminViewingConversation.business_name
+                          ? adminViewingConversation.business_name
+                          : [adminViewingConversation.profile_first_name, adminViewingConversation.profile_last_name].filter(Boolean).join(' ').trim()
+                            || adminViewingConversation.visitor_display_name?.trim()
+                            || selectedContact?.name
+                            || '')
+                      : user?.firstName || activeAccount?.name || ''
+                  }
                   businessReplyName={
                     adminViewingConversation?.business_name || user?.companyName || null
                   }

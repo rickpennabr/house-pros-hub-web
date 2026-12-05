@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { isProTool, pagesForTools, planVisitDates, proOpenAiTools, PRO_TOOL_NAMES, resolveDay, todayIn } from './pro-tools';
+import { isProTool, pagesForTools, planVisitDates, proOpenAiTools, PRO_TOOL_NAMES, resolveDay, todayIn, closeNameMatches, nameSound } from './pro-tools';
 
 const TODAY = '2026-11-25'; // a Wednesday
 
@@ -94,5 +94,27 @@ describe('pro tools', () => {
   it('works out today in the pro time zone', () => {
     // 2026-11-26 05:00 UTC is still the 25th in Las Vegas.
     assert.equal(todayIn('America/Los_Angeles', new Date('2026-11-26T05:00:00Z')), '2026-11-25');
+  });
+});
+
+describe('customer names heard a little wrong', () => {
+  const row = (id: string, first: string, last: string) => ({ id, first_name: first, last_name: last, display_name: null, company_name: null });
+  const rows = [row('1', 'Rick', 'Penna'), row('2', 'Andrew', 'Jobs'), row('3', 'Denise', 'Gray'), row('4', 'Ricardo', 'Pena')];
+
+  it('finds Rick Penna for "Rick Pena", and an exact sound wins', () => {
+    assert.deepEqual(closeNameMatches(['Rick', 'Pena'], rows).map((r) => r.id), ['1']);
+    assert.deepEqual(closeNameMatches(['Andrew', 'Jobes'], rows).map((r) => r.id), ['2']);
+    assert.deepEqual(closeNameMatches(['Denise', 'Grey'], rows).map((r) => r.id), ['3']);
+  });
+
+  it('does not match a different name', () => {
+    assert.deepEqual(closeNameMatches(['Bruce', 'Gardiner'], rows), []);
+    assert.deepEqual(closeNameMatches(['Ron'], rows), []);
+  });
+
+  it('a name sound ignores double letters, accents and ph', () => {
+    assert.equal(nameSound('Penna'), nameSound('Pena'));
+    assert.equal(nameSound('José'), nameSound('Jose'));
+    assert.equal(nameSound('Stephen'), nameSound('Stefen'));
   });
 });

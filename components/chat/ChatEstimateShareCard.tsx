@@ -51,19 +51,30 @@ export default function ChatEstimateShareCard({
   useEffect(() => {
     let cancelled = false;
     let stopped = false;
+    let interval: number | undefined;
+    const stop = () => {
+      stopped = true;
+      if (interval) window.clearInterval(interval);
+    };
     const refresh = () => {
-      if (stopped) return;
+      if (stopped || document.hidden) return;
       fetch(`/api/estimates/public?token=${encodeURIComponent(estimate.token)}`)
         .then((res) => {
           if (res.status === 404) {
-            stopped = true;
+            stop();
             if (!cancelled) setGone(true);
             return null;
           }
-          return res.json();
+          // A 429 means this browser is already over the public-link limit. Stop instead of retrying.
+          if (res.status === 429) {
+            stop();
+            return null;
+          }
+          return res.ok ? res.json() : null;
         })
         .then((data) => {
           if (cancelled || !data || data.error) return;
+          if (data.status === 'accepted' || data.status === 'declined') stop();
           setLive((prev) => ({
             ...prev,
             // The house it is on now; null when it is on none (the saved label can go stale).
@@ -92,13 +103,15 @@ export default function ChatEstimateShareCard({
         });
     };
     refresh();
-    // Pros watching the thread pick up approval without a full reload.
-    const interval = !canApprove ? window.setInterval(refresh, 12_000) : undefined;
+    // Pros watching a still-open estimate pick up approval without a reload.
+    // Three minutes keeps several cards in one thread under the public-link rate limit.
+    const stillOpen = estimate.status !== 'accepted' && estimate.status !== 'declined';
+    if (!canApprove && stillOpen) interval = window.setInterval(refresh, 180_000);
     return () => {
       cancelled = true;
-      if (interval) window.clearInterval(interval);
+      stop();
     };
-  }, [estimate.token, canApprove, refreshKey]);
+  }, [estimate.token, estimate.status, canApprove, refreshKey]);
 
   const accepted = card.status === 'accepted';
   const depositToken = invoiceTokenFrom(card.depositPaymentUrl);

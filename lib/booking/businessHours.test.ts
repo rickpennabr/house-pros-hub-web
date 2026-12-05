@@ -41,6 +41,22 @@ describe('business hours slots', () => {
     assert.equal(dayKeyForDateKey('2026-01-05', 'America/Los_Angeles'), 'monday');
   });
 
+  it('returns no slots when a time field is blank or the date is not a day', () => {
+    const { schedule } = parseWeekSchedule(null);
+    schedule.friday = { open: true, start: '', end: '17:00' };
+    assert.deepEqual(
+      slotsForDateKey({
+        dateKey: '2026-01-09',
+        schedule,
+        timeZone: 'America/Los_Angeles',
+        slotMinutes: 90,
+      }),
+      []
+    );
+    assert.equal(Number.isNaN(zonedLocalToUtc('not-a-date', '08:00', 'America/Los_Angeles').getTime()), true);
+    assert.equal(dayKeyForDateKey('not-a-date', 'Not/AZone'), 'monday');
+  });
+
   it('reads the civil date in the business timezone', () => {
     const instant = new Date('2026-01-05T07:30:00.000Z');
     assert.equal(dateKeyInZone(instant, 'America/Los_Angeles'), '2026-01-04');

@@ -206,15 +206,19 @@ function speechBody(words: string, locale: string | undefined, voice: ProbotVoic
   };
 }
 
-/** A model that answered 429 (its free daily voice limit) is skipped for a while, per server instance. */
+/** A model that answered 429 or timed out is skipped for a while, per server instance. */
 const LIMIT_COOLDOWN_MS = 10 * 60_000;
 const limitedUntil = new Map<string, number>();
 
-/** Speech models live in lib/probot/brain/models.ts. Models that just hit their limit are left out. */
+/** Speech models live in lib/probot/brain/models.ts. Models that just failed are left out. */
 const ttsModels = () => speechModels().filter((model) => (limitedUntil.get(model) ?? 0) <= Date.now());
 
+function noteCooldown(model: string) {
+  limitedUntil.set(model, Date.now() + LIMIT_COOLDOWN_MS);
+}
+
 function noteFailure(model: string, status: number) {
-  if (status === 429) limitedUntil.set(model, Date.now() + LIMIT_COOLDOWN_MS);
+  if (status === 429 || status === 408 || status >= 500) noteCooldown(model);
 }
 
 /**
@@ -312,6 +316,7 @@ async function streamSpeechPcm(text: string, locale: string | undefined, rawOnCh
       }
       if (parts.length > 0) return Buffer.concat(parts);
     } catch (error) {
+      noteCooldown(model);
       console.error('streamSpeech', model, error instanceof Error ? error.message : error);
     }
   }
@@ -364,6 +369,7 @@ async function synthesizeRawPcm(text: string, locale: string | undefined, voice:
       const pcm = pcmFromResponse((await response.json()) as { candidates?: { content?: { parts?: SpeechPart[] } }[] });
       if (pcm?.length) return pcm;
     } catch (error) {
+      noteCooldown(model);
       console.error('synthesizeSpeech', model, error instanceof Error ? error.message : error);
     }
   }
@@ -395,7 +401,9 @@ export async function attachSpokenReply(
     onPcm?.(chunk.toString('base64'));
   }, voice);
   if (pcm?.length) audio = wav(pcm);
-  if (!audio) {
+  // Streaming already tried every model. A timeout or 429 puts them on cooldown, so this
+  // fallback returns immediately instead of waiting out another 20s per model.
+  if (!audio && ttsModels().length > 0) {
     audio = await synthesizeSpeech(message.body, locale, voiceId, tune);
     if (audio && onPcm && audio.length > 44) onPcm(audio.subarray(44).toString('base64'));
   }

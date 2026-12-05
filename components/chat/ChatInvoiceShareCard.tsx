@@ -50,12 +50,23 @@ export default function ChatInvoiceShareCard({ invoice, canPay }: ChatInvoiceSha
   // Read the current balance and status with the public token; poll until it is paid.
   useEffect(() => {
     let cancelled = false;
+    let stopped = false;
+    let timer: number | undefined;
+    const stop = () => {
+      stopped = true;
+      if (timer) window.clearInterval(timer);
+    };
     const refresh = () => {
+      if (stopped || document.hidden) return;
       fetch(`/api/invoices/public?token=${encodeURIComponent(invoice.token)}`)
         .then((res) => {
           if (res.status === 404) {
-            window.clearInterval(timer);
+            stop();
             if (!cancelled) setGone(true);
+            return null;
+          }
+          if (res.status === 429) {
+            stop();
             return null;
           }
           return res.ok ? res.json() : null;
@@ -76,15 +87,15 @@ export default function ChatInvoiceShareCard({ invoice, canPay }: ChatInvoiceSha
             place: 'place' in data ? data.place ?? null : null,
           };
           setLive(next);
-          if (next.paid || next.cancelled) window.clearInterval(timer);
+          if (next.paid || next.cancelled) stop();
         })
         .catch(() => {});
     };
-    const timer = window.setInterval(refresh, 20000);
+    timer = window.setInterval(refresh, 180_000);
     refresh();
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
+      stop();
     };
   }, [invoice.token, invoice.amountCents, invoice.dueDate]);
 
