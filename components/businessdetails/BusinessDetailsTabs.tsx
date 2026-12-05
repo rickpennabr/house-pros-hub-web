@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { CheckSquare, Clock, Home, Link as LinkIcon, Building2, Images, Package, Wrench } from 'lucide-react';
+import { CalendarCheck, CheckSquare, Clock, Home, Link as LinkIcon, Building2, Images, Package, Wrench } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   normalizeBusinessTabOrder,
@@ -21,6 +21,8 @@ interface BusinessDetailsTabsProps {
   showProducts?: boolean;
   showProperties?: boolean;
   showTrades?: boolean;
+  /** ProBooking: the pro takes appointments (or the owner is looking, to see it). */
+  showProBooking?: boolean;
   /** Saved order. Missing tabs are filled from the default sequence. */
   tabOrder?: BusinessDetailsTab[];
   /** Owner can drag tabs. The new full order is passed back. */
@@ -35,6 +37,8 @@ const TAB_META: Record<
   { labelKey: string; fallback: string; icon: typeof CheckSquare }
 > = {
   contact: { labelKey: 'contact', fallback: 'Contact', icon: CheckSquare },
+  // ProBooking is the Hub's booking name: the same in every language.
+  probooking: { labelKey: 'probooking', fallback: 'ProBooking', icon: CalendarCheck },
   hours: { labelKey: 'hours', fallback: 'Hours', icon: Clock },
   services: { labelKey: 'services', fallback: 'Services', icon: Wrench },
   products: { labelKey: 'products', fallback: 'Products', icon: Package },
@@ -53,6 +57,7 @@ export default function BusinessDetailsTabs({
   showProducts = false,
   showProperties = false,
   showTrades = false,
+  showProBooking = false,
   tabOrder,
   canReorder = false,
   onReorder,
@@ -78,6 +83,7 @@ export default function BusinessDetailsTabs({
     if (id === 'products') return showProducts;
     if (id === 'properties') return showProperties;
     if (id === 'trades') return showTrades;
+    if (id === 'probooking') return showProBooking;
     return true;
   });
 

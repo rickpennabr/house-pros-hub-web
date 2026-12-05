@@ -19,14 +19,14 @@ export function resolveProDetailsRole(roles: readonly string[]): ProDetailsRole 
 export function defaultTabsForRole(role: ProDetailsRole): BusinessDetailsTab[] {
   switch (role) {
     case 'realtor':
-      return ['contact', 'hours', 'properties', 'links', 'images', 'about'];
+      return ['contact', 'probooking', 'hours', 'properties', 'links', 'images', 'about'];
     case 'installer':
-      return ['contact', 'services', 'products', 'links', 'images', 'about'];
+      return ['contact', 'probooking', 'services', 'products', 'links', 'images', 'about'];
     case 'handyman':
-      return ['contact', 'hours', 'services', 'trades', 'links', 'images', 'about'];
+      return ['contact', 'probooking', 'hours', 'services', 'trades', 'links', 'images', 'about'];
     case 'contractor':
     default:
-      return ['contact', 'hours', 'services', 'products', 'links', 'images', 'about'];
+      return ['contact', 'probooking', 'hours', 'services', 'products', 'links', 'images', 'about'];
   }
 }
 

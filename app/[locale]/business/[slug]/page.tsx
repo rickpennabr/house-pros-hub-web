@@ -2,7 +2,7 @@
 import { uploadWithProgress } from '@/lib/upload/uploadWithProgress';
 
 import { useState, useEffect, useRef } from 'react';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import BusinessDetailsHeader from '@/components/businessdetails/BusinessDetailsHeader';
@@ -38,6 +38,8 @@ import { parseObjectPosition, formatObjectPosition } from '@/lib/utils/backgroun
 import { getCsrfToken } from '@/lib/utils/csrf';
 import { ImagePlus, Loader2, X } from 'lucide-react';
 import MakeAppointmentCard from '@/components/businessdetails/MakeAppointmentCard';
+import { ProBookingContext } from '@/components/businessdetails/ProBookingContext';
+import ProEstimateBookingFlow from '@/components/probot/ProEstimateBookingFlow';
 import type { WeekSchedule } from '@/lib/booking/businessHours';
 import { FileDropTarget } from '@/components/ui/FileDropTarget';
 import { ProBillboardStage } from '@/components/billboard/ProBillboardPlayer';
@@ -121,10 +123,12 @@ interface BookingSettings {
 export default function BusinessDetailsPage() {
   const params = useParams();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const slug = params.slug as string;
   const locale = useLocale();
   const tHours = useTranslations('businessHours');
   const tTrades = useTranslations('houseTrades');
+  const tBooking = useTranslations('probot.booking');
   const { user, isAuthenticated } = useAuth();
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   const [isSignInRequiredOpen, setIsSignInRequiredOpen] = useState(false);
@@ -133,6 +137,10 @@ export default function BusinessDetailsPage() {
   const appliedSharedTab = useRef(false);
   const tabSaveSeq = useRef(0);
   const [tabScrollNonce, setTabScrollNonce] = useState(0);
+  /** ProBooking tab: the service a Make appointment button picked, and a run number to start it fresh. */
+  const [bookingServiceId, setBookingServiceId] = useState<string | null>(null);
+  const [bookingRun, setBookingRun] = useState(0);
+  const [bookingResume, setBookingResume] = useState(false);
   const [ownerRoles, setOwnerRoles] = useState<string[]>([]);
   const [profileProductCount, setProfileProductCount] = useState(0);
   const [ownerTrades, setOwnerTrades] = useState<string[]>([]);
@@ -162,11 +170,16 @@ export default function BusinessDetailsPage() {
     (isOwner || profileProductCount > 0);
   const showProperties = detailsRole === 'realtor';
   const showTrades = detailsRole === 'handyman';
+  // ProBooking: the same booking flow as /book/<slug>, inside the profile. The owner sees the tab too,
+  // with a note (and a link to turn booking on when it is off).
+  const bookingOn = bookingSettings?.enabled === true;
+  const showProBooking = Boolean(business?.slug) && (bookingOn || isOwner);
   const visibleTabs = roleTabs.filter((tab) => {
     if (tab === 'services') return showServices;
     if (tab === 'products') return showProducts;
     if (tab === 'properties') return showProperties;
     if (tab === 'trades') return showTrades;
+    if (tab === 'probooking') return showProBooking;
     return true;
   });
   const activeTab: TabType =
@@ -277,10 +290,25 @@ export default function BusinessDetailsPage() {
     if (requested === 'products' && !showProducts) return;
     if (requested === 'properties' && !showProperties) return;
     if (requested === 'trades' && !showTrades) return;
+    if (requested === 'probooking') {
+      if (!showProBooking) return;
+      // ?service= picks a service; ?step=confirm comes back from sign-up to finish the booking.
+      setBookingServiceId(searchParams.get('service'));
+      setBookingResume(searchParams.get('step') === 'confirm');
+    }
     appliedSharedTab.current = true;
     setActiveTab(requested);
     setTabScrollNonce((n) => n + 1);
-  }, [loading, searchParams, detailsRole, showServices, showProducts, showProperties, showTrades]);
+  }, [loading, searchParams, detailsRole, showServices, showProducts, showProperties, showTrades, showProBooking]);
+
+  /** Make appointment buttons on the profile open the ProBooking tab, fresh, with their service picked. */
+  const openProBooking = (serviceId?: string | null) => {
+    setBookingServiceId(serviceId ?? null);
+    setBookingResume(false);
+    setBookingRun((n) => n + 1);
+    setActiveTab('probooking');
+    setTabScrollNonce((n) => n + 1);
+  };
 
   // (Active tab is derived below so a hidden role tab falls back to the first visible one.)
 
@@ -773,6 +801,7 @@ export default function BusinessDetailsPage() {
           showProducts={showProducts}
           showProperties={showProperties}
           showTrades={showTrades}
+          showProBooking={showProBooking}
           tabOrder={roleTabs}
           canReorder={isOwner}
           onReorder={(order) => {
@@ -788,7 +817,42 @@ export default function BusinessDetailsPage() {
         />
       </div>
 
+      <ProBookingContext.Provider value={bookingOn && showProBooking ? openProBooking : null}>
       <div ref={tabContentRef} className="w-full p-2">
+        {activeTab === 'probooking' && showProBooking && business.slug && (
+          <div>
+            {isOwner ? (
+              <div className="rounded-lg border-2 border-black p-3 text-sm text-gray-800">
+                {bookingOn ? (
+                  <p>{tBooking('ownService')}</p>
+                ) : (
+                  <>
+                    <p className="mb-2">{tBooking('notAccepting')}</p>
+                    <Link href={`/${locale}/crm/calendar`} className="font-medium underline">
+                      {tHours('setHours')}
+                    </Link>
+                  </>
+                )}
+              </div>
+            ) : (
+              <ProEstimateBookingFlow
+                key={bookingRun}
+                businessId={business.id}
+                businessName={business.businessName}
+                isAuthenticated={!!isAuthenticated}
+                initialServiceId={bookingServiceId}
+                resumeConfirm={bookingResume}
+                bookingReturnPath={createLocalePath(locale as Locale, `/business/${business.slug}?tab=probooking&step=confirm`)}
+                onSuccess={() => router.push(createLocalePath(locale as Locale, '/'))}
+                onCancel={() => {
+                  setActiveTab('contact');
+                  setTabScrollNonce((n) => n + 1);
+                }}
+              />
+            )}
+          </div>
+        )}
+
         {activeTab === 'contact' && (
           <div>
             <BusinessContactInfo
@@ -926,6 +990,7 @@ export default function BusinessDetailsPage() {
           </div>
         )}
       </div>
+      </ProBookingContext.Provider>
       <HphQrCodeModal
         isOpen={isQrModalOpen}
         onClose={() => setIsQrModalOpen(false)}

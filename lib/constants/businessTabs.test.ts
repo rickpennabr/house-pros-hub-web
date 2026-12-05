@@ -8,6 +8,7 @@ describe('business tab order', () => {
       'images',
       'about',
       'contact',
+      'probooking',
       'hours',
       'services',
       'products',
@@ -15,6 +16,20 @@ describe('business tab order', () => {
       'trades',
       'links',
     ]);
+  });
+
+  it('puts ProBooking just before Hours in an order saved before it existed', () => {
+    assert.deepEqual(normalizeBusinessTabOrder(['about', 'images', 'hours', 'contact', 'services', 'links']).slice(0, 4), [
+      'about',
+      'images',
+      'probooking',
+      'hours',
+    ]);
+  });
+
+  it('keeps ProBooking where the pro moved it', () => {
+    const order = normalizeBusinessTabOrder(['contact', 'hours', 'about', 'probooking']);
+    assert.deepEqual(order.slice(0, 4), ['contact', 'hours', 'about', 'probooking']);
   });
 
   it('keeps hidden tabs in place while visible tabs move', () => {
@@ -25,6 +40,7 @@ describe('business tab order', () => {
     const links = visible.indexOf('links');
     assert.deepEqual(reorderVisibleTabs(full, visible, images, links), [
       'contact',
+      'probooking',
       'hours',
       'services',
       'images',

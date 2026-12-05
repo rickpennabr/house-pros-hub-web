@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { getCsrfToken } from '@/lib/utils/csrf';
 import { FileDropZone } from '@/components/ui/FileDropZone';
+import { useOpenProBooking } from '@/components/businessdetails/ProBookingContext';
 import {
   formatCatalogPrice,
   SERVICE_PRICE_TYPES,
@@ -80,6 +81,8 @@ export default function BusinessServicesTab({
 }: BusinessServicesTabProps) {
   const t = useTranslations('businessServices');
   const locale = useLocale();
+  // On the business profile, Make appointment opens its ProBooking tab instead of leaving the page.
+  const openBooking = useOpenProBooking();
   const [services, setServices] = useState<CatalogService[]>([]);
   const [ready, setReady] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -395,15 +398,25 @@ export default function BusinessServicesTab({
               </li>
             ))}
           </ul>
-          {bookingEnabled && (
-            <Link
-              href={`/${locale}/book/${businessSlug}`}
-              className="inline-flex items-center gap-1 rounded-lg border-2 border-black bg-black px-3 py-1.5 text-sm font-medium text-white"
-            >
-              <Calendar className="h-4 w-4" />
-              {t('makeAppointment')}
-            </Link>
-          )}
+          {bookingEnabled &&
+            (openBooking ? (
+              <button
+                type="button"
+                onClick={() => openBooking()}
+                className="inline-flex items-center gap-1 rounded-lg border-2 border-black bg-black px-3 py-1.5 text-sm font-medium text-white"
+              >
+                <Calendar className="h-4 w-4" />
+                {t('makeAppointment')}
+              </button>
+            ) : (
+              <Link
+                href={`/${locale}/book/${businessSlug}`}
+                className="inline-flex items-center gap-1 rounded-lg border-2 border-black bg-black px-3 py-1.5 text-sm font-medium text-white"
+              >
+                <Calendar className="h-4 w-4" />
+                {t('makeAppointment')}
+              </Link>
+            ))}
         </div>
       )}
 
@@ -463,15 +476,25 @@ export default function BusinessServicesTab({
                 <div className="flex gap-3">{summary}</div>
               )}
               <div className="mt-2 flex flex-wrap gap-2">
-                  {service.isActive && bookingEnabled && (
-                    <Link
-                      href={`/${locale}/book/${businessSlug}?service=${service.id}`}
-                      className="inline-flex items-center gap-1 rounded-lg border-2 border-black bg-black px-3 py-1 text-xs font-medium text-white"
-                    >
-                      <Calendar className="h-3.5 w-3.5" />
-                      {t('makeAppointment')}
-                    </Link>
-                  )}
+                  {service.isActive && bookingEnabled &&
+                    (openBooking ? (
+                      <button
+                        type="button"
+                        onClick={() => openBooking(service.id)}
+                        className="inline-flex items-center gap-1 rounded-lg border-2 border-black bg-black px-3 py-1 text-xs font-medium text-white"
+                      >
+                        <Calendar className="h-3.5 w-3.5" />
+                        {t('makeAppointment')}
+                      </button>
+                    ) : (
+                      <Link
+                        href={`/${locale}/book/${businessSlug}?service=${service.id}`}
+                        className="inline-flex items-center gap-1 rounded-lg border-2 border-black bg-black px-3 py-1 text-xs font-medium text-white"
+                      >
+                        <Calendar className="h-3.5 w-3.5" />
+                        {t('makeAppointment')}
+                      </Link>
+                    ))}
                   {isOwner && (
                     <button
                       type="button"
