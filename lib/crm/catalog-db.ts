@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readServiceBookingMinutes } from '@/lib/booking/bookingRules';
 import type { Database } from '@/lib/types/supabase';
 import {
   builtinPriceMode,
@@ -213,22 +214,49 @@ function selectServices(supabase: Db, ownerId: string, columns: string) {
 }
 
 export async function listServices(supabase: Db, ownerId: string): Promise<CrmService[]> {
-  // Services and their photos load together: one round trip instead of two.
-  const [first, images] = await Promise.all([
+  // Services, their photos and visit lengths load together. Visit lengths (migration 207) are read on
+  // their own so a database without them still lists services.
+  const [first, images, lengths] = await Promise.all([
     selectServices(supabase, ownerId, `${SERVICE_COLUMNS}, show_on_profile`),
     supabase
       .from('pro_crm_service_images')
       .select('id, service_id, image_url, storage_path, sort_order, is_thumbnail')
       .eq('owner_id', ownerId)
       .order('sort_order', { ascending: true }),
+    supabase.from('pro_crm_services').select('id, booking_minutes' as never).eq('owner_id', ownerId),
   ]);
+  const minutesById = new Map<string, number | null>();
+  if (!lengths.error) {
+    for (const row of (lengths.data ?? []) as unknown as Array<{ id: string; booking_minutes?: unknown }>) {
+      minutesById.set(row.id, readServiceBookingMinutes(row.booking_minutes));
+    }
+  }
   const services = isMissingServiceVisibility(first.error)
     ? await selectServices(supabase, ownerId, SERVICE_COLUMNS)
     : first;
   if (services.error) throw services.error;
   if (images.error) throw images.error;
   const grouped = groupImages((images.data ?? []) as ImageRow[], 'service_id');
-  return ((services.data ?? []) as unknown as ServiceRow[]).map((row) => mapService(row, grouped.get(row.id) ?? []));
+  return ((services.data ?? []) as unknown as ServiceRow[]).map((row) => ({
+    ...mapService(row, grouped.get(row.id) ?? []),
+    booking_minutes: minutesById.get(row.id) ?? null,
+  }));
+}
+
+/** Saves a service's visit length on its own; without migration 207 it is skipped. */
+async function writeServiceBookingMinutes(
+  supabase: Db,
+  ownerId: string,
+  serviceId: string,
+  minutes: number | null | undefined
+): Promise<void> {
+  if (minutes === undefined) return;
+  const { error } = await supabase
+    .from('pro_crm_services')
+    .update({ booking_minutes: minutes } as never)
+    .eq('id', serviceId)
+    .eq('owner_id', ownerId);
+  if (error) console.warn('Service visit length not saved (apply migration 207_booking_rules.sql):', error.message);
 }
 
 export async function listProducts(supabase: Db, ownerId: string): Promise<CrmProduct[]> {
@@ -483,6 +511,7 @@ export async function createService(supabase: Db, ownerId: string, input: Servic
     await supabase.from('pro_crm_services').delete().eq('id', inserted.data.id).eq('owner_id', ownerId);
     throw error;
   }
+  await writeServiceBookingMinutes(supabase, ownerId, inserted.data.id, input.booking_minutes);
   await rememberServiceVocabulary(supabase, ownerId, input);
   const saved = (await listServices(supabase, ownerId)).find((service) => service.id === inserted.data.id);
   if (!saved) throw new CatalogError('Failed to load the saved service', 500);
@@ -517,6 +546,7 @@ export async function updateService(
   if (updated.error) throw updated.error;
   if (!updated.data?.length) return { service: null, removedPaths: [] };
   const removedPaths = options.replaceImages ? await writeServiceImages(supabase, ownerId, serviceId, images) : [];
+  await writeServiceBookingMinutes(supabase, ownerId, serviceId, input.booking_minutes);
   await rememberServiceVocabulary(supabase, ownerId, input);
   const service = (await listServices(supabase, ownerId)).find((row) => row.id === serviceId) ?? null;
   return { service, removedPaths };

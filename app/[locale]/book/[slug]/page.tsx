@@ -35,7 +35,7 @@ function BookPageLayout({
   return (
     <div className="w-full min-h-screen bg-white">
       <BusinessDetailsHeader logo={business.logo} businessName={business.businessName} contractorType={subtitle} />
-      <div className="w-full border-b-2 border-black bg-white py-2 md:p-2">{children}</div>
+      <div className="w-full border-b-2 border-black bg-white px-2 py-2 md:p-2">{children}</div>
     </div>
   );
 }

@@ -26,7 +26,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
     if (!booking) return NextResponse.json({ error: 'Appointment not found' }, { status: 404 });
     if (!booking.canChange) return NextResponse.json({ error: 'This appointment can no longer be changed' }, { status: 409 });
 
-    const result = await openSlotsForDay(service, booking.businessId, date, new Date(), booking.id);
+    // The visit keeps its length (a longer visit needs that many free slots in a row).
+    const visitMinutes = Math.round((Date.parse(booking.endAt) - Date.parse(booking.startAt)) / 60_000);
+    const result = await openSlotsForDay(service, booking.businessId, date, new Date(), booking.id, { visitMinutes });
     if (!result) return NextResponse.json({ error: 'Business not found' }, { status: 404 });
 
     const earliest = Date.now() + CHANGE_LEAD_MS;

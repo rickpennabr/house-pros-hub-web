@@ -33,10 +33,11 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       .maybeSingle();
     if (!owned) return NextResponse.json({ error: 'Appointment not found' }, { status: 404 });
 
-    const status = body.status === 'cancelled' || body.status === 'completed' ? body.status : null;
+    const status =
+      body.status === 'cancelled' || body.status === 'completed' || body.status === 'no_show' ? body.status : null;
     const nextStart = typeof body.slotStartAt === 'string' ? new Date(body.slotStartAt) : null;
     const nextEnd = typeof body.slotEndAt === 'string' ? new Date(body.slotEndAt) : null;
-    const moving = Boolean(nextStart && nextEnd) && status !== 'cancelled' && status !== 'completed';
+    const moving = Boolean(nextStart && nextEnd) && !status;
 
     if (!status && !moving) {
       return NextResponse.json({ error: 'status or a new time is required' }, { status: 400 });
@@ -48,11 +49,15 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
 
     const now = new Date();
     const currentStart = new Date(booking.slot_start_at);
+    // A no-show is marked once the visit has started (migration 207 adds the status).
+    if (status === 'no_show' && currentStart.getTime() > now.getTime()) {
+      return NextResponse.json({ error: 'You can mark a no-show once the visit time has started.' }, { status: 409 });
+    }
     if ((status === 'cancelled' || moving) && !canChangeAppointment(currentStart, now, booking.status)) {
       return NextResponse.json({ error: CHANGE_LOCKED_ERROR }, { status: 409 });
     }
 
-    const update: { status?: 'cancelled' | 'completed'; slot_start_at?: string; slot_end_at?: string } = {};
+    const update: { status?: 'cancelled' | 'completed' | 'no_show'; slot_start_at?: string; slot_end_at?: string } = {};
     if (status) update.status = status;
     if (moving && nextStart && nextEnd) {
       if (isNaN(nextStart.getTime()) || isNaN(nextEnd.getTime()) || nextEnd <= nextStart) {
@@ -61,7 +66,8 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       if (!slotIsFarEnough(nextStart, now)) {
         return NextResponse.json({ error: CHANGE_LOCKED_ERROR }, { status: 409 });
       }
-      const open = await slotIsOpen(service, booking.business_id, nextStart, nextEnd, booking.id);
+      // The pro may move a visit inside the minimum notice or past the booking window: those rules are for customers.
+      const open = await slotIsOpen(service, booking.business_id, nextStart, nextEnd, booking.id, { applyRules: false });
       if (open !== 'ok') {
         return NextResponse.json({ error: 'That time is not open' }, { status: 400 });
       }
@@ -69,7 +75,9 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       update.slot_end_at = nextEnd.toISOString();
     }
 
-    const { error } = await service.from('pro_estimate_bookings').update(update).eq('id', booking.id);
+    const { error } = await service.from('pro_estimate_bookings').update(update as never).eq('id', booking.id);
+    // The new time was booked a moment earlier (no double booking, migration 206).
+    if (error?.code === '23P01') return NextResponse.json({ error: 'That time is not open' }, { status: 409 });
     if (error) return NextResponse.json({ error: error.message || 'Failed to update' }, { status: 500 });
 
     if (status === 'cancelled' || moving) {

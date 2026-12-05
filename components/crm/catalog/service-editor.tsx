@@ -5,6 +5,8 @@ import { SavedLineDescriptions } from '@/components/crm/catalog/SavedLineDescrip
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
+import { SERVICE_BOOKING_MINUTE_OPTIONS } from '@/lib/booking/bookingRules';
 import { UNIT_OPTIONS, DEFAULT_UNIT } from '@/lib/constants/unitOptions';
 import {
   BUILTIN_PRICE_TYPES,
@@ -67,6 +69,8 @@ export function ServiceEditor({ open, initial, terms, onClose, onSaved, onTermsC
   const [priceMaxCents, setPriceMaxCents] = useState(0);
   const [images, setImages] = useState<DraftImage[]>([]);
   const [showOnProfile, setShowOnProfile] = useState(true);
+  /** Visit length when booked; null is one appointment slot. */
+  const [bookingMinutes, setBookingMinutes] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,6 +89,7 @@ export function ServiceEditor({ open, initial, terms, onClose, onSaved, onTermsC
     setPriceMaxCents(initial?.price_max_cents ?? initial?.price_cents ?? 0);
     setImages(draftsFromService(initial));
     setShowOnProfile(initial ? initial.show_on_profile : true);
+    setBookingMinutes(initial?.booking_minutes ?? null);
     setError(null);
   }, [open, initial]);
 
@@ -198,6 +203,7 @@ export function ServiceEditor({ open, initial, terms, onClose, onSaved, onTermsC
         price_min_cents: priceMode === 'range' ? priceMinCents : null,
         price_max_cents: priceMode === 'range' ? priceMaxCents : null,
         show_on_profile: showOnProfile,
+        booking_minutes: bookingMinutes,
         images: uploaded,
       };
       const response = await fetch(initial ? `/api/crm/services/${initial.id}` : '/api/crm/services', {
@@ -340,6 +346,25 @@ export function ServiceEditor({ open, initial, terms, onClose, onSaved, onTermsC
               </span>
             </span>
           </label>
+          {showOnProfile ? (
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium text-gray-700">Visit length when booked</span>
+              <Select
+                value={bookingMinutes == null ? '' : String(bookingMinutes)}
+                onChange={(event) => setBookingMinutes(event.target.value ? Number(event.target.value) : null)}
+              >
+                <option value="">One appointment slot</option>
+                {SERVICE_BOOKING_MINUTE_OPTIONS.map((minutes) => (
+                  <option key={minutes} value={minutes}>
+                    {minutes < 60 ? `${minutes} min` : minutes % 60 === 0 ? `${minutes / 60} h` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`}
+                  </option>
+                ))}
+              </Select>
+              <span className="mt-1 block text-xs text-gray-600">
+                Customers only see times with this much free time in a row. Several services in one visit add up.
+              </span>
+            </label>
+          ) : null}
           {error ? <p className="rounded bg-red-50 p-2 text-sm text-red-600">{error}</p> : null}
         </div>
         <div className="flex justify-end gap-2 border-t-2 border-black p-4">

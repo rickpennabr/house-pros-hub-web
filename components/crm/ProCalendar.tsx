@@ -1,5 +1,6 @@
 'use client';
 
+import { DEFAULT_BOOKING_RULES, MAX_DAYS_AHEAD_OPTIONS, MAX_OPEN_PER_CUSTOMER_OPTIONS, MIN_NOTICE_OPTIONS, type BookingRules } from '@/lib/booking/bookingRules';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -40,6 +41,7 @@ interface HoursBusiness {
   timezone: string;
   slotMinutes: SlotMinutes;
   bufferMinutes?: number;
+  rules?: BookingRules;
   bookingEnabled: boolean;
   schedule: WeekSchedule;
   hoursConfigured: boolean;
@@ -158,6 +160,7 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
   const [timezone, setTimezone] = useState('America/Los_Angeles');
   const [slotMinutes, setSlotMinutes] = useState<SlotMinutes>(90);
   const [bufferMinutes, setBufferMinutes] = useState(0);
+  const [rules, setRules] = useState<BookingRules>({ ...DEFAULT_BOOKING_RULES });
   const [bookingEnabled, setBookingEnabled] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(true);
   const [savingHours, setSavingHours] = useState(false);
@@ -206,6 +209,7 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
     setTimezone(current.timezone);
     setSlotMinutes(current.slotMinutes);
     setBufferMinutes(current.bufferMinutes ?? 0);
+    setRules(current.rules ?? { ...DEFAULT_BOOKING_RULES });
     setBookingEnabled(current.bookingEnabled);
   }, [businessId, businesses]);
 
@@ -289,6 +293,9 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
           timezone,
           slotMinutes,
           bufferMinutes,
+          minNoticeMinutes: rules.minNoticeMinutes,
+          maxDaysAhead: rules.maxDaysAhead,
+          maxOpenPerCustomer: rules.maxOpenPerCustomer,
           bookingEnabled: enabled,
           schedule,
         }),
@@ -299,7 +306,7 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
       setBusinesses((current) =>
         current.map((item) =>
           item.id === businessId
-            ? { ...item, timezone, slotMinutes, bufferMinutes, bookingEnabled: enabled, schedule: cloneSchedule(schedule), hoursConfigured: true }
+            ? { ...item, timezone, slotMinutes, bufferMinutes, rules, bookingEnabled: enabled, schedule: cloneSchedule(schedule), hoursConfigured: true }
             : item
         )
       );
@@ -655,6 +662,50 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
                   </FormField>
                 </div>
                 <p className="text-xs text-gray-500">{t('bufferHelp')}</p>
+                <p className="text-sm font-semibold text-black">{t('rulesTitle')}</p>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <FormField label={t('minNotice')}>
+                    <Select
+                      value={String(rules.minNoticeMinutes)}
+                      onChange={(event) => setRules((current) => ({ ...current, minNoticeMinutes: Number(event.target.value) }))}
+                    >
+                      {MIN_NOTICE_OPTIONS.map((minutes) => (
+                        <option key={minutes} value={minutes}>
+                          {minutes === 0
+                            ? t('noticeNone')
+                            : minutes % 1440 === 0
+                              ? t('noticeDays', { count: minutes / 1440 })
+                              : t('noticeHours', { count: minutes / 60 })}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+                  <FormField label={t('maxDaysAhead')}>
+                    <Select
+                      value={String(rules.maxDaysAhead)}
+                      onChange={(event) => setRules((current) => ({ ...current, maxDaysAhead: Number(event.target.value) }))}
+                    >
+                      {MAX_DAYS_AHEAD_OPTIONS.map((days) => (
+                        <option key={days} value={days}>
+                          {t('daysAhead', { count: days })}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+                  <FormField label={t('maxOpenPerCustomer')}>
+                    <Select
+                      value={String(rules.maxOpenPerCustomer)}
+                      onChange={(event) => setRules((current) => ({ ...current, maxOpenPerCustomer: Number(event.target.value) }))}
+                    >
+                      {MAX_OPEN_PER_CUSTOMER_OPTIONS.map((count) => (
+                        <option key={count} value={count}>
+                          {t('openPerCustomer', { count })}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+                </div>
+                <p className="text-xs text-gray-500">{t('rulesHelp')}</p>
                 <div className="flex justify-end">
                   <Button type="button" size="sm" variant="primary" disabled={savingHours} onClick={() => void saveHours()}>
                     {savingHours ? t('saving') : t('saveSettings')}
@@ -933,7 +984,9 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
                 ? t('statusCancelled')
                 : selectedBooking.status === 'completed'
                   ? t('statusCompleted')
-                  : t('statusConfirmed')}
+                  : selectedBooking.status === 'no_show'
+                    ? t('statusNoShow')
+                    : t('statusConfirmed')}
             </p>
             {selectedBooking.serviceName && (
               <p>
@@ -1019,6 +1072,11 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
             {selectedBooking.status === 'confirmed' && (
               <Button type="button" size="sm" variant="primary" onClick={() => void updateBooking({ status: 'completed' }).catch((err: unknown) => setError(err instanceof Error ? err.message : t('saveFailed')))}>
                 {t('markComplete')}
+              </Button>
+            )}
+            {selectedBooking.status === 'confirmed' && new Date(selectedBooking.startAt) <= new Date() && (
+              <Button type="button" size="sm" variant="secondary" onClick={() => void updateBooking({ status: 'no_show' }).catch((err: unknown) => setError(err instanceof Error ? err.message : t('saveFailed')))}>
+                {t('markNoShow')}
               </Button>
             )}
           </div>

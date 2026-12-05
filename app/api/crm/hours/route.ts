@@ -12,6 +12,7 @@ import {
   scheduleIsValid,
   type WeekSchedule,
 } from '@/lib/booking/businessHours';
+import { DEFAULT_BOOKING_RULES, readBookingRules, type BookingRules } from '@/lib/booking/bookingRules';
 
 function missingSlotColumn(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
@@ -57,11 +58,24 @@ export async function GET() {
     // Travel time lives in its own column (migration 164); read it separately so older databases still load.
     const ids = (result.data ?? []).map((row) => row.id);
     const buffers = new Map<string, number>();
+    // Booking rules (migration 207) are read on their own too: without them the defaults show.
+    const rulesById = new Map<string, BookingRules>();
     if (ids.length > 0) {
-      const bufferResult = await supabase.from('businesses').select('id, appointment_buffer_minutes' as never).in('id', ids);
+      const [bufferResult, rulesResult] = await Promise.all([
+        supabase.from('businesses').select('id, appointment_buffer_minutes' as never).in('id', ids),
+        supabase
+          .from('businesses')
+          .select('id, booking_min_notice_minutes, booking_max_days_ahead, booking_max_open_per_customer' as never)
+          .in('id', ids),
+      ]);
       if (!bufferResult.error) {
         for (const row of (bufferResult.data ?? []) as unknown as Array<{ id: string; appointment_buffer_minutes?: unknown }>) {
           buffers.set(row.id, readBufferMinutes(row.appointment_buffer_minutes));
+        }
+      }
+      if (!rulesResult.error) {
+        for (const row of (rulesResult.data ?? []) as unknown as Array<{ id: string; booking_min_notice_minutes?: unknown; booking_max_days_ahead?: unknown; booking_max_open_per_customer?: unknown }>) {
+          rulesById.set(row.id, readBookingRules(row));
         }
       }
     }
@@ -76,6 +90,7 @@ export async function GET() {
         timezone: row.timezone || DEFAULT_TIMEZONE,
         slotMinutes: isSlotMinutes(slot) ? slot : DEFAULT_SLOT_MINUTES,
         bufferMinutes: buffers.get(row.id) ?? 0,
+        rules: rulesById.get(row.id) ?? { ...DEFAULT_BOOKING_RULES },
         bookingEnabled: row.show_calendar_on_procard === true,
         schedule: parsed.schedule,
         hoursConfigured: parsed.configured,
@@ -103,6 +118,11 @@ export async function PUT(request: NextRequest) {
     const slotMinutes = Number(body.slotMinutes);
     const bookingEnabled = body.bookingEnabled === true;
     const bufferMinutes = readBufferMinutes(body.bufferMinutes);
+    const rules = readBookingRules({
+      booking_min_notice_minutes: body.minNoticeMinutes,
+      booking_max_days_ahead: body.maxDaysAhead,
+      booking_max_open_per_customer: body.maxOpenPerCustomer,
+    });
     const schedule = readSchedule(body.schedule);
 
     if (!businessId || !schedule) {
@@ -149,13 +169,23 @@ export async function PUT(request: NextRequest) {
       .from('businesses')
       .update({ appointment_buffer_minutes: bufferMinutes } as never)
       .eq('id', businessId);
+    const rulesSave = await service
+      .from('businesses')
+      .update({
+        booking_min_notice_minutes: rules.minNoticeMinutes,
+        booking_max_days_ahead: rules.maxDaysAhead,
+        booking_max_open_per_customer: rules.maxOpenPerCustomer,
+      } as never)
+      .eq('id', businessId);
     return NextResponse.json({
       ok: true,
       warning: slotColumnMissing
         ? 'Hours saved. Apply migration 093_business_hours_booking.sql to store appointment length.'
         : bufferSave.error
           ? 'Hours saved. Apply migration 164_business_appointment_buffer.sql to store travel time.'
-          : undefined,
+          : rulesSave.error
+            ? 'Hours saved. Apply migration 207_booking_rules.sql to store the booking rules.'
+            : undefined,
     });
   } catch (err) {
     console.error('PUT /api/crm/hours', err);

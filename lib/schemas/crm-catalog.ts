@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SERVICE_BOOKING_MINUTE_OPTIONS } from '@/lib/booking/bookingRules';
 import { CATALOG_TERM_KINDS, PRODUCT_IMAGE_LIMIT, SERVICE_IMAGE_LIMIT } from '@/lib/crm/catalog-options';
 
 const priceModeSchema = z.enum(['flat', 'unit', 'range']);
@@ -25,6 +26,13 @@ export const serviceWriteSchema = z
     price_max_cents: cents.nullable().optional(),
     /** On the public page and booking. Left out on update: kept. Left out on create: shown. */
     show_on_profile: z.boolean().optional(),
+    /** Visit length when booked; null is one appointment slot. Left out: kept. */
+    booking_minutes: z
+      .number()
+      .int()
+      .refine((value) => (SERVICE_BOOKING_MINUTE_OPTIONS as readonly number[]).includes(value), 'Choose a visit length')
+      .nullable()
+      .optional(),
     images: z.array(catalogImageSchema).max(SERVICE_IMAGE_LIMIT).optional().default([]),
   })
   .superRefine((value, ctx) => {

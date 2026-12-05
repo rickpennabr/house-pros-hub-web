@@ -76,6 +76,23 @@ function stripStart(date: Date, today: Date): Date {
   return addDays(first, Math.floor(Math.max(0, days) / 7) * 7);
 }
 
+/** YYYY-MM-DD of the date as shown on this device, like the slots requests. */
+function dateKeyLocal(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+/** Days the open-time counts are asked for at once (4 weeks of the Day view). */
+const OPEN_COUNT_DAYS = 28;
+
+/** The first day from `from` (for `days` days) with open times, or null. */
+function firstOpenDay(counts: Record<string, number>, from: Date, days: number): Date | null {
+  for (let index = 0; index < days; index++) {
+    const day = addDays(from, index);
+    if ((counts[dateKeyLocal(day)] ?? 0) > 0) return day;
+  }
+  return null;
+}
+
 function sameDay(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
@@ -117,7 +134,20 @@ export default function ProEstimateBookingFlow({
   const [dayPick, setDayPick] = useState<Date>(() => startOfDay(new Date()));
   /** Where Back from Confirm goes, and where a taken time sends the customer. */
   const timeStep: Step = calendarView === 'day' ? 'calendar' : 'slots';
+  /** The picked services go with every times request: a longer visit needs free slots in a row. */
+  // The same services the booking sends (chosenServices): only ones on the list.
+  const pickedIds = selectedServiceIds.filter((id) => services.some((service) => service.id === id));
+  const servicesQuery = pickedIds.length ? `&services=${pickedIds.map((id) => encodeURIComponent(id)).join(',')}` : '';
   const slotsRequest = useRef(0);
+  /**
+   * Open times per day (YYYY-MM-DD) for the services picked (`key`): days with none are grey, and
+   * the Day view starts on one with times. Picking other services starts the counts over.
+   */
+  const [openCountsState, setOpenCountsState] = useState<{ key: string; counts: Record<string, number> }>({ key: '', counts: {} });
+  const openCountsRef = useRef<Record<string, number>>({});
+  const openCountsKey = useRef('');
+  /** The customer chose a day (tap, week arrow, Month view): the Day view no longer moves on its own. */
+  const userPickedDay = useRef(false);
   const [slots, setSlots] = useState<{ start: string; end: string }[]>([]);
   const [slotTimeZone, setSlotTimeZone] = useState('America/Los_Angeles');
   const [slotsNote, setSlotsNote] = useState<string | null>(null);
@@ -307,7 +337,7 @@ export default function ProEstimateBookingFlow({
     setError(null);
     try {
       const res = await fetch(
-        `/api/booking/slots?businessId=${encodeURIComponent(businessId)}&date=${y}-${m}-${d}`
+        `/api/booking/slots?businessId=${encodeURIComponent(businessId)}&date=${y}-${m}-${d}${servicesQuery}`
       );
       const data = await res.json().catch(() => ({}));
       if (request !== slotsRequest.current) return;
@@ -330,7 +360,7 @@ export default function ProEstimateBookingFlow({
     } finally {
       if (request === slotsRequest.current) setSlotsLoading(false);
     }
-  }, [businessId, t]);
+  }, [businessId, servicesQuery, t]);
 
   useEffect(() => {
     if (step === 'slots' && selectedDate) fetchSlots(selectedDate);
@@ -339,6 +369,46 @@ export default function ProEstimateBookingFlow({
   useEffect(() => {
     if (step === 'calendar' && calendarView === 'day') fetchSlots(dayPick);
   }, [step, calendarView, dayPick, fetchSlots]);
+
+  /** Open-time counts for 4 weeks from `from`, added to the ones already known. */
+  const fetchOpenCounts = useCallback(
+    async (from: Date): Promise<Record<string, number>> => {
+      try {
+        const res = await fetch(
+          `/api/booking/slots?businessId=${encodeURIComponent(businessId)}&from=${dateKeyLocal(from)}&days=${OPEN_COUNT_DAYS}${servicesQuery}`
+        );
+        const data = (await res.json().catch(() => null)) as { counts?: Record<string, number> } | null;
+        if (res.ok && data?.counts) {
+          if (openCountsKey.current !== servicesQuery) {
+            openCountsKey.current = servicesQuery;
+            openCountsRef.current = {};
+          }
+          openCountsRef.current = { ...openCountsRef.current, ...data.counts };
+          setOpenCountsState({ key: servicesQuery, counts: openCountsRef.current });
+        }
+      } catch {
+        // Without counts every day stays tappable, as before.
+      }
+      return openCountsRef.current;
+    },
+    [businessId, servicesQuery]
+  );
+
+  /** Counts already known for the services picked now. */
+  const knownCounts = (): Record<string, number> => (openCountsKey.current === servicesQuery ? openCountsRef.current : {});
+
+  // Day view: when today has no open times (closed, or the day is over), start on the next day that has.
+  useEffect(() => {
+    if (step !== 'calendar' || calendarView !== 'day') return;
+    const todayStart = startOfDay(new Date());
+    const todayKey = dateKeyLocal(todayStart);
+    if (openCountsKey.current === servicesQuery && todayKey in openCountsRef.current) return;
+    void fetchOpenCounts(todayStart).then((counts) => {
+      if (userPickedDay.current || counts[todayKey] !== 0) return;
+      const next = firstOpenDay(counts, todayStart, OPEN_COUNT_DAYS);
+      if (next) setDayPick((current) => (sameDay(current, todayStart) ? next : current));
+    });
+  }, [step, calendarView, fetchOpenCounts, servicesQuery]);
 
   const handleDayClick = (d: number) => {
     if (isPast(d)) return;
@@ -360,19 +430,36 @@ export default function ProEstimateBookingFlow({
 
   const switchCalendarView = (view: CalendarView) => {
     setCalendarView(view);
-    if (view === 'day' && selectedDate) setDayPick(startOfDay(selectedDate));
+    if (view === 'day' && selectedDate) {
+      userPickedDay.current = true;
+      setDayPick(startOfDay(selectedDate));
+    }
     if (view === 'month') {
       setYear(dayPick.getFullYear());
       setMonth(dayPick.getMonth());
     }
   };
 
-  /** Week arrows: move a week and pick its first day that is not past. */
+  /** Week arrows: move a week and pick its first day with open times (else its first day not past). */
   const shiftWeek = (weeks: number) => {
+    userPickedDay.current = true;
     const now = new Date();
     const start = addDays(stripStart(dayPick, now), weeks * 7);
     const firstOpen = startOfDay(now);
-    setDayPick(start < firstOpen ? firstOpen : start);
+    const base = start < firstOpen ? firstOpen : start;
+    const daysLeft = 7 - Math.round((base.getTime() - start.getTime()) / 86_400_000);
+    const pickIn = (counts: Record<string, number>) => firstOpenDay(counts, base, daysLeft) ?? base;
+    const known = Array.from({ length: daysLeft }, (_, index) => dateKeyLocal(addDays(base, index))).every(
+      (key) => key in knownCounts()
+    );
+    if (known) {
+      setDayPick(pickIn(knownCounts()));
+      return;
+    }
+    setDayPick(base);
+    void fetchOpenCounts(start).then((counts) => {
+      setDayPick((current) => (sameDay(current, base) ? pickIn(counts) : current));
+    });
   };
 
   const needsAccountToSubmit = !isAuthenticated && !guestContact;
@@ -408,7 +495,7 @@ export default function ProEstimateBookingFlow({
       const m = String(selectedDate.getMonth() + 1).padStart(2, '0');
       const d = String(selectedDate.getDate()).padStart(2, '0');
       const slotsRes = await fetch(
-        `/api/booking/slots?businessId=${encodeURIComponent(businessId)}&date=${y}-${m}-${d}`
+        `/api/booking/slots?businessId=${encodeURIComponent(businessId)}&date=${y}-${m}-${d}${servicesQuery}`
       );
       const slotsData = await slotsRes.json().catch(() => ({}));
       const currentSlots: { start: string; end: string }[] = slotsData.slots ?? [];
@@ -417,7 +504,10 @@ export default function ProEstimateBookingFlow({
       );
       if (!stillAvailable) {
         setError(t('slotNoLongerAvailable'));
-        if (calendarView === 'day') setDayPick(startOfDay(selectedDate));
+        if (calendarView === 'day') {
+          userPickedDay.current = true;
+          setDayPick(startOfDay(selectedDate));
+        }
         setStep(timeStep);
         setSelectedSlot(null);
         setSlots(currentSlots);
@@ -482,6 +572,24 @@ export default function ProEstimateBookingFlow({
       hour12: true,
       timeZone: slotTimeZone,
     });
+  /** "12:30" and "PM" apart, for the small time boxes of the Day view. */
+  const slotTimeParts = (iso: string): { time: string; period: string } => {
+    const parts = new Intl.DateTimeFormat(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: slotTimeZone,
+    }).formatToParts(new Date(iso));
+    const period = parts.find((part) => part.type === 'dayPeriod')?.value ?? '';
+    const time = parts
+      .filter((part) => part.type !== 'dayPeriod')
+      .map((part) => part.value)
+      .join('')
+      .trim();
+    return { time, period };
+  };
+  const slotMinutesOf = (slot: { start: string; end: string }) =>
+    Math.max(0, Math.round((new Date(slot.end).getTime() - new Date(slot.start).getTime()) / 60000));
   /** Display slot as range e.g. "7:00 AM – 8:30 AM" */
   const formatSlotRange = (startIso: string, endIso: string) => {
     const start = new Date(startIso);
@@ -570,7 +678,9 @@ export default function ProEstimateBookingFlow({
           </button>
           <div className="grid flex-1 grid-cols-7 gap-1">
             {weekDays.map((day) => {
-              const past = day < todayStart;
+              // Grey: past, or no open times that day (closed, booked up, or today is over).
+              const counts = openCountsState.key === servicesQuery ? openCountsState.counts : {};
+              const past = day < todayStart || counts[dateKeyLocal(day)] === 0;
               const selected = sameDay(day, dayPick);
               const isToday = sameDay(day, todayStart);
               return (
@@ -578,7 +688,10 @@ export default function ProEstimateBookingFlow({
                   key={day.toISOString()}
                   type="button"
                   disabled={past}
-                  onClick={() => setDayPick(day)}
+                  onClick={() => {
+                    userPickedDay.current = true;
+                    setDayPick(day);
+                  }}
                   aria-pressed={selected}
                   aria-label={day.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric' })}
                   className={`flex cursor-pointer flex-col items-center rounded-lg border-2 py-1.5 disabled:cursor-not-allowed ${
@@ -609,7 +722,11 @@ export default function ProEstimateBookingFlow({
         <p className="text-xl font-bold text-gray-900">
           {dayPick.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric' })}
         </p>
-        <p className="mb-2 text-xs text-gray-500">{t('timesIn', { zone: timeZoneLabel(slotTimeZone, locale) })}</p>
+        <p className="mb-2 text-xs text-gray-500">
+          {t('timesIn', { zone: timeZoneLabel(slotTimeZone, locale) })}
+          {/* Every time is the same length: said once here instead of in each box. */}
+          {!slotsLoading && slots[0] ? ` · ${t('minutes', { count: slotMinutesOf(slots[0]) })}` : null}
+        </p>
         {/* The times keep their room when a day has none (or is loading), so the screen does not
             shrink and jump while the customer taps through the days. */}
         <div className="min-h-[16rem]">
@@ -618,25 +735,21 @@ export default function ProEstimateBookingFlow({
         ) : slots.length === 0 ? (
           <p className="py-3 text-sm text-gray-500">{slotsNote || t('noSlots')}</p>
         ) : (
-          <ul className="divide-y divide-gray-200 overflow-hidden rounded-lg border-2 border-black">
+          // Small boxes, several to a row, so a day's times fit on one screen. The service and the
+          // business are already in the heading above.
+          <ul className="grid grid-cols-4 gap-2">
             {slots.map((slot) => {
-              const minutes = Math.max(0, Math.round((new Date(slot.end).getTime() - new Date(slot.start).getTime()) / 60000));
+              const { time, period } = slotTimeParts(slot.start);
               return (
                 <li key={slot.start}>
                   <button
                     type="button"
                     onClick={() => handleDaySlotSelect(slot)}
-                    className="flex w-full cursor-pointer items-center gap-3 bg-white px-3 py-3 text-left hover:bg-gray-50"
+                    aria-label={`${formatSlotTime(slot.start)}, ${t('minutes', { count: slotMinutesOf(slot) })}, ${visitName}, ${businessName}`}
+                    className="flex w-full cursor-pointer flex-col items-center rounded-lg border-2 border-black bg-white px-0.5 py-1.5 hover:bg-gray-50 active:bg-gray-100"
                   >
-                    <span className="w-[4.5rem] shrink-0 text-right">
-                      <span className="block font-bold leading-tight">{formatSlotTime(slot.start)}</span>
-                      <span className="block text-sm leading-tight text-gray-500">{t('minutes', { count: minutes })}</span>
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium leading-tight text-gray-900">{visitName}</span>
-                      <span className="block truncate text-sm leading-tight text-gray-500">{businessName}</span>
-                    </span>
-                    <ChevronRight className="h-5 w-5 shrink-0 text-gray-700" aria-hidden />
+                    <span className="text-base font-bold leading-tight">{time}</span>
+                    {period ? <span className="text-xs font-semibold leading-tight text-gray-500">{period}</span> : null}
                   </button>
                 </li>
               );
@@ -698,7 +811,7 @@ export default function ProEstimateBookingFlow({
 
       {step === 'service' && (
         <>
-          <p className="mb-3 text-center text-[1.04rem] font-bold leading-tight text-gray-900 md:text-left md:text-[1.2rem] md:font-medium md:leading-normal">{t('pickService')}</p>
+          <p className="mb-3 text-center text-[1.144rem] font-bold leading-tight text-gray-900 md:text-left md:text-[1.2rem] md:font-medium md:leading-normal">{t('pickService')}</p>
           <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
             <button
               type="button"

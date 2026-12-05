@@ -14,6 +14,13 @@ import { slotIsOpen } from '@/lib/booking/openSlots';
 import { appointmentManageUrl, bookingLocale } from '@/lib/booking/appointmentPolicy';
 import { originFromRequest } from '@/lib/booking/appointmentNotice';
 import { recordBookingPlaceEvent } from '@/lib/places/timeline';
+import { readServiceBookingMinutes, visitMinutesFor } from '@/lib/booking/bookingRules';
+import { sendBusinessPushNotification } from '@/lib/services/pushNotificationService';
+
+/** A LIKE pattern that matches the text itself: backslash, % and _ are escaped. */
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => '\\' + char);
+}
 
 /**
  * POST /api/booking
@@ -107,15 +114,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Business has no contact email for notifications' }, { status: 400 });
     }
 
-    const open = await slotIsOpen(service, businessId, start, end);
-    if (open === 'invalid') {
-      return NextResponse.json({ error: 'That time is outside this pro’s hours' }, { status: 400 });
-    }
-    if (open !== 'ok') {
-      return NextResponse.json({ error: 'This time was just booked. Please choose another.' }, { status: 409 });
-    }
-
     let serviceId: string | null = null;
+    /** Each picked service's visit length (null: one slot), from the database, never from the request. */
+    const serviceMinutes: Array<number | null> = [];
     let serviceName: string | null = null;
     if (requestedServiceIds.length > 0) {
       const { data: catalogServices, error: serviceError } = await service
@@ -143,6 +144,21 @@ export async function POST(request: NextRequest) {
         }
         for (const row of crmServices ?? []) crmById.set(row.id, row.name);
       }
+      // Read on its own: a database without migration 207 books every service as one slot.
+      const minutesById = new Map<string, number | null>();
+      if (crmById.size > 0) {
+        const lengths = await service
+          .from('pro_crm_services')
+          .select('id, booking_minutes' as never)
+          .eq('owner_id', business.ownerId)
+          .in('id', [...crmById.keys()]);
+        if (!lengths.error) {
+          for (const row of (lengths.data ?? []) as unknown as Array<{ id: string; booking_minutes?: unknown }>) {
+            minutesById.set(row.id, readServiceBookingMinutes(row.booking_minutes));
+          }
+        }
+      }
+      for (const id of requestedServiceIds) serviceMinutes.push(minutesById.get(id) ?? null);
       if (requestedServiceIds.some((id) => !bookingById.has(id) && !crmById.has(id))) {
         return NextResponse.json({ error: 'That service is not available' }, { status: 400 });
       }
@@ -160,6 +176,54 @@ export async function POST(request: NextRequest) {
     }
     if (includeFollowUpEstimate) {
       serviceName = serviceName ? `Estimate follow-up, ${serviceName}` : 'Estimate follow-up';
+    }
+
+    // The visit takes its services' lengths: the time picked must be that long.
+    const visitMinutes = visitMinutesFor(business.slotMinutes, serviceMinutes);
+    if (end.getTime() - start.getTime() !== visitMinutes * 60_000) {
+      return NextResponse.json({ error: 'The visit length changed. Please pick a time again.' }, { status: 409 });
+    }
+
+    const open = await slotIsOpen(service, businessId, start, end);
+    if (open === 'invalid') {
+      return NextResponse.json({ error: 'That time is outside this pro’s hours' }, { status: 400 });
+    }
+    if (open === 'too_soon') {
+      return NextResponse.json({ error: 'That time is too soon to book. Please choose a later time.' }, { status: 400 });
+    }
+    if (open === 'too_far') {
+      return NextResponse.json({ error: 'That date is too far ahead to book. Please choose an earlier day.' }, { status: 400 });
+    }
+    if (open !== 'ok') {
+      return NextResponse.json({ error: 'This time was just booked. Please choose another.' }, { status: 409 });
+    }
+
+    // Upcoming appointments this customer already holds with the business (signed in or by email).
+    const nowIso = new Date().toISOString();
+    const upcoming = (column: 'customer_user_id' | 'guest_email', value: string) => {
+      const query = service
+        .from('pro_estimate_bookings')
+        .select('id', { count: 'exact', head: true })
+        .eq('business_id', businessId)
+        .eq('status', 'confirmed')
+        .gt('slot_start_at', nowIso);
+      // Emails match without case; % and _ are matched as themselves.
+      return column === 'guest_email' ? query.ilike(column, escapeLike(value)) : query.eq(column, value);
+    };
+    const [byUser, byEmail] = await Promise.all([
+      customerUserId ? upcoming('customer_user_id', customerUserId) : Promise.resolve({ count: 0 }),
+      customerEmail ? upcoming('guest_email', customerEmail) : Promise.resolve({ count: 0 }),
+    ]);
+    if ((byUser.count ?? 0) + (byEmail.count ?? 0) >= business.rules.maxOpenPerCustomer) {
+      return NextResponse.json(
+        {
+          error:
+            business.rules.maxOpenPerCustomer === 1
+              ? 'You already have an upcoming appointment with this pro. Change or cancel it from your confirmation email.'
+              : `You already have ${business.rules.maxOpenPerCustomer} upcoming appointments with this pro. Change or cancel one from your confirmation email.`,
+        },
+        { status: 409 }
+      );
     }
 
     const visit = readVisitAddress(body);
@@ -191,6 +255,10 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (insertError) {
+      // Another customer saved an overlapping time a moment earlier (migration 206).
+      if (insertError.code === '23P01') {
+        return NextResponse.json({ error: 'This time was just booked. Please choose another.' }, { status: 409 });
+      }
       return NextResponse.json({ error: insertError.message || 'Failed to create booking' }, { status: 500 });
     }
 
@@ -229,6 +297,14 @@ export async function POST(request: NextRequest) {
     if (emailResult.errors.length > 0) {
       console.warn('ProEstimate booking emails had errors:', emailResult.errors);
     }
+
+    // A push to the pro's phone too, so a new booking is not missed in the inbox.
+    await sendBusinessPushNotification(
+      business.id,
+      'New appointment booked',
+      [customerName, serviceName, slotDisplay].filter(Boolean).join(' · '),
+      '/en/crm/calendar'
+    ).catch((pushError) => console.warn('Booking push failed:', pushError));
 
     await recordAdminBellEvent({
       eventType: 'booking',

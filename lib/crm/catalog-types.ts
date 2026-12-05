@@ -22,6 +22,8 @@ export interface CrmService {
   price_max_cents: number | null;
   /** Shown on the public page and booking. Off for line items kept only for estimates and invoices. */
   show_on_profile: boolean;
+  /** How long a booked visit for this service takes, in minutes; null is one appointment slot (migration 207). */
+  booking_minutes?: number | null;
   images: CrmImage[];
   created_at: string;
 }

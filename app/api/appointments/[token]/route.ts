@@ -64,12 +64,18 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ t
       if (!slotIsFarEnough(nextStart, new Date())) {
         return NextResponse.json({ error: CHANGE_LOCKED_ERROR }, { status: 409 });
       }
+      // The visit keeps its length.
+      if (nextEnd.getTime() - nextStart.getTime() !== Date.parse(booking.endAt) - Date.parse(booking.startAt)) {
+        return NextResponse.json({ error: 'That time is not open' }, { status: 400 });
+      }
       const open = await slotIsOpen(service, booking.businessId, nextStart, nextEnd, booking.id);
       if (open !== 'ok') return NextResponse.json({ error: 'That time is not open' }, { status: 400 });
       const { error } = await service
         .from('pro_estimate_bookings')
         .update({ slot_start_at: nextStart.toISOString(), slot_end_at: nextEnd.toISOString() })
         .eq('id', booking.id);
+      // The new time was booked a moment earlier (no double booking, migration 206).
+      if (error?.code === '23P01') return NextResponse.json({ error: 'That time is not open' }, { status: 409 });
       if (error) return NextResponse.json({ error: error.message || 'Failed to reschedule' }, { status: 500 });
     }
 

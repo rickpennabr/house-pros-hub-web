@@ -9,6 +9,7 @@ import {
   type SlotMinutes,
   type WeekSchedule,
 } from '@/lib/booking/businessHours';
+import { DEFAULT_BOOKING_RULES, readBookingRules, type BookingRules } from '@/lib/booking/bookingRules';
 
 export interface BusinessBookingWindow {
   id: string;
@@ -23,6 +24,8 @@ export interface BusinessBookingWindow {
   bufferMinutes: number;
   schedule: WeekSchedule;
   hoursConfigured: boolean;
+  /** Minimum notice, how far ahead, upcoming appointments per customer (migration 207). */
+  rules: BookingRules;
 }
 
 type ServiceClient = SupabaseClient<Database>;
@@ -55,6 +58,7 @@ function toWindow(row: Record<string, unknown>): BusinessBookingWindow | null {
     bufferMinutes: 0,
     schedule: parsed.schedule,
     hoursConfigured: parsed.configured,
+    rules: { ...DEFAULT_BOOKING_RULES },
   };
 }
 
@@ -79,12 +83,17 @@ export async function loadBusinessBookingWindow(
   if (result.error || !result.data) return null;
   const window = toWindow(result.data as Record<string, unknown>);
   if (!window) return null;
-  // Read on its own so a database without migration 164 still books (with no travel gap).
-  const buffer = await service
-    .from('businesses')
-    .select('appointment_buffer_minutes' as never)
-    .eq('id', businessId)
-    .maybeSingle();
+  // Read on their own so a database without migration 164 (travel gap) or 207 (booking rules) still
+  // books, with no gap and the default rules.
+  const [buffer, rules] = await Promise.all([
+    service.from('businesses').select('appointment_buffer_minutes' as never).eq('id', businessId).maybeSingle(),
+    service
+      .from('businesses')
+      .select('booking_min_notice_minutes, booking_max_days_ahead, booking_max_open_per_customer' as never)
+      .eq('id', businessId)
+      .maybeSingle(),
+  ]);
+  if (!rules.error && rules.data) window.rules = readBookingRules(rules.data as unknown as Record<string, unknown>);
   if (!buffer.error && buffer.data) {
     window.bufferMinutes = readBufferMinutes((buffer.data as { appointment_buffer_minutes?: unknown }).appointment_buffer_minutes);
   }
