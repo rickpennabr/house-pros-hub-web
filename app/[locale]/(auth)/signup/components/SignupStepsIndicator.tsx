@@ -1,9 +1,12 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
 interface SignupStepsIndicatorProps {
   currentStep: number;
   totalSteps: number;
-  stepLabel: string;
+  /** Usually text; the booking flow puts its Day / Month switch here. */
+  stepLabel: ReactNode;
 }
 
 export function SignupStepsIndicator({ currentStep, totalSteps, stepLabel }: SignupStepsIndicatorProps) {

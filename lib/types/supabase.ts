@@ -4983,6 +4983,7 @@ export type Database = {
           price_min_cents: number | null
           price_mode: 'flat' | 'unit' | 'range'
           price_type: string
+          show_on_profile: boolean
           trade: string | null
           unit: string
           updated_at: string
@@ -5002,6 +5003,7 @@ export type Database = {
           price_min_cents?: number | null
           price_mode?: 'flat' | 'unit' | 'range'
           price_type?: string
+          show_on_profile?: boolean
           trade?: string | null
           unit?: string
           updated_at?: string
@@ -5020,6 +5022,7 @@ export type Database = {
           price_min_cents?: number | null
           price_mode?: 'flat' | 'unit' | 'range'
           price_type?: string
+          show_on_profile?: boolean
           trade?: string | null
           unit?: string
           updated_at?: string

@@ -23,6 +23,8 @@ export const serviceWriteSchema = z
     price_cents: cents.optional().default(0),
     price_min_cents: cents.nullable().optional(),
     price_max_cents: cents.nullable().optional(),
+    /** On the public page and booking. Left out on update: kept. Left out on create: shown. */
+    show_on_profile: z.boolean().optional(),
     images: z.array(catalogImageSchema).max(SERVICE_IMAGE_LIMIT).optional().default([]),
   })
   .superRefine((value, ctx) => {
@@ -58,6 +60,8 @@ export const productWriteSchema = z.object({
 export const productProfileVisibilitySchema = z.object({
   show_on_profile: z.boolean(),
 });
+
+export const serviceProfileVisibilitySchema = productProfileVisibilitySchema;
 
 export const catalogTermWriteSchema = z
   .object({

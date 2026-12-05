@@ -24,11 +24,15 @@ export async function GET(
     const business = await resolveBusiness(id);
     if (!business) return NextResponse.json({ error: 'Business not found' }, { status: 404 });
 
+    // Who is asking and the full list load together; hidden services are dropped unless it is the owner.
     const supabase = await createClient();
-    const { data: auth } = await supabase.auth.getUser();
+    const [{ data: auth }, result] = await Promise.all([
+      supabase.auth.getUser(),
+      listCatalogServices(business.id, true, business.owner_id),
+    ]);
     const includeInactive = !!auth.user && auth.user.id === business.owner_id;
-    const result = await listCatalogServices(business.id, includeInactive);
-    return NextResponse.json(result);
+    if (includeInactive) return NextResponse.json(result);
+    return NextResponse.json({ ...result, services: result.services.filter((service) => service.isActive) });
   } catch (error) {
     console.error('GET /api/businesses/[id]/services', error);
     return NextResponse.json({ error: 'Could not load services' }, { status: 500 });

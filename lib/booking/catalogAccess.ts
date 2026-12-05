@@ -159,7 +159,8 @@ function mapCrmService(service: CrmService, businessId: string, sortOrder: numbe
     imageUrl: imageUrls[0] ?? null,
     imageUrls,
     sortOrder,
-    isActive: true,
+    // Off for estimate and invoice line items: hidden from customers, shown to the owner as hidden.
+    isActive: service.show_on_profile,
   };
 }
 
@@ -199,6 +200,7 @@ function toCrmWrite(input: BookingServiceInput, existing?: CrmService): ServiceW
     price_cents: priceCents,
     price_min_cents: mode === 'range' ? priceCents : null,
     price_max_cents: mode === 'range' ? priceMax : null,
+    show_on_profile: input.isActive,
     images: [],
   };
 }
@@ -243,18 +245,27 @@ async function syncListedNames(client: ServiceClient, businessId: string, names:
   if (!updated.error) invalidateBusinessDirectoryCache();
 }
 
+/**
+ * Services on the public page and booking. The CRM catalog also holds line items added from estimates
+ * and invoices (show_on_profile off): customers never see those; the owner sees them marked hidden.
+ * Pass ownerId when the caller already has it, to skip a lookup.
+ */
 export async function listCatalogServices(
   businessId: string,
-  includeInactive: boolean
+  includeInactive: boolean,
+  knownOwnerId?: string | null
 ): Promise<{ services: CatalogService[]; ready: boolean; source: 'crm' | 'booking' }> {
   const service = createServiceRoleClient();
-  const owner = await service.from('businesses').select('owner_id').eq('id', businessId).maybeSingle();
-  const ownerId = owner.data?.owner_id;
+  let ownerId = knownOwnerId;
+  if (ownerId === undefined) {
+    const owner = await service.from('businesses').select('owner_id').eq('id', businessId).maybeSingle();
+    ownerId = owner.data?.owner_id ?? null;
+  }
   if (ownerId) {
     const crm = await loadOwnerCrmServices(ownerId);
     if (crm && crm.length > 0) {
-      const services = crm.map((row, index) => mapCrmService(row, businessId, index));
-      await syncListedNames(service, businessId, services.map((row) => row.name));
+      const all = crm.map((row, index) => mapCrmService(row, businessId, index));
+      const services = includeInactive ? all : all.filter((row) => row.isActive);
       return { services, ready: true, source: 'crm' };
     }
   }
@@ -304,7 +315,29 @@ async function syncServiceNames(client: ServiceClient, businessId: string): Prom
 async function rememberCrmNames(client: ServiceClient, businessId: string, ownerId: string): Promise<void> {
   const crm = await loadOwnerCrmServices(ownerId);
   if (!crm) return;
-  await syncListedNames(client, businessId, crm.map((service) => service.name));
+  await syncListedNames(
+    client,
+    businessId,
+    crm.filter((service) => service.show_on_profile).map((service) => service.name)
+  );
+}
+
+/**
+ * After a CRM service changes, keep businesses.services (names on the business list) to the services
+ * shown on the page. Runs on writes only, so loading the page never writes.
+ */
+export async function syncOwnerListedServices(ownerId: string): Promise<void> {
+  try {
+    const client = createServiceRoleClient();
+    const crm = await loadOwnerCrmServices(ownerId);
+    // No CRM services: the page lists pro_booking_services, whose names are synced on their own writes.
+    if (!crm || crm.length === 0) return;
+    const { data } = await client.from('businesses').select('id').eq('owner_id', ownerId);
+    const names = crm.filter((service) => service.show_on_profile).map((service) => service.name);
+    for (const row of data ?? []) await syncListedNames(client, row.id, names);
+  } catch (error) {
+    console.error('syncOwnerListedServices', error);
+  }
 }
 
 export async function createCatalogService(

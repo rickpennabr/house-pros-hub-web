@@ -3,6 +3,7 @@ import { requireContractor } from '@/lib/crm/require-contractor';
 import { catalogErrorResponse } from '@/lib/crm/catalog-http';
 import { reorderServices } from '@/lib/crm/catalog-db';
 import { serviceReorderSchema } from '@/lib/schemas/crm-catalog';
+import { syncOwnerListedServices } from '@/lib/booking/catalogAccess';
 
 /**
  * POST /api/crm/services/reorder
@@ -17,6 +18,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Invalid order' }, { status: 400 });
     }
     await reorderServices(supabase, user.id, parsed.data.ids);
+    await syncOwnerListedServices(user.id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return catalogErrorResponse(error, 'POST /api/crm/services/reorder');

@@ -20,6 +20,8 @@ export interface CrmService {
   price_cents: number;
   price_min_cents: number | null;
   price_max_cents: number | null;
+  /** Shown on the public page and booking. Off for line items kept only for estimates and invoices. */
+  show_on_profile: boolean;
   images: CrmImage[];
   created_at: string;
 }

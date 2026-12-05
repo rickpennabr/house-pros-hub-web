@@ -3,6 +3,7 @@ import { requireContractor } from '@/lib/crm/require-contractor';
 import { catalogErrorResponse } from '@/lib/crm/catalog-http';
 import { createService, listServices } from '@/lib/crm/catalog-db';
 import { serviceWriteSchema } from '@/lib/schemas/crm-catalog';
+import { syncOwnerListedServices } from '@/lib/booking/catalogAccess';
 
 /**
  * GET /api/crm/services
@@ -32,6 +33,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Invalid service' }, { status: 400 });
     }
     const service = await createService(supabase, user.id, parsed.data);
+    await syncOwnerListedServices(user.id);
     return NextResponse.json({ service }, { status: 201 });
   } catch (error) {
     return catalogErrorResponse(error, 'POST /api/crm/services');

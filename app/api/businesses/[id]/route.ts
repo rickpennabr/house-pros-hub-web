@@ -183,9 +183,13 @@ async function handleGetBusiness(
 
     const links = normalizeLinks(business.links);
 
-    const { data: licenseCategories } = await supabase
-      .from('license_categories')
-      .select('code, name');
+    // License names and the owner's roles do not depend on each other: load them together.
+    const [{ data: licenseCategories }, { data: roleRows }] = await Promise.all([
+      supabase.from('license_categories').select('code, name'),
+      business.owner_id
+        ? supabase.from('user_roles').select('role').eq('user_id', business.owner_id).eq('is_active', true)
+        : Promise.resolve({ data: [] as { role: string }[] }),
+    ]);
     const licenseCategoriesList = (licenseCategories ?? []).map((r: { code: string; name: string }) => ({
       code: r.code,
       name: r.name,
@@ -224,15 +228,7 @@ async function handleGetBusiness(
       { licenseCategories: licenseCategoriesList }
     );
 
-    let ownerRoles: string[] = [];
-    if (business.owner_id) {
-      const { data: roleRows } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', business.owner_id)
-        .eq('is_active', true);
-      ownerRoles = (roleRows ?? []).map((row) => row.role);
-    }
+    const ownerRoles: string[] = (roleRows ?? []).map((row) => row.role);
 
     const hours = parseWeekSchedule(business.operating_hours);
     const slotRaw = Number(business.appointment_slot_minutes);

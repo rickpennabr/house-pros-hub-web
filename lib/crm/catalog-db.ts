@@ -38,6 +38,7 @@ interface ServiceRow {
   price_cents: number;
   price_min_cents: number | null;
   price_max_cents: number | null;
+  show_on_profile?: boolean | null;
   created_at: string;
 }
 
@@ -77,6 +78,11 @@ interface SpecRow {
 export function isMissingCatalogTable(error: { code?: string; message?: string } | null): boolean {
   if (!error) return false;
   return error.code === '42P01' || error.code === 'PGRST205' || /pro_crm_services|pro_crm_products|pro_crm_catalog_terms/i.test(error.message ?? '');
+}
+
+/** Before migration 205 pro_crm_services has no show_on_profile column: every service shows, as before. */
+export function isMissingServiceVisibility(error: { code?: string; message?: string } | null): boolean {
+  return !!error && /show_on_profile/.test(error.message ?? '');
 }
 
 export function catalogNotReadyMessage(): string {
@@ -151,6 +157,7 @@ function mapService(row: ServiceRow, images: CrmImage[]): CrmService {
     price_cents: row.price_cents,
     price_min_cents: row.price_min_cents,
     price_max_cents: row.price_max_cents,
+    show_on_profile: row.show_on_profile !== false,
     images,
     created_at: row.created_at,
   };
@@ -193,22 +200,35 @@ function groupImages(rows: ImageRow[], key: 'service_id' | 'product_id'): Map<st
   return grouped;
 }
 
-export async function listServices(supabase: Db, ownerId: string): Promise<CrmService[]> {
-  const services = await supabase
+const SERVICE_COLUMNS =
+  'id, name, category, trade, description, unit, price_type, price_mode, price_cents, price_min_cents, price_max_cents, created_at';
+
+function selectServices(supabase: Db, ownerId: string, columns: string) {
+  return supabase
     .from('pro_crm_services')
-    .select('id, name, category, trade, description, unit, price_type, price_mode, price_cents, price_min_cents, price_max_cents, created_at')
+    .select(columns)
     .eq('owner_id', ownerId)
     .order('display_order', { ascending: true })
     .order('name', { ascending: true });
+}
+
+export async function listServices(supabase: Db, ownerId: string): Promise<CrmService[]> {
+  // Services and their photos load together: one round trip instead of two.
+  const [first, images] = await Promise.all([
+    selectServices(supabase, ownerId, `${SERVICE_COLUMNS}, show_on_profile`),
+    supabase
+      .from('pro_crm_service_images')
+      .select('id, service_id, image_url, storage_path, sort_order, is_thumbnail')
+      .eq('owner_id', ownerId)
+      .order('sort_order', { ascending: true }),
+  ]);
+  const services = isMissingServiceVisibility(first.error)
+    ? await selectServices(supabase, ownerId, SERVICE_COLUMNS)
+    : first;
   if (services.error) throw services.error;
-  const images = await supabase
-    .from('pro_crm_service_images')
-    .select('id, service_id, image_url, storage_path, sort_order, is_thumbnail')
-    .eq('owner_id', ownerId)
-    .order('sort_order', { ascending: true });
   if (images.error) throw images.error;
   const grouped = groupImages((images.data ?? []) as ImageRow[], 'service_id');
-  return ((services.data ?? []) as ServiceRow[]).map((row) => mapService(row, grouped.get(row.id) ?? []));
+  return ((services.data ?? []) as unknown as ServiceRow[]).map((row) => mapService(row, grouped.get(row.id) ?? []));
 }
 
 export async function listProducts(supabase: Db, ownerId: string): Promise<CrmProduct[]> {
@@ -436,22 +456,26 @@ export async function createService(supabase: Db, ownerId: string, input: Servic
     .limit(1)
     .maybeSingle();
   if (latest.error) throw latest.error;
-  const inserted = await supabase
+  const row = {
+    owner_id: ownerId,
+    name: input.name,
+    category: input.category || null,
+    trade: input.trade || null,
+    description: input.description || null,
+    unit: input.unit,
+    price_type: input.price_type,
+    price_mode: input.price_mode,
+    display_order: (latest.data?.display_order ?? -1) + 1,
+    ...servicePriceColumns(input),
+  };
+  let inserted = await supabase
     .from('pro_crm_services')
-    .insert({
-      owner_id: ownerId,
-      name: input.name,
-      category: input.category || null,
-      trade: input.trade || null,
-      description: input.description || null,
-      unit: input.unit,
-      price_type: input.price_type,
-      price_mode: input.price_mode,
-      display_order: (latest.data?.display_order ?? -1) + 1,
-      ...servicePriceColumns(input),
-    })
+    .insert({ ...row, show_on_profile: input.show_on_profile ?? true })
     .select('id')
     .single();
+  if (isMissingServiceVisibility(inserted.error)) {
+    inserted = await supabase.from('pro_crm_services').insert(row).select('id').single();
+  }
   if (inserted.error || !inserted.data) throw inserted.error ?? new CatalogError('Failed to save the service', 500);
   try {
     await writeServiceImages(supabase, ownerId, inserted.data.id, images);
@@ -474,27 +498,49 @@ export async function updateService(
 ): Promise<{ service: CrmService | null; removedPaths: string[] }> {
   const existingUrls = options.replaceImages ? await existingServiceImageUrls(supabase, ownerId, serviceId) : new Set<string>();
   const images = options.replaceImages ? normalizeImages(input.images, ownerId, existingUrls) : [];
-  const updated = await supabase
-    .from('pro_crm_services')
-    .update({
-      name: input.name,
-      category: input.category || null,
-      trade: input.trade || null,
-      description: input.description || null,
-      unit: input.unit,
-      price_type: input.price_type,
-      price_mode: input.price_mode,
-      ...servicePriceColumns(input),
-    })
-    .eq('id', serviceId)
-    .eq('owner_id', ownerId)
-    .select('id');
+  const changes = {
+    name: input.name,
+    category: input.category || null,
+    trade: input.trade || null,
+    description: input.description || null,
+    unit: input.unit,
+    price_type: input.price_type,
+    price_mode: input.price_mode,
+    ...servicePriceColumns(input),
+  };
+  const write = (values: typeof changes & { show_on_profile?: boolean }) =>
+    supabase.from('pro_crm_services').update(values).eq('id', serviceId).eq('owner_id', ownerId).select('id');
+  let updated = await write(
+    input.show_on_profile === undefined ? changes : { ...changes, show_on_profile: input.show_on_profile }
+  );
+  if (isMissingServiceVisibility(updated.error)) updated = await write(changes);
   if (updated.error) throw updated.error;
   if (!updated.data?.length) return { service: null, removedPaths: [] };
   const removedPaths = options.replaceImages ? await writeServiceImages(supabase, ownerId, serviceId, images) : [];
   await rememberServiceVocabulary(supabase, ownerId, input);
   const service = (await listServices(supabase, ownerId)).find((row) => row.id === serviceId) ?? null;
   return { service, removedPaths };
+}
+
+/** Toggle whether a CRM service shows on the public page and can be booked. */
+export async function setServiceShowOnProfile(
+  supabase: Db,
+  ownerId: string,
+  serviceId: string,
+  showOnProfile: boolean
+): Promise<CrmService | null> {
+  const updated = await supabase
+    .from('pro_crm_services')
+    .update({ show_on_profile: showOnProfile })
+    .eq('id', serviceId)
+    .eq('owner_id', ownerId)
+    .select('id');
+  if (isMissingServiceVisibility(updated.error)) {
+    throw new CatalogError('Showing services on your page needs migration 205_crm_service_show_on_profile.sql.', 503);
+  }
+  if (updated.error) throw updated.error;
+  if (!updated.data?.length) return null;
+  return (await listServices(supabase, ownerId)).find((row) => row.id === serviceId) ?? null;
 }
 
 export async function deleteService(supabase: Db, ownerId: string, serviceId: string): Promise<string[]> {
@@ -748,6 +794,8 @@ export async function createLegacyItem(supabase: Db, ownerId: string, input: Leg
     price_cents: input.priceCents,
     price_min_cents: null,
     price_max_cents: null,
+    // Added from an estimate or invoice: a line item, not a service on the public page.
+    show_on_profile: false,
     images: [],
   });
   return serviceToItem(service);

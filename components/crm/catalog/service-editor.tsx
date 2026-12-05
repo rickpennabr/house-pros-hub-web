@@ -66,6 +66,7 @@ export function ServiceEditor({ open, initial, terms, onClose, onSaved, onTermsC
   const [priceMinCents, setPriceMinCents] = useState(0);
   const [priceMaxCents, setPriceMaxCents] = useState(0);
   const [images, setImages] = useState<DraftImage[]>([]);
+  const [showOnProfile, setShowOnProfile] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -83,6 +84,7 @@ export function ServiceEditor({ open, initial, terms, onClose, onSaved, onTermsC
     setPriceMinCents(initial?.price_min_cents ?? initial?.price_cents ?? 0);
     setPriceMaxCents(initial?.price_max_cents ?? initial?.price_cents ?? 0);
     setImages(draftsFromService(initial));
+    setShowOnProfile(initial ? initial.show_on_profile : true);
     setError(null);
   }, [open, initial]);
 
@@ -195,6 +197,7 @@ export function ServiceEditor({ open, initial, terms, onClose, onSaved, onTermsC
         price_cents: priceCents,
         price_min_cents: priceMode === 'range' ? priceMinCents : null,
         price_max_cents: priceMode === 'range' ? priceMaxCents : null,
+        show_on_profile: showOnProfile,
         images: uploaded,
       };
       const response = await fetch(initial ? `/api/crm/services/${initial.id}` : '/api/crm/services', {
@@ -322,6 +325,21 @@ export function ServiceEditor({ open, initial, terms, onClose, onSaved, onTermsC
               <CentsField label="To ($)" cents={priceMaxCents} onChange={setPriceMaxCents} />
             </div>
           ) : null}
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border-2 border-black p-3">
+            <input
+              type="checkbox"
+              checked={showOnProfile}
+              onChange={(event) => setShowOnProfile(event.target.checked)}
+              className="mt-1 h-4 w-4 accent-black"
+            />
+            <span>
+              <span className="block text-sm font-medium text-black">Show on my page and booking</span>
+              <span className="block text-xs text-gray-600">
+                When on, customers see this service on your pro page and can pick it when they book a visit. Keep it off
+                for line items you only use on estimates and invoices.
+              </span>
+            </span>
+          </label>
           {error ? <p className="rounded bg-red-50 p-2 text-sm text-red-600">{error}</p> : null}
         </div>
         <div className="flex justify-end gap-2 border-t-2 border-black p-4">

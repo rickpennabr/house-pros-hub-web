@@ -12,6 +12,7 @@ export interface BookingDraft {
   businessId: string;
   selectedServiceIds: string[];
   generalEstimate: boolean;
+  followUpEstimate: boolean;
   /** YYYY-MM-DD in local calendar terms */
   selectedDate: string | null;
   selectedSlot: { start: string; end: string } | null;
@@ -47,6 +48,7 @@ export function readBookingDraft(businessId: string): BookingDraft | null {
         ? parsed.selectedServiceIds.filter((id): id is string => typeof id === 'string')
         : [],
       generalEstimate: parsed.generalEstimate === true,
+      followUpEstimate: parsed.followUpEstimate === true,
       selectedDate: typeof parsed.selectedDate === 'string' ? parsed.selectedDate : null,
       selectedSlot:
         parsed.selectedSlot &&

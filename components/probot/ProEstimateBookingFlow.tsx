@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -47,11 +47,38 @@ interface ProEstimateBookingFlowProps {
   bookingReturnPath?: string | null;
   /** Restore a saved draft and open confirm (from ?step=confirm) */
   resumeConfirm?: boolean;
+  /** Services the page already loaded (fetched alongside the business). Omit to load them here. */
+  initialServices?: CatalogService[] | null;
   onSuccess: () => void;
   onCancel: () => void;
 }
 
 type Step = 'service' | 'calendar' | 'slots' | 'confirm' | 'done';
+/** Day: a week of days in a row with the picked day's times under it. Month: the calendar, then times. */
+type CalendarView = 'day' | 'month';
+
+function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+/**
+ * First day of the 7-day strip that shows the date: today starts the first strip (on the left, no
+ * past days), the next strip starts 7 days later, and so on.
+ */
+function stripStart(date: Date, today: Date): Date {
+  const first = startOfDay(today);
+  // Rounded: a daylight-saving change makes one day 23 or 25 hours long.
+  const days = Math.round((startOfDay(date).getTime() - first.getTime()) / 86_400_000);
+  return addDays(first, Math.floor(Math.max(0, days) / 7) * 7);
+}
+
+function sameDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
 
 export default function ProEstimateBookingFlow({
   businessId,
@@ -61,6 +88,7 @@ export default function ProEstimateBookingFlow({
   initialServiceId,
   bookingReturnPath,
   resumeConfirm = false,
+  initialServices,
   onSuccess,
   onCancel,
 }: ProEstimateBookingFlowProps) {
@@ -76,9 +104,20 @@ export default function ProEstimateBookingFlow({
   const [servicesReady, setServicesReady] = useState(false);
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(initialServiceId ? [initialServiceId] : []);
   const [generalEstimate, setGeneralEstimate] = useState(false);
+  // Follow-up on an estimate already given. Like General estimate it is the whole visit: it clears the others.
+  const [followUpEstimate, setFollowUpEstimate] = useState(false);
+  const wholeVisitChoice = generalEstimate || followUpEstimate;
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [month, setMonth] = useState(() => new Date().getMonth());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  // Day view is the standard on phones; Month on wider screens. Either can be switched to.
+  const [calendarView, setCalendarView] = useState<CalendarView>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches ? 'month' : 'day'
+  );
+  const [dayPick, setDayPick] = useState<Date>(() => startOfDay(new Date()));
+  /** Where Back from Confirm goes, and where a taken time sends the customer. */
+  const timeStep: Step = calendarView === 'day' ? 'calendar' : 'slots';
+  const slotsRequest = useRef(0);
   const [slots, setSlots] = useState<{ start: string; end: string }[]>([]);
   const [slotTimeZone, setSlotTimeZone] = useState('America/Los_Angeles');
   const [slotsNote, setSlotsNote] = useState<string | null>(null);
@@ -132,8 +171,10 @@ export default function ProEstimateBookingFlow({
     each: tServices('each'),
   };
   const chosenServices = services.filter((service) => selectedServiceIds.includes(service.id));
+  const hasServiceChoice = wholeVisitChoice || chosenServices.length > 0;
   const selectionItems = [
     ...(generalEstimate ? [t('generalEstimate')] : []),
+    ...(followUpEstimate ? [t('followUpEstimate')] : []),
     ...chosenServices.map((service) => service.name),
   ];
   const selectionLabel = selectionItems.join(', ');
@@ -154,8 +195,12 @@ export default function ProEstimateBookingFlow({
     let cancelled = false;
     setServicesReady(false);
     setDraftRestored(false);
-    fetch(`/api/businesses/${encodeURIComponent(businessId)}/services`)
-      .then((res) => (res.ok ? res.json() : { services: [] }))
+    const load: Promise<{ services?: CatalogService[] }> = initialServices
+      ? Promise.resolve({ services: initialServices })
+      : fetch(`/api/businesses/${encodeURIComponent(businessId)}/services`).then((res) =>
+          res.ok ? res.json() : { services: [] }
+        );
+    load
       .then((data: { services?: CatalogService[] }) => {
         if (cancelled) return;
         const list = (data.services ?? []).filter((service) => service.isActive !== false);
@@ -166,6 +211,7 @@ export default function ProEstimateBookingFlow({
           const allowedIds = new Set(list.map((service) => service.id));
           setSelectedServiceIds(draft.selectedServiceIds.filter((id) => allowedIds.has(id)));
           setGeneralEstimate(draft.generalEstimate);
+          setFollowUpEstimate(draft.followUpEstimate);
           const restoredDate = dateFromDraftDay(draft.selectedDate);
           if (restoredDate) {
             setSelectedDate(restoredDate);
@@ -195,7 +241,7 @@ export default function ProEstimateBookingFlow({
     return () => {
       cancelled = true;
     };
-  }, [businessId, initialServiceId, resumeConfirm]);
+  }, [businessId, initialServiceId, resumeConfirm, initialServices]);
 
   useEffect(() => {
     if (isAuthenticated && draftRestored) {
@@ -209,12 +255,13 @@ export default function ProEstimateBookingFlow({
       businessId,
       selectedServiceIds,
       generalEstimate,
+      followUpEstimate,
       selectedDate: selectedDate ? draftDayFromDate(selectedDate) : null,
       selectedSlot,
       visit,
       step: 'confirm',
     });
-  }, [businessId, selectedServiceIds, generalEstimate, selectedDate, selectedSlot, visit]);
+  }, [businessId, selectedServiceIds, generalEstimate, followUpEstimate, selectedDate, selectedSlot, visit]);
 
   const returnPathForAuth =
     bookingReturnPath ||
@@ -254,6 +301,8 @@ export default function ProEstimateBookingFlow({
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
     const d = String(date.getDate()).padStart(2, '0');
+    // Tapping days quickly in the Day view: only the last day asked for may fill the list.
+    const request = ++slotsRequest.current;
     setSlotsLoading(true);
     setError(null);
     try {
@@ -261,6 +310,7 @@ export default function ProEstimateBookingFlow({
         `/api/booking/slots?businessId=${encodeURIComponent(businessId)}&date=${y}-${m}-${d}`
       );
       const data = await res.json().catch(() => ({}));
+      if (request !== slotsRequest.current) return;
       if (!res.ok) throw new Error(data.error || 'Failed to load times');
       if (typeof data.timezone === 'string' && data.timezone) setSlotTimeZone(data.timezone);
       if (data.bookingEnabled === false) {
@@ -274,16 +324,21 @@ export default function ProEstimateBookingFlow({
         setSlotsNote(null);
       }
     } catch (e) {
+      if (request !== slotsRequest.current) return;
       setError(e instanceof Error ? e.message : 'Failed to load times');
       setSlots([]);
     } finally {
-      setSlotsLoading(false);
+      if (request === slotsRequest.current) setSlotsLoading(false);
     }
   }, [businessId, t]);
 
   useEffect(() => {
     if (step === 'slots' && selectedDate) fetchSlots(selectedDate);
   }, [step, selectedDate, fetchSlots]);
+
+  useEffect(() => {
+    if (step === 'calendar' && calendarView === 'day') fetchSlots(dayPick);
+  }, [step, calendarView, dayPick, fetchSlots]);
 
   const handleDayClick = (d: number) => {
     if (isPast(d)) return;
@@ -295,6 +350,29 @@ export default function ProEstimateBookingFlow({
   const handleSlotSelect = (slot: { start: string; end: string }) => {
     setSelectedSlot(slot);
     setStep('confirm');
+  };
+
+  /** Day view: a time picked under the week row is for the day picked there. */
+  const handleDaySlotSelect = (slot: { start: string; end: string }) => {
+    setSelectedDate(dayPick);
+    handleSlotSelect(slot);
+  };
+
+  const switchCalendarView = (view: CalendarView) => {
+    setCalendarView(view);
+    if (view === 'day' && selectedDate) setDayPick(startOfDay(selectedDate));
+    if (view === 'month') {
+      setYear(dayPick.getFullYear());
+      setMonth(dayPick.getMonth());
+    }
+  };
+
+  /** Week arrows: move a week and pick its first day that is not past. */
+  const shiftWeek = (weeks: number) => {
+    const now = new Date();
+    const start = addDays(stripStart(dayPick, now), weeks * 7);
+    const firstOpen = startOfDay(now);
+    setDayPick(start < firstOpen ? firstOpen : start);
   };
 
   const needsAccountToSubmit = !isAuthenticated && !guestContact;
@@ -339,7 +417,8 @@ export default function ProEstimateBookingFlow({
       );
       if (!stillAvailable) {
         setError(t('slotNoLongerAvailable'));
-        setStep('slots');
+        if (calendarView === 'day') setDayPick(startOfDay(selectedDate));
+        setStep(timeStep);
         setSelectedSlot(null);
         setSlots(currentSlots);
         return;
@@ -352,6 +431,7 @@ export default function ProEstimateBookingFlow({
       };
       if (chosenServices.length > 0) body.serviceIds = chosenServices.map((service) => service.id);
       if (generalEstimate) body.generalEstimate = true;
+      if (followUpEstimate) body.followUpEstimate = true;
       body.locale = locale;
       body.visitStreet = resolvedVisit.street;
       body.visitCity = resolvedVisit.city;
@@ -470,16 +550,114 @@ export default function ProEstimateBookingFlow({
     );
   }
 
+  /** Day view: 7 days in a row from today, the picked day, and its open times (like a class schedule). */
+  const renderDayView = () => {
+    const todayStart = startOfDay(today);
+    const weekStart = stripStart(dayPick, todayStart);
+    const weekDays = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
+    const visitName = selectionLabel || t('generalEstimate');
+    return (
+      <>
+        <div className="mb-3 flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => shiftWeek(-1)}
+            disabled={weekStart <= todayStart}
+            className="shrink-0 cursor-pointer rounded-lg border-2 border-black p-1.5 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
+            aria-label={t('previousWeek')}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <div className="grid flex-1 grid-cols-7 gap-1">
+            {weekDays.map((day) => {
+              const past = day < todayStart;
+              const selected = sameDay(day, dayPick);
+              const isToday = sameDay(day, todayStart);
+              return (
+                <button
+                  key={day.toISOString()}
+                  type="button"
+                  disabled={past}
+                  onClick={() => setDayPick(day)}
+                  aria-pressed={selected}
+                  aria-label={day.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric' })}
+                  className={`flex cursor-pointer flex-col items-center rounded-lg border-2 py-1.5 disabled:cursor-not-allowed ${
+                    selected
+                      ? 'border-black bg-black text-white'
+                      : past
+                        ? 'border-gray-200 text-gray-300'
+                        : 'border-black bg-white text-black hover:bg-gray-50'
+                  }`}
+                >
+                  <span className="text-base font-bold leading-tight">{day.getDate()}</span>
+                  <span className={`text-[0.65rem] leading-tight ${selected ? 'text-white' : past ? 'text-gray-300' : 'text-gray-600'}`}>
+                    {isToday ? t('today') : day.toLocaleDateString(locale, { weekday: 'short' })}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => shiftWeek(1)}
+            className="shrink-0 cursor-pointer rounded-lg border-2 border-black p-1.5 hover:bg-gray-100"
+            aria-label={t('nextWeek')}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="text-xl font-bold text-gray-900">
+          {dayPick.toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric' })}
+        </p>
+        <p className="mb-2 text-xs text-gray-500">{t('timesIn', { zone: timeZoneLabel(slotTimeZone, locale) })}</p>
+        {/* The times keep their room when a day has none (or is loading), so the screen does not
+            shrink and jump while the customer taps through the days. */}
+        <div className="min-h-[16rem]">
+        {slotsLoading ? (
+          <p className="py-3 text-sm text-gray-500">{t('loadingSlots')}</p>
+        ) : slots.length === 0 ? (
+          <p className="py-3 text-sm text-gray-500">{slotsNote || t('noSlots')}</p>
+        ) : (
+          <ul className="divide-y divide-gray-200 overflow-hidden rounded-lg border-2 border-black">
+            {slots.map((slot) => {
+              const minutes = Math.max(0, Math.round((new Date(slot.end).getTime() - new Date(slot.start).getTime()) / 60000));
+              return (
+                <li key={slot.start}>
+                  <button
+                    type="button"
+                    onClick={() => handleDaySlotSelect(slot)}
+                    className="flex w-full cursor-pointer items-center gap-3 bg-white px-3 py-3 text-left hover:bg-gray-50"
+                  >
+                    <span className="w-[4.5rem] shrink-0 text-right">
+                      <span className="block font-bold leading-tight">{formatSlotTime(slot.start)}</span>
+                      <span className="block text-sm leading-tight text-gray-500">{t('minutes', { count: minutes })}</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium leading-tight text-gray-900">{visitName}</span>
+                      <span className="block truncate text-sm leading-tight text-gray-500">{businessName}</span>
+                    </span>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-gray-700" aria-hidden />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        </div>
+      </>
+    );
+  };
+
   if (!servicesReady) {
     return (
-      <div className="flex flex-col flex-1 min-h-0 overflow-y-auto px-2 md:py-4">
+      <div className="flex flex-col flex-1 min-h-0 overflow-y-auto md:px-2 md:py-4">
         <p className="text-sm text-gray-500">{t('loadingSlots')}</p>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 overflow-y-auto px-2 md:py-4">
+    <div className="flex flex-col flex-1 min-h-0 overflow-y-auto md:px-2 md:py-4">
       <GoogleHandoffOverlay
         open={googleLoading}
         title={tHandoff('title')}
@@ -489,7 +667,27 @@ export default function ProEstimateBookingFlow({
         <SignupStepsIndicator
           currentStep={progressIndex}
           totalSteps={progressSteps.length}
-          stepLabel={progressLabel}
+          stepLabel={
+            step === 'calendar' ? (
+              <span role="group" aria-label={t('calendarViewLabel')} className="inline-flex overflow-hidden rounded-lg border-2 border-black">
+                {(['day', 'month'] as const).map((view) => (
+                  <button
+                    key={view}
+                    type="button"
+                    aria-pressed={calendarView === view}
+                    onClick={() => switchCalendarView(view)}
+                    className={`cursor-pointer px-3 py-1 text-sm font-semibold ${
+                      calendarView === view ? 'bg-black text-white' : 'bg-white text-black hover:bg-gray-50'
+                    }`}
+                  >
+                    {t(view === 'day' ? 'viewDay' : 'viewMonth')}
+                  </button>
+                ))}
+              </span>
+            ) : (
+              progressLabel
+            )
+          }
         />
       </div>
       {error && (
@@ -505,20 +703,36 @@ export default function ProEstimateBookingFlow({
             <button
               type="button"
               onClick={() => {
-                setGeneralEstimate((current) => {
-                  const next = !current;
-                  if (next) setSelectedServiceIds([]);
-                  return next;
-                });
+                const next = !generalEstimate;
+                setGeneralEstimate(next);
+                if (next) {
+                  setFollowUpEstimate(false);
+                  setSelectedServiceIds([]);
+                }
               }}
               aria-pressed={generalEstimate}
               className={`w-full cursor-pointer rounded-lg border-2 border-black p-2 text-center md:p-3 ${generalEstimate ? 'bg-black text-white' : 'bg-white text-black hover:bg-gray-50'}`}
             >
               <p className="font-semibold">{t('generalEstimate')}</p>
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !followUpEstimate;
+                setFollowUpEstimate(next);
+                if (next) {
+                  setGeneralEstimate(false);
+                  setSelectedServiceIds([]);
+                }
+              }}
+              aria-pressed={followUpEstimate}
+              className={`w-full cursor-pointer rounded-lg border-2 border-black p-2 text-center md:p-3 ${followUpEstimate ? 'bg-black text-white' : 'bg-white text-black hover:bg-gray-50'}`}
+            >
+              <p className="font-semibold">{t('followUpEstimate')}</p>
+            </button>
             {services.map((service) => {
               const selected = selectedServiceIds.includes(service.id);
-              const blockedByGeneral = generalEstimate;
+              const blockedByGeneral = wholeVisitChoice;
               const thumb = service.imageUrl || service.imageUrls?.[0] || null;
               const price = formatCatalogPrice(service, locale, {
                 requestPrice: tServices('requestPrice'),
@@ -534,7 +748,7 @@ export default function ProEstimateBookingFlow({
                   type="button"
                   disabled={blockedByGeneral}
                   onClick={() => {
-                    if (generalEstimate) return;
+                    if (wholeVisitChoice) return;
                     setSelectedServiceIds((current) => (
                       current.includes(service.id)
                         ? current.filter((id) => id !== service.id)
@@ -600,7 +814,16 @@ export default function ProEstimateBookingFlow({
               );
             })}
           </div>
-          <div className="mt-3 flex justify-between gap-2">
+          {/* Phones: once something is picked, Continue is pinned to the bottom of the screen so it shows
+              without scrolling past the list. The spacer keeps the last tiles clear of the bar. */}
+          {hasServiceChoice ? <div aria-hidden className="h-20 md:hidden" /> : null}
+          <div
+            className={`mt-3 flex justify-between gap-2 ${
+              hasServiceChoice
+                ? 'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:mt-0 max-md:border-t-2 max-md:border-black max-md:bg-white max-md:px-3 max-md:pt-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+                : ''
+            }`}
+          >
             <Button type="button" variant="secondary" size="sm" onClick={onCancel} className="inline-flex items-center gap-2">
               <ArrowLeft className="h-5 w-5 shrink-0 text-red-500" />
               {t('back')}
@@ -609,7 +832,7 @@ export default function ProEstimateBookingFlow({
               type="button"
               variant="primary"
               size="sm"
-              disabled={!generalEstimate && chosenServices.length === 0}
+              disabled={!hasServiceChoice}
               onClick={() => setStep('calendar')}
             >
               {t('continueToCalendar')}
@@ -625,6 +848,10 @@ export default function ProEstimateBookingFlow({
               <span className="font-bold md:font-medium">{t(selectionLabelKey)}:</span> {selectionLabel}
             </p>
           )}
+          {calendarView === 'day' ? (
+            renderDayView()
+          ) : (
+          <>
           <p className={`mb-3 ${stepTitleClass}`}>
             {t('pickYourDay')}
           </p>
@@ -679,6 +906,8 @@ export default function ProEstimateBookingFlow({
               })}
             </div>
           </div>
+          </>
+          )}
           <div className="mt-3 flex justify-start">
             <Button
               type="button"
@@ -793,7 +1022,7 @@ export default function ProEstimateBookingFlow({
                 variant="secondary"
                 size="sm"
                 className="inline-flex items-center gap-2"
-                onClick={() => setStep('slots')}
+                onClick={() => setStep(timeStep)}
               >
                 <ArrowLeft className="h-5 w-5 shrink-0 text-red-500" />
                 {t('back')}
@@ -801,7 +1030,7 @@ export default function ProEstimateBookingFlow({
             </div>
           ) : (
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button type="button" variant="secondary" size="sm" className="inline-flex items-center gap-2" onClick={() => setStep('slots')}>
+              <Button type="button" variant="secondary" size="sm" className="inline-flex items-center gap-2" onClick={() => setStep(timeStep)}>
                 <ArrowLeft className="h-5 w-5 shrink-0 text-red-500" />
                 {t('back')}
               </Button>

@@ -48,6 +48,7 @@ export async function POST(request: NextRequest) {
       requestedServiceIds.push(requestedServiceId);
     }
     const includeGeneralEstimate = body.generalEstimate === true;
+    const includeFollowUpEstimate = body.followUpEstimate === true;
     const customerLocale = bookingLocale(body.locale);
 
     if (!businessId || !slotStartAt || !slotEndAt) {
@@ -149,13 +150,16 @@ export async function POST(request: NextRequest) {
         .map((id) => bookingById.get(id) ?? crmById.get(id))
         .filter((name): name is string => Boolean(name));
       serviceId =
-        names.length === 1 && !includeGeneralEstimate && bookingById.has(requestedServiceIds[0])
+        names.length === 1 && !includeGeneralEstimate && !includeFollowUpEstimate && bookingById.has(requestedServiceIds[0])
           ? requestedServiceIds[0]
           : null;
       serviceName = names.join(', ');
     }
     if (includeGeneralEstimate) {
       serviceName = serviceName ? `General estimate, ${serviceName}` : 'General estimate';
+    }
+    if (includeFollowUpEstimate) {
+      serviceName = serviceName ? `Estimate follow-up, ${serviceName}` : 'Estimate follow-up';
     }
 
     const visit = readVisitAddress(body);
