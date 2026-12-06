@@ -181,6 +181,9 @@ test('moving their own event over something else says so; no-show marks the book
   const card = plain(appointmentCard(JOHN_MEETING, 'move', { startAt: iso('2026-12-08', '09:00'), endAt: iso('2026-12-08', '10:00'), overlaps: [MARIA_VISIT] }));
   assert.deepEqual(card.body, { startAt: iso('2026-12-08', '09:00'), endAt: iso('2026-12-08', '10:00') });
   assert.equal(card.lines[3], 'Heads up: overlaps Maria Lopez · Paver estimate · Tue, Dec 8, 9:00 AM');
+  // A booking moved over their own meeting: the email line, then the overlap.
+  const booked = plain(appointmentCard(MARIA_VISIT, 'move', { startAt: iso('2026-12-08', '14:00'), endAt: iso('2026-12-08', '15:30'), overlaps: [JOHN_MEETING] }));
+  assert.deepEqual(booked.lines.slice(3), ['Maria gets an email with the new time.', 'Heads up: overlaps John Smith · Meeting · Tue, Dec 8, 2:00 PM']);
   assert.deepEqual(appointmentCard(MARIA_VISIT, 'no_show').body, { status: 'no_show' });
   assert.deepEqual(appointmentCard(MARIA_VISIT, 'done').body, { status: 'completed' });
 });

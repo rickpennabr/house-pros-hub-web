@@ -28,20 +28,26 @@ export interface OpenSlot {
   end: string;
 }
 
-type BusyRows = {
+export type BusyRows = {
   blocks: Array<{ start_at: string; end_at: string; type: string }>;
   bookings: Array<{ id: string; slot_start_at: string; slot_end_at: string }>;
+  /** The pro's own calendar events (estimate visits, meetings, follow-ups); empty when they do not block. */
+  events: Array<{ start_at: string; end_at: string; task_type: string }>;
   /** null when the repeating-blocks table is not there yet. */
   recurring: RecurringBlock[] | null;
 };
 
-/** Time off, available windows, bookings and repeating blocks that touch the range (one or more days). */
+/**
+ * Time off, available windows, bookings, repeating blocks and (when ownEvents) the pro's own calendar
+ * events that touch the range (one or more days).
+ */
 async function loadBusyRows(
   service: ServiceClient,
   window: BusinessBookingWindow,
-  range: { start: Date; end: Date }
+  range: { start: Date; end: Date },
+  ownEvents = true
 ): Promise<BusyRows> {
-  const [blocks, bookings, recurring] = await Promise.all([
+  const [blocks, bookings, recurring, events] = await Promise.all([
     service
       .from('pro_crm_availability')
       .select('start_at, end_at, type')
@@ -60,16 +66,26 @@ async function loadBusyRows(
       .from('pro_recurring_blocks' as never)
       .select('id, weekdays, start_time, end_time, every_weeks, starts_on, ends_on, note')
       .eq('owner_id', window.ownerId),
+    // A visit or meeting the pro put on their calendar (CRM or ProBot) is busy time too.
+    ownEvents
+      ? service
+          .from('pro_crm_tasks')
+          .select('start_at, end_at, task_type')
+          .eq('owner_id', window.ownerId)
+          .lt('start_at', range.end.toISOString())
+          .gt('end_at', range.start.toISOString())
+      : Promise.resolve({ data: [] }),
   ]);
   return {
     blocks: blocks.data ?? [],
     bookings: bookings.data ?? [],
+    events: events.data ?? [],
     recurring: recurring.error ? null : ((recurring.data ?? []) as unknown as RecurringBlock[]),
   };
 }
 
 /** What blocks one day, from rows loaded for that day or a longer range. */
-function busyForDay(
+export function busyForDay(
   rows: BusyRows,
   window: BusinessBookingWindow,
   dayRange: { start: Date; end: Date },
@@ -87,14 +103,23 @@ function busyForDay(
     if (row.type === 'unavailable') unavailable.push(rangeRow);
     if (row.type === 'available') available.push(rangeRow);
   }
+  // The pro's own estimate visits are out at a customer's like a booking (travel time on both sides);
+  // meetings and follow-ups only take their own time.
+  const visits: BusyRange[] = [];
+  for (const event of rows.events) {
+    const rangeRow = { start: event.start_at, end: event.end_at };
+    if (event.task_type === 'estimate_appointment') visits.push(rangeRow);
+    else unavailable.push(rangeRow);
+  }
   return {
     unavailable,
     available,
     // Booked appointments keep the travel time free on both sides.
     bookings: padBusy(
-      rows.bookings
-        .filter((row) => row.id !== ignoreBookingId)
-        .map((row) => ({ start: row.slot_start_at, end: row.slot_end_at })),
+      [
+        ...rows.bookings.filter((row) => row.id !== ignoreBookingId).map((row) => ({ start: row.slot_start_at, end: row.slot_end_at })),
+        ...visits,
+      ],
       window.bufferMinutes
     ),
   };
@@ -105,9 +130,18 @@ async function loadBusy(
   window: BusinessBookingWindow,
   range: { start: Date; end: Date },
   dateKey: string,
-  ignoreBookingId?: string
+  ignoreBookingId?: string,
+  ownEvents = true
 ): Promise<{ unavailable: BusyRange[]; available: BusyRange[]; bookings: BusyRange[] }> {
-  return busyForDay(await loadBusyRows(service, window, range), window, range, dateKey, ignoreBookingId);
+  return busyForDay(await loadBusyRows(service, window, range, ownEvents), window, range, dateKey, ignoreBookingId);
+}
+
+/**
+ * Whether the pro's own calendar events block the time: yes for customers; no when the pro moves an
+ * appointment (applyRules false), who sees the overlap and decides.
+ */
+function ownEventsBlock(options: Pick<SlotOptions, 'applyRules' | 'ownEvents'>): boolean {
+  return options.ownEvents ?? options.applyRules !== false;
 }
 
 /** Longest range the day counts answer for (a month and a bit). */
@@ -123,6 +157,8 @@ export interface SlotOptions {
    * appointment from ProsCRM.
    */
   applyRules?: boolean;
+  /** The pro's own calendar events block the time. Default: the same as applyRules. */
+  ownEvents?: boolean;
 }
 
 /** The visit length for the picked services (migration 207); one slot without them or the column. */
@@ -205,7 +241,7 @@ export async function openSlotCountsForDays(
     start: zonedDayRange(keys[0], window.timezone).start,
     end: zonedDayRange(keys[keys.length - 1], window.timezone).end,
   };
-  const rows = await loadBusyRows(service, window, range);
+  const rows = await loadBusyRows(service, window, range, ownEventsBlock(options));
   const counts: Record<string, number> = {};
   for (const dateKey of keys) {
     const visits = candidateVisits(window, dateKey, now, options);
@@ -232,7 +268,7 @@ export async function openSlotsForDay(
   const closed = !window.schedule[dayKeyForDateKey(dateKey, window.timezone)]?.open;
   const range = zonedDayRange(dateKey, window.timezone);
   const [busy, resolved] = await Promise.all([
-    loadBusy(service, window, range, dateKey, ignoreBookingId),
+    loadBusy(service, window, range, dateKey, ignoreBookingId, ownEventsBlock(options)),
     resolveVisitMinutes(service, window, options),
   ]);
   options = resolved;
@@ -253,7 +289,7 @@ export async function slotIsOpen(
   start: Date,
   end: Date,
   ignoreBookingId?: string,
-  options: Pick<SlotOptions, 'applyRules'> = {}
+  options: Pick<SlotOptions, 'applyRules' | 'ownEvents'> = {}
 ): Promise<'missing' | 'disabled' | 'invalid' | 'too_soon' | 'too_far' | 'taken' | 'ok'> {
   const window = await loadBusinessBookingWindow(service, businessId);
   if (!window) return 'missing';
@@ -273,7 +309,7 @@ export async function slotIsOpen(
   }
 
   const range = zonedDayRange(dateKey, window.timezone);
-  const busy = await loadBusy(service, window, range, dateKey, ignoreBookingId);
+  const busy = await loadBusy(service, window, range, dateKey, ignoreBookingId, ownEventsBlock(options));
   const still = pruneSlots([{ start, end }], busy).length > 0;
   return still ? 'ok' : 'taken';
 }

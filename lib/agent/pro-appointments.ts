@@ -441,17 +441,15 @@ export function appointmentCard(
   if (change === 'move' && move) {
     const newWhen = whenIn(move.startAt, appointment.timeZone);
     const clash = move.overlaps?.[0];
+    const heads = clash ? `Heads up: overlaps ${appointmentLine(clash)}` : '';
+    // A booking: the email line, then any overlap. Their own event: the overlap, else who is not emailed.
     const after = booking
-      ? `${firstName(appointment)} gets an email with the new time.`
-      : clash
-        ? `Heads up: overlaps ${appointmentLine(clash)}`
-        : appointment.name
-          ? `${appointment.name} is not emailed; let them know yourself.`
-          : '';
+      ? [`${firstName(appointment)} gets an email with the new time.`, heads]
+      : [heads || (appointment.name ? `${appointment.name} is not emailed; let them know yourself.` : '')];
     return {
       ...base,
       title: 'Move this appointment?',
-      lines: [who, `From: ${when}`, `To: ${newWhen}`, ...(after ? [after] : [])].slice(0, CARD_LINES),
+      lines: [who, `From: ${when}`, `To: ${newWhen}`, ...after.filter(Boolean)].slice(0, CARD_LINES),
       method: 'PATCH',
       body: booking ? { slotStartAt: move.startAt, slotEndAt: move.endAt } : { startAt: move.startAt, endAt: move.endAt },
       say: `Here's the move: ${who} from ${when} to ${newWhen}.${booking ? ` ${firstName(appointment)} gets an email with the new time.` : ''} Tap Confirm to move it.`,
@@ -600,7 +598,10 @@ export async function prepareChangeAppointment(
       const why = open === 'invalid' ? 'is not one of their booking times (outside their hours or between slots)' : 'is not open (another visit, time off, or travel time)';
       return { error: `${clockIn(newStart.getTime(), appointment.timeZone)} on ${dayTitle(newDay)} ${why}.${await openTimesLine(db, appointment, newDay, now)} Ask which time.` };
     }
-    return { action: appointmentCard(appointment, 'move', { startAt: newStart.toISOString(), endAt: newEnd.toISOString() }) };
+    // Their own events do not block a move by the pro (openSlots ownEvents), but the card names one.
+    const there = await loadAppointments(db, context.userId, newStart, newEnd, timeZone).catch(() => []);
+    const overlaps = there.filter((item) => item.source === 'task');
+    return { action: appointmentCard(appointment, 'move', { startAt: newStart.toISOString(), endAt: newEnd.toISOString(), overlaps }) };
   }
 
   // Their own event: no booking slots, but say what else is on the calendar then.
