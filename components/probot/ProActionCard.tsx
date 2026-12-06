@@ -25,6 +25,7 @@ const DONE_TEXT: Record<ChatProAction['kind'], string> = {
   block_time: 'Time blocked on your calendar',
   unblock_time: 'Time off removed',
   edit_customer: 'Customer updated',
+  change_appointment: 'Calendar updated',
 };
 
 /**
@@ -66,11 +67,11 @@ export function ProActionCard({ action, onDone }: { action: ChatProAction; onDon
     setState('busy');
     setError(null);
     try {
+      const method = action.method === 'PUT' || action.method === 'PATCH' || action.method === 'DELETE' ? action.method : 'POST';
       const res = await fetch(action.url, {
-        method: action.method === 'PUT' ? 'PUT' : 'POST',
+        method,
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(action.body),
+        ...(method === 'DELETE' ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action.body) }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string; id?: unknown; blocks?: unknown };
       if (!res.ok) throw new Error(data.error || 'Could not do that');

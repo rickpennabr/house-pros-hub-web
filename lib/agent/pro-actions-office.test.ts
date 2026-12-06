@@ -44,12 +44,18 @@ test('the card opens the new record, or the list before there is one', () => {
   assert.equal(resolveOpenUrl('/crm/expenses', null), '/crm/expenses');
 });
 
-test('a stored action card keeps its kind and PUT method; other methods and non-CRM urls are dropped', () => {
+test('a stored action card keeps its kind and method; odd methods and non-CRM urls are dropped', () => {
   const put = parseAgentPayload({ proAction: { kind: 'update_project', title: 'Update project?', lines: ['Patio'], url: '/api/crm/projects/p1', method: 'PUT', body: { status: 'completed' } } });
   assert.equal(put?.proAction?.kind, 'update_project');
   assert.equal(put?.proAction?.method, 'PUT');
   const odd = parseAgentPayload({ proAction: { kind: 'add_expense', title: '', lines: [], url: '/api/crm/expenses', method: 'DELETE', body: {} } });
   assert.equal(odd?.proAction?.method, undefined);
+  // An appointment card keeps PATCH and DELETE, only on its own booking or calendar event.
+  const card = (url: string, method: string) => parseAgentPayload({ proAction: { kind: 'change_appointment', title: '', lines: [], url, method, body: {} } })?.proAction?.method;
+  assert.equal(card('/api/crm/bookings/b-1', 'PATCH'), 'PATCH');
+  assert.equal(card('/api/crm/tasks/t-1', 'DELETE'), 'DELETE');
+  assert.equal(card('/api/crm/bookings/b-1', 'DELETE'), undefined);
+  assert.equal(card('/api/crm/customers/c-1', 'PATCH'), undefined);
   assert.equal(parseAgentPayload({ proAction: { kind: 'add_customer', url: 'https://evil.example/api', body: {} } }), null);
   assert.equal(parseAgentPayload({ proAction: { kind: 'delete_everything', url: '/api/crm/customers', body: {} } }), null);
 });

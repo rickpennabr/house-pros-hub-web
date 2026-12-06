@@ -5,6 +5,8 @@ import type { OpenAiTool } from '@/lib/agent/tools';
 import type { ChatCustomerCard } from '@/lib/types/chat';
 // pro-customers uses customersNamed, todayIn and usd from here; both sides only call each other at run time.
 import { getCustomerOpenAiTool, runGetCustomer } from '@/lib/agent/pro-customers';
+import { getCalendarOpenAiTool, runGetCalendar } from '@/lib/agent/pro-appointments';
+import { bookingPersonName, bookingProfileNames } from '@/lib/booking/timeOffClash';
 import type { CrmDb } from '@/lib/crm/crm-scope';
 import { activeTrades, searchCatalog, tradesOwnerFor } from '@/lib/protrades/server';
 
@@ -22,6 +24,7 @@ export const PRO_TOOL_NAMES = [
   'get_projects',
   'get_maintenance_on',
   'get_day_schedule',
+  'get_calendar',
   'get_trip_costs',
   'get_tax_summary',
   'get_plant_in_database',
@@ -109,6 +112,7 @@ export function proOpenAiTools(): OpenAiTool[] {
         parameters: { type: 'object', additionalProperties: false, required: ['day'], properties: { day: dayParam } },
       },
     },
+    getCalendarOpenAiTool(),
     {
       type: 'function',
       function: {
@@ -232,6 +236,15 @@ const TOOL_PAGE: Partial<Record<ProToolName, { href: string; label: Record<PageL
     noun: { en: 'projects', es: 'proyectos', pt: 'seus projetos' },
   },
   get_day_schedule: {
+    href: '/crm/calendar',
+    label: { en: 'Calendar', es: 'Calendario', pt: 'Calendário' },
+    line: {
+      en: 'You can see your schedule here.',
+      es: 'Puedes ver tu agenda aquí.',
+      pt: 'Você pode ver sua agenda aqui.',
+    },
+  },
+  get_calendar: {
     href: '/crm/calendar',
     label: { en: 'Calendar', es: 'Calendario', pt: 'Calendário' },
     line: {
@@ -456,7 +469,7 @@ function editDistance(a: string, b: string): number {
 }
 
 /** Two words that are the same name heard a little wrong (Pena/Penna, Jon/John, Smyth/Smith). */
-function sameSound(said: string, real: string): boolean {
+export function sameSound(said: string, real: string): boolean {
   const a = nameSound(said);
   const b = nameSound(real);
   if (!a || !b) return false;
@@ -509,7 +522,7 @@ export async function customerNameHints(db: Db, ownerId: string): Promise<string
   return [...names];
 }
 
-async function customerNames(db: Db, ownerId: string, ids: string[]): Promise<Map<string, string>> {
+export async function customerNames(db: Db, ownerId: string, ids: string[]): Promise<Map<string, string>> {
   const unique = [...new Set(ids.filter(Boolean))];
   if (unique.length === 0) return new Map();
   const { data } = await db
@@ -674,6 +687,7 @@ export async function runProTool(name: ProToolName, args: Record<string, unknown
   try {
     if (name === 'get_plant_in_database') return await findPlantInDatabase(args, ownerId, db);
     if (name === 'get_customer') return await runGetCustomer(args, context);
+    if (name === 'get_calendar') return await runGetCalendar(args, context);
 
     if (name === 'get_trip_costs') {
       const isDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -1004,16 +1018,18 @@ export async function runProTool(name: ProToolName, args: Record<string, unknown
       businessIds.length
         ? db
             .from('pro_estimate_bookings')
-            .select('id, guest_first_name, guest_last_name, service_name, slot_start_at, visit_city')
+            .select('id, customer_user_id, guest_first_name, guest_last_name, service_name, slot_start_at, visit_city')
             .in('business_id', businessIds)
             .eq('status', 'confirmed')
             .gte('slot_start_at', from)
             .lt('slot_start_at', to)
             .order('slot_start_at')
-        : Promise.resolve({ data: [] as { id: string; guest_first_name: string | null; guest_last_name: string | null; service_name: string | null; slot_start_at: string; visit_city: string | null }[] }),
+        : Promise.resolve({ data: [] as { id: string; customer_user_id: string | null; guest_first_name: string | null; guest_last_name: string | null; service_name: string | null; slot_start_at: string; visit_city: string | null }[] }),
     ]);
     const dayTasks = (tasks.data ?? []).filter((row) => localDate(row.start_at, context.timeZone) === day);
     const dayBookings = (bookings.data ?? []).filter((row) => localDate(row.slot_start_at, context.timeZone) === day);
+    // Signed-in customers who booked have their name on their profile, not on the booking.
+    const bookedBy = await bookingProfileNames(db, dayBookings);
     const names = await customerNames(db, ownerId, [
       ...due.map((plan) => plan.customer_id),
       ...visits.map((row) => row.customer_id),
@@ -1037,7 +1053,7 @@ export async function runProTool(name: ProToolName, args: Record<string, unknown
         })),
         visitRequests: dayBookings.map((row) => ({
           time: localTime(row.slot_start_at, context.timeZone),
-          with: [row.guest_first_name, row.guest_last_name].filter(Boolean).join(' ') || null,
+          with: bookingPersonName(row, bookedBy),
           service: row.service_name,
           city: row.visit_city,
         })),

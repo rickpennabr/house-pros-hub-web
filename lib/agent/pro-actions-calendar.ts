@@ -60,7 +60,7 @@ const WEEKDAY_INDEX: Record<string, number> = {
   segunda: 0, terca: 1, quarta: 2, quinta: 3, sexta: 4,
 };
 
-function weekdayOf(dateKey: string): number {
+export function weekdayOf(dateKey: string): number {
   return (new Date(`${dateKey}T12:00:00Z`).getUTCDay() + 6) % 7; // 0 = Monday
 }
 
@@ -102,8 +102,16 @@ export type TimeOffPlan =
     }
   | { ok: false; error: string };
 
-/** The days the pro named (from_day, to_day, week), or the one question ProBot must ask. */
-export function planDays(args: Record<string, unknown>, today: string): { ok: true; days: string[] } | { ok: false; error: string } {
+/**
+ * The days the pro named (from_day, to_day, week), or the one question ProBot must ask. Reading the
+ * calendar (get_calendar) may look at past days and fewer of them at once.
+ */
+export function planDays(
+  args: Record<string, unknown>,
+  today: string,
+  options: { allowPast?: boolean; maxDays?: number } = {}
+): { ok: true; days: string[] } | { ok: false; error: string } {
+  const maxDays = options.maxDays ?? MAX_BLOCK_DAYS;
   const said = (value: unknown) => (typeof value === 'string' ? value.trim().slice(0, 40) : '');
   const week = args.week === 'this' || args.week === 'next' ? args.week : null;
   const fromSaid = said(args.from_day);
@@ -130,12 +138,17 @@ export function planDays(args: Record<string, unknown>, today: string): { ok: tr
       : dayFor(toSaid, week, today);
   if (!to) return { ok: false, error: `Ask which day is the last one; "${toSaid}" is not a day I can read.` };
   if (to < from) return { ok: false, error: 'The last day comes before the first one. Ask which days they meant.' };
-  if (from < today) return { ok: false, error: 'That day already passed. Ask which day they meant.' };
+  if (from < today && !options.allowPast) return { ok: false, error: 'That day already passed. Ask which day they meant.' };
 
   const days: string[] = [];
   for (let key = from; key <= to; key = addDaysToDateKey(key, 1)) {
     days.push(key);
-    if (days.length > MAX_BLOCK_DAYS) return { ok: false, error: `That is more than ${MAX_BLOCK_DAYS} days. Ask them to do a month or less at a time.` };
+    if (days.length > maxDays) {
+      return {
+        ok: false,
+        error: maxDays === MAX_BLOCK_DAYS ? `That is more than ${maxDays} days. Ask them to do a month or less at a time.` : `That is more than ${maxDays} days. Look at ${maxDays} days or fewer at a time.`,
+      };
+    }
   }
   return { ok: true, days };
 }

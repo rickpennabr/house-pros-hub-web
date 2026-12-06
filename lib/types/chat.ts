@@ -132,6 +132,7 @@ export const PRO_ACTION_KINDS = [
   'block_time',
   'unblock_time',
   'edit_customer',
+  'change_appointment',
 ] as const;
 
 export type ChatProActionKind = (typeof PRO_ACTION_KINDS)[number];
@@ -143,8 +144,8 @@ export interface ChatProAction {
   lines: string[];
   /** Always a /api/crm/ path, called with the pro's own session. */
   url: string;
-  /** Default POST; PUT for an update (a project's status or dates). */
-  method?: 'POST' | 'PUT';
+  /** Default POST; PUT or PATCH for an update (a project, an appointment), DELETE to remove (sends no body). */
+  method?: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body: Record<string, unknown>;
   /** Hub page to open after it is done (no locale). "{id}" becomes the id the API returned. */
   openUrl?: string;

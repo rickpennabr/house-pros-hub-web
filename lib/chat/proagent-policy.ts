@@ -192,6 +192,18 @@ function asCustomerCard(value: unknown): ChatCustomerCard | null {
   };
 }
 
+/**
+ * PUT on any card (an update). PATCH and DELETE only on an appointment card, on that one booking or
+ * calendar event: a stored card cannot turn into some other change.
+ */
+function asMethod(kind: ChatProAction['kind'], url: string, method: unknown): { method: NonNullable<ChatProAction['method']> } | null {
+  if (method === 'PUT') return { method };
+  if (kind !== 'change_appointment') return null;
+  if (method === 'PATCH' && /^\/api\/crm\/(bookings|tasks)\/[\w-]+$/.test(url)) return { method };
+  if (method === 'DELETE' && /^\/api\/crm\/tasks\/[\w-]+$/.test(url)) return { method };
+  return null;
+}
+
 /** A card's Undo, kept only when it calls the pro's own CRM API. */
 function asUndo(value: unknown): { undo: NonNullable<ChatProAction['undo']> } | null {
   if (!value || typeof value !== 'object') return null;
@@ -291,7 +303,7 @@ export function parseAgentPayload(value: unknown): ProAgentPayload | null {
         title: typeof action.title === 'string' ? action.title : '',
         lines: Array.isArray(action.lines) ? action.lines.filter((line): line is string => typeof line === 'string').slice(0, 5) : [],
         url: action.url,
-        ...(action.method === 'PUT' ? { method: 'PUT' as const } : {}),
+        ...(asMethod(kind, action.url, action.method) ?? {}),
         body: action.body && typeof action.body === 'object' && !Array.isArray(action.body) ? (action.body as Record<string, unknown>) : {},
         ...(typeof action.openUrl === 'string' && action.openUrl.startsWith('/') ? { openUrl: action.openUrl } : {}),
         ...(action.done === true ? { done: true } : {}),

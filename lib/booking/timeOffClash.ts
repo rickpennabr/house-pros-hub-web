@@ -68,22 +68,35 @@ async function upcomingBookings(
   return { rows: (data ?? []) as BookingRow[], zones };
 }
 
-async function named(service: ServiceClient, rows: BookingRow[], zones: Map<string, string>): Promise<ClashingBooking[]> {
+type NamedRow = Pick<BookingRow, 'customer_user_id' | 'guest_first_name' | 'guest_last_name'>;
+
+/** Names of signed-in customers who booked (their profile), by user id. */
+export async function bookingProfileNames(service: ServiceClient, rows: NamedRow[]): Promise<Map<string, string>> {
   const userIds = [...new Set(rows.map((row) => row.customer_user_id).filter((id): id is string => !!id))];
   const names = new Map<string, string>();
-  if (userIds.length > 0) {
-    const { data: profiles } = await service.from('profiles').select('id, first_name, last_name').in('id', userIds);
-    for (const profile of profiles ?? []) {
-      const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ').trim();
-      if (name) names.set(profile.id, name);
-    }
+  if (userIds.length === 0) return names;
+  const { data: profiles } = await service.from('profiles').select('id, first_name, last_name').in('id', userIds);
+  for (const profile of profiles ?? []) {
+    const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ').trim();
+    if (name) names.set(profile.id, name);
   }
+  return names;
+}
+
+/** Who booked: the guest's name, else the signed-in customer's profile name, else null. */
+export function bookingPersonName(row: NamedRow, profileNames: Map<string, string>): string | null {
+  return (
+    [row.guest_first_name, row.guest_last_name].filter(Boolean).join(' ').trim() ||
+    (row.customer_user_id ? profileNames.get(row.customer_user_id) : undefined) ||
+    null
+  );
+}
+
+async function named(service: ServiceClient, rows: BookingRow[], zones: Map<string, string>): Promise<ClashingBooking[]> {
+  const names = await bookingProfileNames(service, rows);
   return rows.map((row) => ({
     id: row.id,
-    name:
-      [row.guest_first_name, row.guest_last_name].filter(Boolean).join(' ').trim() ||
-      (row.customer_user_id ? names.get(row.customer_user_id) : undefined) ||
-      'Customer',
+    name: bookingPersonName(row, names) ?? 'Customer',
     serviceName: row.service_name,
     startAt: row.slot_start_at,
     endAt: row.slot_end_at,
