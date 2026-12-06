@@ -26,6 +26,7 @@ const DONE_TEXT: Record<ChatProAction['kind'], string> = {
   unblock_time: 'Time off removed',
   edit_customer: 'Customer updated',
   change_appointment: 'Calendar updated',
+  answer_job_request: 'Job request answered',
 };
 
 /**

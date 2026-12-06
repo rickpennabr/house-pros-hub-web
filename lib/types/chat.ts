@@ -133,6 +133,7 @@ export const PRO_ACTION_KINDS = [
   'unblock_time',
   'edit_customer',
   'change_appointment',
+  'answer_job_request',
 ] as const;
 
 export type ChatProActionKind = (typeof PRO_ACTION_KINDS)[number];

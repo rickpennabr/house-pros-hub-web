@@ -73,6 +73,7 @@ const TOOL_STATUS: Record<string, string> = {
   get_maintenance_on: 'reading_schedule',
   get_day_schedule: 'reading_schedule',
   get_calendar: 'reading_schedule',
+  get_job_requests: 'reading_books',
   get_tax_summary: 'reading_books',
   get_trip_costs: 'reading_books',
 }

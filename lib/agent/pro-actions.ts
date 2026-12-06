@@ -15,6 +15,7 @@ import { isOfficeAction, officeActionOpenAiTools, prepareOfficeAction } from '@/
 import { blockTimeOpenAiTool, prepareBlockTime, prepareUnblockTime, unblockTimeOpenAiTool } from '@/lib/agent/pro-actions-calendar';
 import { editCustomerOpenAiTool, prepareEditCustomer } from '@/lib/agent/pro-customers';
 import { changeAppointmentOpenAiTool, prepareChangeAppointment } from '@/lib/agent/pro-appointments';
+import { answerJobRequestOpenAiTool, prepareAnswerJobRequest } from '@/lib/agent/pro-leads';
 
 /** Every action, these and the office ones (pro-actions-office.ts): one list, shared with the card. */
 export const PRO_ACTION_NAMES = PRO_ACTION_KINDS;
@@ -157,6 +158,7 @@ export function proActionOpenAiTools(): OpenAiTool[] {
     unblockTimeOpenAiTool(),
     editCustomerOpenAiTool(),
     changeAppointmentOpenAiTool(),
+    answerJobRequestOpenAiTool(),
     ...officeActionOpenAiTools(),
   ];
 }
@@ -307,6 +309,7 @@ export async function prepareProAction(
   if (name === 'unblock_time') return prepareUnblockTime(args, context);
   if (name === 'edit_customer') return prepareEditCustomer(args, context);
   if (name === 'change_appointment') return prepareChangeAppointment(args, context);
+  if (name === 'answer_job_request') return prepareAnswerJobRequest(args, context);
   const db = createServiceRoleClient();
   const today = todayIn(context.timeZone);
 

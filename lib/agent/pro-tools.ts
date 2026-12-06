@@ -6,6 +6,7 @@ import type { ChatCustomerCard } from '@/lib/types/chat';
 // pro-customers uses customersNamed, todayIn and usd from here; both sides only call each other at run time.
 import { getCustomerOpenAiTool, runGetCustomer } from '@/lib/agent/pro-customers';
 import { getCalendarOpenAiTool, runGetCalendar } from '@/lib/agent/pro-appointments';
+import { getJobRequestsOpenAiTool, runGetJobRequests } from '@/lib/agent/pro-leads';
 import { bookingPersonName, bookingProfileNames } from '@/lib/booking/timeOffClash';
 import type { CrmDb } from '@/lib/crm/crm-scope';
 import { activeTrades, searchCatalog, tradesOwnerFor } from '@/lib/protrades/server';
@@ -25,6 +26,7 @@ export const PRO_TOOL_NAMES = [
   'get_maintenance_on',
   'get_day_schedule',
   'get_calendar',
+  'get_job_requests',
   'get_trip_costs',
   'get_tax_summary',
   'get_plant_in_database',
@@ -113,6 +115,7 @@ export function proOpenAiTools(): OpenAiTool[] {
       },
     },
     getCalendarOpenAiTool(),
+    getJobRequestsOpenAiTool(),
     {
       type: 'function',
       function: {
@@ -251,6 +254,15 @@ const TOOL_PAGE: Partial<Record<ProToolName, { href: string; label: Record<PageL
       en: 'You can see your schedule here.',
       es: 'Puedes ver tu agenda aquí.',
       pt: 'Você pode ver sua agenda aqui.',
+    },
+  },
+  get_job_requests: {
+    href: '/crm/customers',
+    label: { en: 'Contacts', es: 'Contactos', pt: 'Contatos' },
+    line: {
+      en: 'Job requests waiting for you are also in Contacts.',
+      es: 'Las solicitudes de trabajo pendientes también están en Contactos.',
+      pt: 'Os pedidos de trabalho pendentes também estão em Contatos.',
     },
   },
   get_maintenance_on: {
@@ -688,6 +700,7 @@ export async function runProTool(name: ProToolName, args: Record<string, unknown
     if (name === 'get_plant_in_database') return await findPlantInDatabase(args, ownerId, db);
     if (name === 'get_customer') return await runGetCustomer(args, context);
     if (name === 'get_calendar') return await runGetCalendar(args, context);
+    if (name === 'get_job_requests') return await runGetJobRequests(args, context);
 
     if (name === 'get_trip_costs') {
       const isDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
