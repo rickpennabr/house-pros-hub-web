@@ -27,6 +27,8 @@ const DONE_TEXT: Record<ChatProAction['kind'], string> = {
   edit_customer: 'Customer updated',
   change_appointment: 'Calendar updated',
   answer_job_request: 'Job request answered',
+  edit_document: 'Changes saved',
+  mark_estimate: 'Estimate updated',
 };
 
 /**

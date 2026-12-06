@@ -15,6 +15,8 @@ import { TRIP_PURPOSES } from '@/lib/crm/mileage-cost';
 import type { OpenAiTool } from '@/lib/agent/tools';
 import { customersNamed, resolveDay, todayIn, usd } from '@/lib/agent/pro-tools';
 import { dictatedInvoice } from '@/lib/agent/pro-actions';
+import { dictatedLineItemsParam, withSavedPrices } from '@/lib/agent/pro-prices';
+import { estimateLines } from '@/lib/agent/pro-documents';
 import type { ChatProAction } from '@/lib/types/chat';
 
 export const OFFICE_ACTION_NAMES = [
@@ -54,23 +56,6 @@ const PURPOSE_LABEL: Record<(typeof TRIP_PURPOSES)[number], string> = {
 const customerParam = { type: 'string', description: 'Part of a customer name they just said.' };
 const projectParam = { type: 'string', description: 'Part of the project name, if they said one.' };
 const dayParam = (fallback: string) => ({ type: 'string', description: `The day as they said it ("today", "yesterday", "friday", "the 26th"). ${fallback}` });
-const lineItems = {
-  type: 'array',
-  description: 'One line per service or product.',
-  items: {
-    type: 'object',
-    additionalProperties: false,
-    required: ['service', 'quantity', 'rate'],
-    properties: {
-      service: { type: 'string', description: 'Short service name, e.g. "Pavers installation".' },
-      description: { type: 'string', description: 'Details, e.g. "Backyard".' },
-      quantity: { type: 'number', description: 'How many units. Use 1 for a flat price.' },
-      unit: { type: 'string', description: 'The unit as said: "sq ft", "linear ft", "hour", "each". Leave out for a flat price.' },
-      rate: { type: 'number', description: 'Dollars per unit. For a flat price, the whole price.' },
-    },
-  },
-};
-
 export function officeActionOpenAiTools(): OpenAiTool[] {
   const tool = (name: string, description: string, parameters: Record<string, unknown>): OpenAiTool => ({
     type: 'function',
@@ -97,12 +82,12 @@ export function officeActionOpenAiTools(): OpenAiTool[] {
     ),
     tool(
       'draft_estimate',
-      'Prepare a new estimate (a quote) for one of the pro\x27s own customers from what they said, e.g. "estimate for John Smith, 400 square feet of pavers at 12 dollars, 30% deposit". Use only the numbers they said; ask for a missing quantity or rate. Saved as a draft (not sent) when the pro taps Confirm. Not for a homeowner asking for an estimate.',
+      'Prepare a new estimate (a quote) for one of the pro\x27s own customers from what they said, e.g. "estimate for John Smith, 400 square feet of pavers at 12 dollars, 30% deposit". Use only the numbers they said, or their saved price when they say their usual price; ask for a missing quantity or rate. Saved as a draft (not sent) when the pro taps Confirm. Not for a homeowner asking for an estimate.',
       {
         required: ['customer', 'items'],
         properties: {
           customer: customerParam,
-          items: lineItems,
+          items: dictatedLineItemsParam(),
           area: { type: 'string', description: 'Area of the property, e.g. "Backyard", "Pavers", "Kitchen".' },
           deposit_percent: { type: 'number', description: 'Deposit as a percent of the total (30 for "30% deposit").' },
           deposit_amount: { type: 'number', description: 'Deposit in dollars, only if they said an amount instead of a percent.' },
@@ -391,7 +376,9 @@ export async function prepareOfficeAction(name: OfficeActionName, args: Record<s
     if (!(await contactCanBeInvoiced(db, contact.id).catch(() => true))) {
       return { error: `${contactDisplayName(contact)} has no role that can get an estimate. Nothing was prepared.` };
     }
-    const draft = dictatedInvoice(args);
+    const priced = await withSavedPrices(db, owner, args.items);
+    if ('error' in priced) return { error: priced.error };
+    const draft = dictatedInvoice({ ...args, items: priced.items });
     if ('error' in draft) return { error: draft.error };
     const who = contactDisplayName(contact);
     const area = text(args.area, 80);
@@ -406,7 +393,8 @@ export async function prepareOfficeAction(name: OfficeActionName, args: Record<s
         url: '/api/crm/estimates',
         body: {
           customerId: contact.id,
-          lineItems: draft.lineItems,
+          // The estimate API takes no empty text on a line (a line with no details or unit).
+          lineItems: estimateLines(draft.lineItems),
           status: 'draft',
           depositCents: draft.depositCents,
           jobArea: area || null,

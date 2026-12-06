@@ -16,6 +16,8 @@ import { blockTimeOpenAiTool, prepareBlockTime, prepareUnblockTime, unblockTimeO
 import { editCustomerOpenAiTool, prepareEditCustomer } from '@/lib/agent/pro-customers';
 import { changeAppointmentOpenAiTool, prepareChangeAppointment } from '@/lib/agent/pro-appointments';
 import { answerJobRequestOpenAiTool, prepareAnswerJobRequest } from '@/lib/agent/pro-leads';
+import { editDocumentOpenAiTool, markEstimateOpenAiTool, prepareEditDocument, prepareMarkEstimate } from '@/lib/agent/pro-documents';
+import { dictatedLineItemsParam, withSavedPrices } from '@/lib/agent/pro-prices';
 
 /** Every action, these and the office ones (pro-actions-office.ts): one list, shared with the card. */
 export const PRO_ACTION_NAMES = PRO_ACTION_KINDS;
@@ -124,29 +126,14 @@ export function proActionOpenAiTools(): OpenAiTool[] {
       function: {
         name: 'create_invoice',
         description:
-          'Prepare a new invoice for one of the pro\x27s customers from what they said or dictated in a voice note, e.g. "invoice Andrew Jobs, pavers installation in the backyard, 300 square feet at 9.50, 50% deposit required". Use only the numbers they said; ask for a missing quantity or rate. Saved as a draft (not sent) when the pro taps Confirm.',
+          'Prepare a new invoice for one of the pro\x27s customers from what they said or dictated in a voice note, e.g. "invoice Andrew Jobs, pavers installation in the backyard, 300 square feet at 9.50, 50% deposit required". Use only the numbers they said, or their saved price when they say their usual price; ask for a missing quantity or rate. Saved as a draft (not sent) when the pro taps Confirm.',
         parameters: {
           type: 'object',
           additionalProperties: false,
           required: ['customer', 'items'],
           properties: {
             customer: invoiceParams.customer,
-            items: {
-              type: 'array',
-              description: 'One line per service or product.',
-              items: {
-                type: 'object',
-                additionalProperties: false,
-                required: ['service', 'quantity', 'rate'],
-                properties: {
-                  service: { type: 'string', description: 'Short service name, e.g. "Pavers installation".' },
-                  description: { type: 'string', description: 'Details, e.g. "Backyard".' },
-                  quantity: { type: 'number', description: 'How many units, e.g. 300. Use 1 for a flat price.' },
-                  unit: { type: 'string', description: 'The unit as said: "sq ft", "linear ft", "hour", "each". Leave out for a flat price.' },
-                  rate: { type: 'number', description: 'Dollars per unit, e.g. 9.5. For a flat price, the whole price.' },
-                },
-              },
-            },
+            items: dictatedLineItemsParam(),
             deposit_percent: { type: 'number', description: 'Deposit required, as a percent of the total (50 for "50% deposit").' },
             deposit_amount: { type: 'number', description: 'Deposit required in dollars, only if they said an amount instead of a percent.' },
             note: { type: 'string', description: 'Anything else they asked to put on the invoice.' },
@@ -159,6 +146,8 @@ export function proActionOpenAiTools(): OpenAiTool[] {
     editCustomerOpenAiTool(),
     changeAppointmentOpenAiTool(),
     answerJobRequestOpenAiTool(),
+    editDocumentOpenAiTool(),
+    markEstimateOpenAiTool(),
     ...officeActionOpenAiTools(),
   ];
 }
@@ -310,6 +299,8 @@ export async function prepareProAction(
   if (name === 'edit_customer') return prepareEditCustomer(args, context);
   if (name === 'change_appointment') return prepareChangeAppointment(args, context);
   if (name === 'answer_job_request') return prepareAnswerJobRequest(args, context);
+  if (name === 'edit_document') return prepareEditDocument(args, context);
+  if (name === 'mark_estimate') return prepareMarkEstimate(args, context);
   const db = createServiceRoleClient();
   const today = todayIn(context.timeZone);
 
@@ -323,7 +314,9 @@ export async function prepareProAction(
     if (!(await contactCanBeInvoiced(db, contact.id).catch(() => true))) {
       return { error: `${contactDisplayName(contact)} has no role that can be invoiced. Nothing was prepared.` };
     }
-    const draft = dictatedInvoice(args);
+    const priced = await withSavedPrices(db, context.userId, args.items);
+    if ('error' in priced) return { error: priced.error };
+    const draft = dictatedInvoice({ ...args, items: priced.items });
     if ('error' in draft) return { error: draft.error };
     const who = contactDisplayName(contact);
     const depositText = draft.depositCents
