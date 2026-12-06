@@ -9,6 +9,7 @@ import { getCalendarOpenAiTool, runGetCalendar } from '@/lib/agent/pro-appointme
 import { getJobRequestsOpenAiTool, runGetJobRequests } from '@/lib/agent/pro-leads';
 import { getDocumentOpenAiTool, runGetDocument } from '@/lib/agent/pro-documents';
 import { getSavedPricesOpenAiTool, runGetSavedPrices } from '@/lib/agent/pro-prices';
+import { getExpensesOpenAiTool, getJobProfitOpenAiTool, getMoneyOpenAiTool, runGetExpenses, runGetJobProfit, runGetMoney } from '@/lib/agent/pro-money';
 import { bookingPersonName, bookingProfileNames } from '@/lib/booking/timeOffClash';
 import type { CrmDb } from '@/lib/crm/crm-scope';
 import { activeTrades, searchCatalog, tradesOwnerFor } from '@/lib/protrades/server';
@@ -31,6 +32,9 @@ export const PRO_TOOL_NAMES = [
   'get_job_requests',
   'get_document',
   'get_saved_prices',
+  'get_money',
+  'get_job_profit',
+  'get_expenses',
   'get_trip_costs',
   'get_tax_summary',
   'get_plant_in_database',
@@ -122,6 +126,9 @@ export function proOpenAiTools(): OpenAiTool[] {
     getJobRequestsOpenAiTool(),
     getDocumentOpenAiTool(),
     getSavedPricesOpenAiTool(),
+    getMoneyOpenAiTool(),
+    getJobProfitOpenAiTool(),
+    getExpensesOpenAiTool(),
     {
       type: 'function',
       function: {
@@ -144,7 +151,7 @@ export function proOpenAiTools(): OpenAiTool[] {
       function: {
         name: 'get_tax_summary',
         description:
-          'The pro\'s books for one tax year, Schedule C style: income received, expenses by Schedule C line (meals at 50%), mileage standard vs actual (the larger is used), net profit, self-employment tax estimate and the quarterly estimate, 1099s to send, missing W-9s, missing receipts. Use for "how much did I make", "my profit this year", "my expenses", "prepare my taxes", "do I owe taxes", "1099s".',
+          'The pro\'s books for one tax year, Schedule C style: income received, expenses by Schedule C line (meals at 50%), mileage standard vs actual (the larger is used), net profit, self-employment tax estimate and the quarterly estimate, 1099s to send, missing W-9s, missing receipts. Use for taxes: "prepare my taxes", "do I owe taxes", "my deductions", "Schedule C", "1099s". For income or profit of a month, quarter or year, use get_money; for a list of expenses, get_expenses.',
         parameters: {
           type: 'object',
           additionalProperties: false,
@@ -269,6 +276,33 @@ const TOOL_PAGE: Partial<Record<ProToolName, { href: string; label: Record<PageL
       en: 'Job requests waiting for you are also in Contacts.',
       es: 'Las solicitudes de trabajo pendientes también están en Contactos.',
       pt: 'Os pedidos de trabalho pendentes também estão em Contatos.',
+    },
+  },
+  get_money: {
+    href: '/crm/reports?tab=pl',
+    label: { en: 'Profit and loss', es: 'Pérdidas y ganancias', pt: 'Lucros e perdas' },
+    line: {
+      en: 'Your full profit and loss is here.',
+      es: 'Tu estado de pérdidas y ganancias completo está aquí.',
+      pt: 'Seu relatório de lucros e perdas completo está aqui.',
+    },
+  },
+  get_job_profit: {
+    href: '/crm/projects',
+    label: { en: 'Projects', es: 'Proyectos', pt: 'Projetos' },
+    line: {
+      en: 'Each project shows its money on its page.',
+      es: 'Cada proyecto muestra su dinero en su página.',
+      pt: 'Cada projeto mostra o dinheiro na página dele.',
+    },
+  },
+  get_expenses: {
+    href: '/crm/expenses',
+    label: { en: 'Expenses', es: 'Gastos', pt: 'Despesas' },
+    line: {
+      en: 'All your expenses are here.',
+      es: 'Todos tus gastos están aquí.',
+      pt: 'Todas as suas despesas estão aqui.',
     },
   },
   get_saved_prices: {
@@ -718,6 +752,9 @@ export async function runProTool(name: ProToolName, args: Record<string, unknown
     if (name === 'get_job_requests') return await runGetJobRequests(args, context);
     if (name === 'get_document') return await runGetDocument(args, context);
     if (name === 'get_saved_prices') return await runGetSavedPrices(args, context);
+    if (name === 'get_money') return await runGetMoney(args, context);
+    if (name === 'get_job_profit') return await runGetJobProfit(args, context);
+    if (name === 'get_expenses') return await runGetExpenses(args, context);
 
     if (name === 'get_trip_costs') {
       const isDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);

@@ -17,6 +17,8 @@ const TEXT: Record<string, Record<Lang, string>> = {
   places: { en: 'What is going on at my places?', es: '¿Qué pasa en mis propiedades?', pt: 'O que está acontecendo nos meus imóveis?' },
   placeDocs: { en: 'Any invoices or documents on my place?', es: '¿Hay facturas o documentos en mi propiedad?', pt: 'Tem faturas ou documentos no meu imóvel?' },
   findPro: { en: 'Find a pro near me', es: 'Busca un pro cerca de mí', pt: 'Encontre um profissional perto de mim' },
+  madeMonth: { en: 'How much did I make this month?', es: '¿Cuánto gané este mes?', pt: 'Quanto ganhei este mês?' },
+  spending: { en: 'What did I spend this month?', es: '¿Cuánto gasté este mes?', pt: 'Quanto gastei este mês?' },
 };
 
 const AFTER_TOOL: Record<string, string[]> = {
@@ -28,6 +30,9 @@ const AFTER_TOOL: Record<string, string[]> = {
   get_maintenance_on: ['today', 'tomorrow'],
   get_tax_summary: ['owes', 'projects'],
   get_trip_costs: ['today', 'owes'],
+  get_money: ['owes', 'spending'],
+  get_job_profit: ['projects', 'owes'],
+  get_expenses: ['madeMonth', 'owes'],
   search_pros: ['morePros', 'estimate'],
   list_categories: ['findPro', 'estimate'],
   get_pro: ['estimate', 'morePros'],
@@ -49,5 +54,7 @@ export function nextSteps(toolNames: string[], locale: string | undefined): stri
   if (toolNames.includes('get_open_invoices')) asked.add('owes');
   if (toolNames.includes('get_estimates_waiting')) asked.add('estimates');
   if (toolNames.includes('get_projects')) asked.add('projects');
+  if (toolNames.includes('get_money')) asked.add('madeMonth');
+  if (toolNames.includes('get_expenses')) asked.add('spending');
   return keys.filter((key) => !asked.has(key)).slice(0, 3).map((key) => TEXT[key][lang]);
 }
