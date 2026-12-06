@@ -27,10 +27,13 @@ import {
   minutesSinceMidnight,
   slotsForDateKey,
   weekdayLabel,
+  zonedLocalToUtc,
   type SlotMinutes,
   type WeekSchedule,
 } from '@/lib/booking/businessHours';
 import { canChangeAppointment, CHANGE_LEAD_MS } from '@/lib/booking/appointmentPolicy';
+import { TIME_OFF_CLASH_CODE, type ClashingBooking } from '@/lib/booking/timeOffClash';
+import { TimeOffClashNotice } from '@/components/crm/TimeOffClashNotice';
 
 type View = 'month' | 'week' | 'day' | 'agenda';
 
@@ -186,6 +189,9 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
   const [moveDateKey, setMoveDateKey] = useState<string | null>(null);
   const [selectedBlock, setSelectedBlock] = useState<Block | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
+  /** Time off waiting on the pro because customers are booked inside it. */
+  const [clash, setClash] = useState<{ body: Record<string, unknown>; bookings: ClashingBooking[] } | null>(null);
+  const [clashSaving, setClashSaving] = useState(false);
 
   useEffect(() => {
     if (searchParams.get('new') === 'task') setShowAddTask(true);
@@ -394,14 +400,11 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
         new Date(block.end_at).getTime() >= end.getTime()
     );
     setError(null);
-    const res = covering
-      ? await fetch(`/api/crm/availability/${covering.id}`, { method: 'DELETE', credentials: 'include' })
-      : await fetch('/api/crm/availability', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'unavailable', startAt: start.toISOString(), endAt: end.toISOString() }),
-        });
+    if (!covering) {
+      await saveTimeBlock({ type: 'unavailable', startAt: start.toISOString(), endAt: end.toISOString() });
+      return;
+    }
+    const res = await fetch(`/api/crm/availability/${covering.id}`, { method: 'DELETE', credentials: 'include' });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       setError(data.error || t('saveFailed'));
@@ -410,27 +413,50 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
     await loadCalendar();
   };
 
-  const saveBlock = async () => {
-    const start = new Date(`${cursor}T${blockStart}:00`);
-    const end = new Date(`${cursor}T${blockEnd}:00`);
-    if (isNaN(start.getTime()) || end <= start) {
-      setError(t('saveFailed'));
-      return;
-    }
+  /**
+   * Save a block. Time off over customers' bookings comes back 409; then the bookings are shown
+   * (clash) and "Block anyway" sends it again with allowOverlap. True when it was saved.
+   */
+  const saveTimeBlock = async (body: Record<string, unknown>): Promise<boolean> => {
+    setError(null);
     const res = await fetch('/api/crm/availability', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: blockType, startAt: start.toISOString(), endAt: end.toISOString(), note: blockNote.trim() || null }),
+      body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 409 && data.code === TIME_OFF_CLASH_CODE) {
+      setClash({ body, bookings: Array.isArray(data.bookings) ? data.bookings : [] });
+      return false;
+    }
     if (!res.ok) {
       setError(data.error || t('saveFailed'));
+      return false;
+    }
+    await loadCalendar();
+    return true;
+  };
+
+  const blockAnyway = async () => {
+    if (!clash) return;
+    setClashSaving(true);
+    const saved = await saveTimeBlock({ ...clash.body, allowOverlap: true }).finally(() => setClashSaving(false));
+    if (saved) setClash(null);
+  };
+
+  const saveBlock = async () => {
+    // The times are the business's own clock, wherever this browser is.
+    const start = zonedLocalToUtc(cursor, blockStart, timezone);
+    const end = zonedLocalToUtc(cursor, blockEnd, timezone);
+    if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) {
+      setError(t('saveFailed'));
       return;
     }
+    // The form closes either way; when customers are booked inside, the clash window takes over.
     setShowAddBlock(false);
-    setBlockNote('');
-    await loadCalendar();
+    const saved = await saveTimeBlock({ type: blockType, startAt: start.toISOString(), endAt: end.toISOString(), note: blockNote.trim() || null });
+    if (saved) setBlockNote('');
   };
 
   const copyLink = async () => {
@@ -767,7 +793,12 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
                     {savingHours ? t('saving') : t('saveHours')}
                   </Button>
                 </div>
-                <RecurringBusyTimes blocks={recurringBlocks} loaded={recurringLoaded} onChanged={() => void reloadRecurring()} />
+                <RecurringBusyTimes
+                  blocks={recurringBlocks}
+                  loaded={recurringLoaded}
+                  schedule={schedule}
+                  onChanged={() => void reloadRecurring()}
+                />
                 </div>
                 </Accordion>
               </>
@@ -962,6 +993,19 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
             {t('saveBlock')}
           </Button>
         </div>
+      </Modal>
+
+      <Modal isOpen={!!clash} onClose={() => setClash(null)} title={t('clashTitle')} showHeader showCloseButton>
+        {clash && (
+          <div className="p-4">
+            <TimeOffClashNotice
+              bookings={clash.bookings}
+              busy={clashSaving}
+              onConfirm={() => void blockAnyway()}
+              onCancel={() => setClash(null)}
+            />
+          </div>
+        )}
       </Modal>
 
       <Modal

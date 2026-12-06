@@ -12,6 +12,7 @@ import { contactCanBeInvoiced } from '@/lib/crm/contact-role';
 import type { InvoiceLineItem } from '@/lib/invoices/draft';
 import { PRO_ACTION_KINDS, type ChatProAction } from '@/lib/types/chat';
 import { isOfficeAction, officeActionOpenAiTools, prepareOfficeAction } from '@/lib/agent/pro-actions-office';
+import { blockTimeOpenAiTool, prepareBlockTime, prepareUnblockTime, unblockTimeOpenAiTool } from '@/lib/agent/pro-actions-calendar';
 
 /** Every action, these and the office ones (pro-actions-office.ts): one list, shared with the card. */
 export const PRO_ACTION_NAMES = PRO_ACTION_KINDS;
@@ -150,6 +151,8 @@ export function proActionOpenAiTools(): OpenAiTool[] {
         },
       },
     },
+    blockTimeOpenAiTool(),
+    unblockTimeOpenAiTool(),
     ...officeActionOpenAiTools(),
   ];
 }
@@ -296,6 +299,8 @@ export async function prepareProAction(
   context: { userId: string; timeZone: string; locale?: 'en' | 'es' | 'pt' }
 ): Promise<Prepared> {
   if (isOfficeAction(name)) return prepareOfficeAction(name, args, context);
+  if (name === 'block_time') return prepareBlockTime(args, context);
+  if (name === 'unblock_time') return prepareUnblockTime(args, context);
   const db = createServiceRoleClient();
   const today = todayIn(context.timeZone);
 

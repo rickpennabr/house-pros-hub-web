@@ -7,10 +7,19 @@ import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
-import { DAY_KEYS, formatHm, weekdayLabel } from '@/lib/booking/businessHours';
-import type { RecurringBlock } from '@/lib/booking/recurringBlocks';
+import { DAY_KEYS, formatHm, weekdayLabel, type WeekSchedule } from '@/lib/booking/businessHours';
+import {
+  dayOutsideHours,
+  hoursForDays,
+  isOneWeekBlock,
+  oneWeekEndsOn,
+  type RecurringBlock,
+} from '@/lib/booking/recurringBlocks';
+import { TIME_OFF_CLASH_CODE, type ClashingBooking } from '@/lib/booking/timeOffClash';
+import { TimeOffClashNotice } from '@/components/crm/TimeOffClashNotice';
 
-const EVERY_OPTIONS = [1, 2, 3, 4] as const;
+/** 0 = one week only: the chosen days in the 7 days from the start date, then it stops. */
+const EVERY_OPTIONS = [0, 1, 2, 3, 4] as const;
 
 /**
  * Repeating busy times under the weekly hours: e.g. every Monday and Tuesday 2:30–4:30 PM,
@@ -20,8 +29,11 @@ export function RecurringBusyTimes({
   blocks,
   onChanged,
   loaded = true,
+  schedule,
 }: {
   loaded?: boolean;
+  /** The pro's weekly hours: new busy times start from them and must fit inside them. */
+  schedule?: WeekSchedule | null;
   blocks: RecurringBlock[];
   /** Called after an add or remove so the calendar reloads. */
   onChanged: () => void;
@@ -30,22 +42,67 @@ export function RecurringBusyTimes({
   const locale = useLocale();
   const [adding, setAdding] = useState(false);
   const [days, setDays] = useState<number[]>([]);
-  const [start, setStart] = useState('14:30');
-  const [end, setEnd] = useState('16:30');
+  const [start, setStart] = useState('08:00');
+  const [end, setEnd] = useState('17:00');
+  /** Until the pro types a time, From/To follow the hours of the picked days. */
+  const [timesTouched, setTimesTouched] = useState(false);
   const [every, setEvery] = useState(1);
   const [startsOn, setStartsOn] = useState(() => new Date().toLocaleDateString('en-CA'));
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Customers already booked inside the busy time; shown before it is saved anyway. */
+  const [clash, setClash] = useState<ClashingBooking[] | null>(null);
 
-  const toggleDay = (day: number) =>
-    setDays((current) => (current.includes(day) ? current.filter((value) => value !== day) : [...current, day].sort()));
+  /** Any change to the form: a booking list shown for the old values no longer applies. */
+  const edit = <T,>(set: (value: T) => void) => (value: T) => {
+    setClash(null);
+    set(value);
+  };
 
-  const everyLabel = (n: number) => (n === 1 ? t('repeatWeekly') : n === 2 ? t('repeatBiweekly') : t('repeatEveryN', { n }));
+  const applyHours = (pickedDays: number[]) => {
+    const hours = hoursForDays(schedule, pickedDays);
+    if (!hours) return;
+    setStart(hours.start);
+    setEnd(hours.end);
+  };
 
-  const save = async () => {
+  const toggleDay = (day: number) => {
+    const next = days.includes(day) ? days.filter((value) => value !== day) : [...days, day].sort();
+    setClash(null);
+    setDays(next);
+    if (!timesTouched) applyHours(next);
+  };
+
+  const openForm = () => {
+    setTimesTouched(false);
+    applyHours(days);
+    setError(null);
+    setClash(null);
+    setAdding(true);
+  };
+
+  const everyLabel = (n: number) => (n === 0 ? t('repeatOneWeek') : n === 1 ? t('repeatWeekly') : n === 2 ? t('repeatBiweekly') : t('repeatEveryN', { n }));
+
+  /** allowOverlap: the pro saw the customers booked inside and chose to save anyway. */
+  const save = async (allowOverlap = false) => {
     if (days.length === 0) {
       setError(t('repeatPickDay'));
+      return;
+    }
+    if (end <= start) {
+      setError(t('repeatEndAfterStart'));
+      return;
+    }
+    const outside = dayOutsideHours(schedule, days, start, end);
+    if (outside !== null) {
+      const hours = schedule?.[DAY_KEYS[outside]];
+      const dayName = weekdayLabel(DAY_KEYS[outside], locale);
+      setError(
+        hours?.open
+          ? t('repeatOutsideHours', { day: dayName, from: formatHm(hours.start, locale), to: formatHm(hours.end, locale) })
+          : t('repeatDayClosed', { day: dayName })
+      );
       return;
     }
     setSaving(true);
@@ -55,10 +112,24 @@ export function RecurringBusyTimes({
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ weekdays: days, startTime: start, endTime: end, everyWeeks: every, startsOn, note }),
+        body: JSON.stringify({
+          weekdays: days,
+          startTime: start,
+          endTime: end,
+          everyWeeks: every === 0 ? 1 : every,
+          startsOn,
+          endsOn: every === 0 ? oneWeekEndsOn(startsOn) : null,
+          note,
+          allowOverlap,
+        }),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.status === 409 && data.code === TIME_OFF_CLASH_CODE) {
+        setClash(Array.isArray(data.bookings) ? data.bookings : []);
+        return;
+      }
       if (!res.ok) throw new Error(data.error || t('saveFailed'));
+      setClash(null);
       setAdding(false);
       setDays([]);
       setNote('');
@@ -103,7 +174,11 @@ export function RecurringBusyTimes({
                   {formatHm(block.end_time, locale)}
                 </p>
                 <p className="text-xs text-gray-600">
-                  {everyLabel(block.every_weeks)} · {t('repeatStartsOn')} {block.starts_on}
+                  {isOneWeekBlock(block)
+                    ? t('repeatOneWeekRange', { from: block.starts_on, to: block.ends_on })
+                    : `${everyLabel(block.every_weeks)} · ${t('repeatStartsOn')} ${block.starts_on}${
+                        block.ends_on ? ` · ${t('repeatUntil', { date: block.ends_on })}` : ''
+                      }`}
                   {block.note ? ` · ${block.note}` : ''}
                 </p>
               </div>
@@ -143,13 +218,30 @@ export function RecurringBusyTimes({
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <FormField label={t('repeatFrom')}>
-              <Input type="time" value={start} onChange={(event) => setStart(event.target.value)} />
+              <Input
+                type="time"
+                value={start}
+                onChange={(event) => {
+                  setTimesTouched(true);
+                  edit(setStart)(event.target.value);
+                }}
+              />
             </FormField>
             <FormField label={t('repeatTo')}>
-              <Input type="time" value={end} onChange={(event) => setEnd(event.target.value)} />
+              <Input
+                type="time"
+                value={end}
+                onChange={(event) => {
+                  setTimesTouched(true);
+                  edit(setEnd)(event.target.value);
+                }}
+              />
             </FormField>
             <FormField label={t('repeatEvery')}>
-              <Select value={String(every)} onChange={(event) => setEvery(Number(event.target.value))}>
+              <Select
+                value={String(every)}
+                onChange={(event) => edit(setEvery)(Number(event.target.value))}
+              >
                 {EVERY_OPTIONS.map((n) => (
                   <option key={n} value={n}>
                     {everyLabel(n)}
@@ -158,23 +250,38 @@ export function RecurringBusyTimes({
               </Select>
             </FormField>
             <FormField label={t('repeatStartsOn')}>
-              <Input type="date" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} />
+              <Input type="date" value={startsOn} onChange={(event) => edit(setStartsOn)(event.target.value)} />
             </FormField>
           </div>
+          {every === 0 && startsOn ? (
+            <p className="text-xs text-gray-600">{t('repeatOneWeekHint', { from: startsOn, to: oneWeekEndsOn(startsOn) })}</p>
+          ) : null}
           <FormField label={t('repeatNote')}>
             <Input value={note} onChange={(event) => setNote(event.target.value)} maxLength={200} />
           </FormField>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="primary" disabled={saving} onClick={() => void save()}>
-              {saving ? t('saving') : t('repeatSave')}
-            </Button>
-            <Button type="button" size="sm" variant="secondary" onClick={() => setAdding(false)}>
-              {t('repeatCancel')}
-            </Button>
-          </div>
+          {clash ? (
+            <div className="rounded-lg border-2 border-black p-3">
+              <p className="mb-2 text-sm font-semibold">{t('clashTitle')}</p>
+              <TimeOffClashNotice
+                bookings={clash}
+                busy={saving}
+                onConfirm={() => void save(true)}
+                onCancel={() => setClash(null)}
+              />
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="primary" disabled={saving} onClick={() => void save()}>
+                {saving ? t('saving') : t('repeatSave')}
+              </Button>
+              <Button type="button" size="sm" variant="secondary" onClick={() => setAdding(false)}>
+                {t('repeatCancel')}
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
-        <Button type="button" size="sm" variant="secondary" onClick={() => setAdding(true)} className="inline-flex items-center gap-1">
+        <Button type="button" size="sm" variant="secondary" onClick={openForm} className="inline-flex items-center gap-1">
           <Plus className="h-4 w-4" />
           {t('repeatAdd')}
         </Button>

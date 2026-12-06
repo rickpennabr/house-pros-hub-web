@@ -22,6 +22,8 @@ const DONE_TEXT: Record<ChatProAction['kind'], string> = {
   log_trip: 'Trip logged',
   update_project: 'Project updated',
   start_project: 'Project created',
+  block_time: 'Time blocked on your calendar',
+  unblock_time: 'Time off removed',
 };
 
 /**
@@ -30,11 +32,33 @@ const DONE_TEXT: Record<ChatProAction['kind'], string> = {
  */
 export function ProActionCard({ action, onDone }: { action: ChatProAction; onDone?: () => void }) {
   const locale = useLocale();
-  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'cancelled'>(action.done ? 'done' : 'idle');
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'cancelled' | 'undoing' | 'undone'>(action.done ? 'done' : 'idle');
   const [error, setError] = useState<string | null>(null);
   /** The id the API returned (a new invoice), for an openUrl with "{id}". */
   const [createdId, setCreatedId] = useState<string | null>(null);
+  /** Every row the API made (several days of time off), for Undo. */
+  const [createdIds, setCreatedIds] = useState<string[]>([]);
   const openUrl = resolveOpenUrl(action.openUrl, createdId);
+
+  const undo = async () => {
+    if (!action.undo || !action.undo.url.startsWith('/api/crm/') || createdIds.length === 0) return;
+    setState('undoing');
+    setError(null);
+    try {
+      const res = await fetch(action.undo.url, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [action.undo.key]: createdIds }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error || 'Could not undo that');
+      setState('undone');
+    } catch (undoError) {
+      setError(undoError instanceof Error ? undoError.message : 'Could not undo that');
+      setState('done');
+    }
+  };
 
   const confirm = async () => {
     if (!action.url.startsWith('/api/crm/')) return;
@@ -47,9 +71,13 @@ export function ProActionCard({ action, onDone }: { action: ChatProAction; onDon
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(action.body),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string; id?: unknown };
+      const data = (await res.json().catch(() => ({}))) as { error?: string; id?: unknown; blocks?: unknown };
       if (!res.ok) throw new Error(data.error || 'Could not do that');
       if (typeof data.id === 'string') setCreatedId(data.id);
+      const made = Array.isArray(data.blocks)
+        ? data.blocks.map((row) => (row && typeof row === 'object' ? (row as { id?: unknown }).id : null))
+        : [data.id];
+      setCreatedIds(made.filter((id): id is string => typeof id === 'string'));
       setState('done');
       onDone?.();
     } catch (confirmError) {
@@ -58,16 +86,34 @@ export function ProActionCard({ action, onDone }: { action: ChatProAction; onDon
     }
   };
 
-  if (state === 'done') {
+  if (state === 'undone') {
+    return <p className="mt-2 text-xs text-gray-500">Undone. It was taken back off your calendar.</p>;
+  }
+  if (state === 'done' || state === 'undoing') {
+    const canUndo = !!action.undo && createdIds.length > 0;
     return (
-      <div className="mt-2 flex w-full max-w-sm items-center gap-2 rounded-lg border-2 border-black bg-white p-3 text-sm">
-        <Check className="h-4 w-4 shrink-0 text-green-700" aria-hidden />
-        <span className="flex-1">{DONE_TEXT[action.kind]}</span>
-        {openUrl ? (
-          <Link href={`/${locale}${openUrl}`} className="font-medium underline">
-            Open
-          </Link>
-        ) : null}
+      <div className="mt-2 w-full max-w-sm space-y-1 rounded-lg border-2 border-black bg-white p-3 text-sm">
+        <div className="flex items-center gap-2">
+          <Check className="h-4 w-4 shrink-0 text-green-700" aria-hidden />
+          <span className="flex-1">{DONE_TEXT[action.kind]}</span>
+          {canUndo ? (
+            <button
+              type="button"
+              onClick={() => void undo()}
+              disabled={state === 'undoing'}
+              className="flex h-8 items-center gap-1 rounded-md border-2 border-black px-2 text-xs font-medium hover:bg-gray-50 disabled:opacity-50"
+            >
+              {state === 'undoing' ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+              Undo
+            </button>
+          ) : null}
+          {openUrl ? (
+            <Link href={`/${locale}${openUrl}`} className="font-medium underline">
+              Open
+            </Link>
+          ) : null}
+        </div>
+        {error ? <p className="text-xs text-red-600">{error}</p> : null}
       </div>
     );
   }

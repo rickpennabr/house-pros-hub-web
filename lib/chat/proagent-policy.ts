@@ -1,5 +1,5 @@
 import type { AgentPro } from '@/lib/agent/present';
-import { PRO_ACTION_KINDS, type ProAgentEstimateSummary, type ProAgentPayload, type ProAgentProCard } from '@/lib/types/chat';
+import { PRO_ACTION_KINDS, type ChatProAction, type ProAgentEstimateSummary, type ProAgentPayload, type ProAgentProCard } from '@/lib/types/chat';
 
 export const PROAGENT_WRITE_TOOL = 'create_estimate';
 
@@ -162,6 +162,15 @@ function asCrmEstimate(value: unknown): ProAgentPayload['crmEstimate'] | null {
   };
 }
 
+/** A card's Undo, kept only when it calls the pro's own CRM API. */
+function asUndo(value: unknown): { undo: NonNullable<ChatProAction['undo']> } | null {
+  if (!value || typeof value !== 'object') return null;
+  const undo = value as Record<string, unknown>;
+  if (typeof undo.url !== 'string' || !undo.url.startsWith('/api/crm/')) return null;
+  if (undo.key !== 'ids' && undo.key !== 'recurringIds') return null;
+  return { undo: { url: undo.url, key: undo.key } };
+}
+
 export function parseAgentPayload(value: unknown): ProAgentPayload | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
@@ -254,6 +263,7 @@ export function parseAgentPayload(value: unknown): ProAgentPayload | null {
         body: action.body && typeof action.body === 'object' && !Array.isArray(action.body) ? (action.body as Record<string, unknown>) : {},
         ...(typeof action.openUrl === 'string' && action.openUrl.startsWith('/') ? { openUrl: action.openUrl } : {}),
         ...(action.done === true ? { done: true } : {}),
+        ...(asUndo(action.undo) ?? {}),
       };
     }
   }

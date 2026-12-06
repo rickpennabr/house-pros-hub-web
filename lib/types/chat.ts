@@ -129,6 +129,8 @@ export const PRO_ACTION_KINDS = [
   'log_trip',
   'update_project',
   'start_project',
+  'block_time',
+  'unblock_time',
 ] as const;
 
 export type ChatProActionKind = (typeof PRO_ACTION_KINDS)[number];
@@ -149,6 +151,11 @@ export interface ChatProAction {
   say?: string;
   /** Set once confirmed. */
   done?: boolean;
+  /**
+   * Undo right after Confirm: POST { [key]: ids the API returned } to url (a /api/crm/ path). Only
+   * while the chat is open; after a reload the created ids are not known and no Undo is shown.
+   */
+  undo?: { url: string; key: 'ids' | 'recurringIds' };
 }
 
 /** What ProBot read off a receipt photo. */

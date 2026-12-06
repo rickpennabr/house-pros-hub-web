@@ -1,4 +1,35 @@
-import { DAY_KEYS, addDaysToDateKey, dayKeyForDateKey, zonedLocalToUtc, type BusyRange } from '@/lib/booking/businessHours';
+import { DAY_KEYS, addDaysToDateKey, dayKeyForDateKey, zonedLocalToUtc, type BusyRange, type WeekSchedule } from '@/lib/booking/businessHours';
+
+/** Last day of a one-week-only busy time: the start date and the 6 days after it. */
+export const oneWeekEndsOn = (startsOn: string) => addDaysToDateKey(startsOn, 6);
+
+/** A busy time that stops within a week of starting ("One week only"), not a repeating one. */
+export function isOneWeekBlock<T extends Pick<RecurringBlock, 'starts_on' | 'ends_on'>>(block: T): block is T & { ends_on: string } {
+  return !!block.ends_on && block.ends_on <= oneWeekEndsOn(block.starts_on);
+}
+
+/** Opening hours that cover these days (earliest open to latest close); all open days when none are picked. */
+export function hoursForDays(schedule: WeekSchedule | null | undefined, days: number[]): { start: string; end: string } | null {
+  if (!schedule) return null;
+  const pool = (days.length ? days : DAY_KEYS.map((_, index) => index))
+    .map((day) => schedule[DAY_KEYS[day]])
+    .filter((hours) => hours?.open);
+  if (pool.length === 0) return null;
+  return {
+    start: pool.reduce((min, hours) => (hours.start < min ? hours.start : min), pool[0].start),
+    end: pool.reduce((max, hours) => (hours.end > max ? hours.end : max), pool[0].end),
+  };
+}
+
+/** First picked day the busy time does not fit inside (closed, or outside that day's hours), or null. */
+export function dayOutsideHours(schedule: WeekSchedule | null | undefined, days: number[], start: string, end: string): number | null {
+  if (!schedule) return null;
+  for (const day of days) {
+    const hours = schedule[DAY_KEYS[day]];
+    if (!hours?.open || start < hours.start || end > hours.end) return day;
+  }
+  return null;
+}
 
 /** One repeating busy time. weekdays: 0 = Monday ... 6 = Sunday. Times are "HH:MM" in the business timezone. */
 export interface RecurringBlock {
