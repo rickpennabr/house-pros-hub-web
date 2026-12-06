@@ -8,7 +8,7 @@ import { isPlansRequest, PLANS_REPLY } from '@/lib/chat/plans-request'
 import { memoryPrompt } from '@/lib/chat/probot-memory'
 import { nextSteps } from '@/lib/chat/probot-suggestions'
 import { LIMIT_COPY, UPGRADE_COPY, type ProbotLimit } from '@/lib/chat/probot-usage'
-import { redactForModel } from '@/lib/chat/probot-redact'
+import { createPrivateVault, fillPrivate, redactWithTokens } from '@/lib/chat/probot-redact'
 import {
   completeChat,
   configuredChatEndpoints,
@@ -21,7 +21,7 @@ import {
 import { agentPrompt, personaPrompt, proPrompt, type ProAgentPersona } from '@/lib/probot/brain/prompt'
 import { planTurn } from '@/lib/probot/brain/router'
 import { runToolCall, type AgentStepDraft, type ToolRunState } from '@/lib/probot/brain/tools/run'
-import { PRO_ACTION_KINDS, type ChatAttachment, type ChatCrmEstimateShare, type ProAgentPayload, type ProAgentProCard } from '@/lib/types/chat'
+import { PRO_ACTION_KINDS, type ChatAttachment, type ChatCrmEstimateShare, type ChatCustomerCard, type ProAgentPayload, type ProAgentProCard } from '@/lib/types/chat'
 import { lookablePhotos, lookAtPhotosConfigured } from '@/lib/ai/look-at-photos'
 
 /**
@@ -66,6 +66,7 @@ const TOOL_STATUS: Record<string, string> = {
   search_my_places: 'searching_places',
   approve_estimate: 'opening_estimate',
   get_customers: 'reading_books',
+  get_customer: 'reading_books',
   get_open_invoices: 'reading_books',
   get_estimates_waiting: 'reading_books',
   get_projects: 'reading_books',
@@ -136,6 +137,7 @@ function finish(input: {
   steps: AgentStepDraft[]
   confirm: ProAgentPayload['confirm']
   crmEstimate?: ChatCrmEstimateShare
+  customerCard?: ChatCustomerCard
   endpoint: { name: string; model: string }
   playbookAttached: boolean
   started: number
@@ -154,9 +156,10 @@ function finish(input: {
   if (input.pros.length) payload.pros = input.pros
   if (input.confirm) payload.confirm = input.confirm
   if (input.crmEstimate) payload.crmEstimate = input.crmEstimate
+  if (input.customerCard) payload.customerCard = input.customerCard
   return {
     body,
-    payload: payload.pros || payload.confirm || payload.crmEstimate ? payload : null,
+    payload: payload.pros || payload.confirm || payload.crmEstimate || payload.customerCard ? payload : null,
     steps: input.steps,
     outcome: input.outcome,
     provider: input.endpoint.name,
@@ -325,11 +328,14 @@ async function runProAgentTurnInner(input: {
   }
 
   const locale = localeOf(input.locale)
-  const safeBody = redactForModel(trimmed)
+  // Phones, emails and streets never reach the AI: each becomes "[phone 1]"-style placeholder, and the
+  // real value stays here for this turn (lib/chat/probot-redact.ts). Oldest turn first, so numbers are stable.
+  const vault = createPrivateVault()
   const safeHistory = input.history.map((turn) => ({
     sender: turn.sender,
-    body: redactForModel(turn.body),
+    body: redactWithTokens(turn.body, vault),
   }))
+  const safeBody = redactWithTokens(trimmed, vault)
   // What this turn is and what ProBot may use (lib/probot/brain/router.ts).
   const plan = await planTurn({
     body: trimmed,
@@ -365,7 +371,7 @@ async function runProAgentTurnInner(input: {
   const saidByThem = [...safeHistory.filter((turn) => turn.sender !== 'admin').slice(-4).map((turn) => turn.body), safeBody].join('\n')
   const state: ToolRunState = { steps: [], pros: [], grounding: `${input.portalBrief ?? ''}${plan.recentEvents}\n${saidByThem}` }
   const { steps } = state
-  const toolContext = { userId: input.userId, isPro, timeZone, locale, memoryMode: plan.memoryMode, origin, photos: input.chatPhotos }
+  const toolContext = { userId: input.userId, isPro, timeZone, locale, memoryMode: plan.memoryMode, origin, photos: input.chatPhotos, vault }
   const endpoints = plan.smartModel ? smartChatEndpoints() : configured
   let lastEndpoint = endpoints[0]
   progress?.({ type: 'status', label: 'thinking' })
@@ -416,7 +422,9 @@ async function runProAgentTurnInner(input: {
           }
         }
         if (!reply) break
-        // If the model wrapped JSON and we streamed raw tokens, replace with the clean reply.
+        // Placeholders the model repeated ("[phone 1]") show the pro their own detail again.
+        reply = fillPrivate(reply, vault)
+        // If the model wrapped JSON (or wrote a placeholder) and we streamed raw tokens, replace with the clean reply.
         if (progress && streamedText && streamedText.trim() !== reply) {
           progress({ type: 'status', label: 'writing' })
           progress({ type: 'token', text: reply })
@@ -427,6 +435,7 @@ async function runProAgentTurnInner(input: {
           steps,
           confirm: undefined,
           crmEstimate: state.crmEstimate,
+          customerCard: state.customerCard,
           endpoint: lastEndpoint,
           playbookAttached: playbook.length > 0,
           portalBrief: state.grounding,
@@ -448,7 +457,7 @@ async function runProAgentTurnInner(input: {
         }
         const said = completion.content ? parseModelReply(completion.content) : null
         if (outcome.type === 'estimate_confirm') {
-          const body = said || CONFIRM_COPY[locale]
+          const body = fillPrivate(said || CONFIRM_COPY[locale], vault)
           progress?.({ type: 'token', text: body })
           return finish({
             body,
@@ -467,13 +476,17 @@ async function runProAgentTurnInner(input: {
         const { say, ...proAction } = outcome.action
         const firstName = (input.persona?.firstName ?? '').replace(/[^\p{L}\p{N} '-]/gu, '').trim().split(/\s+/)[0] ?? ''
         const actionSaid = say ? (firstName ? say.replace(/^([^,]+),/, `$1 ${firstName},`) : say) : ''
-        const actionBody = said || actionSaid || ({ es: 'Revisa y toca Confirmar.', pt: 'Confira e toque em Confirmar.' } as Record<string, string>)[locale] || 'Check it and tap Confirm.'
+        const actionBody = fillPrivate(
+          said || actionSaid || ({ es: 'Revisa y toca Confirmar.', pt: 'Confira e toque em Confirmar.' } as Record<string, string>)[locale] || 'Check it and tap Confirm.',
+          vault
+        )
         progress?.({ type: 'token', text: actionBody })
         const done = finish({
           body: actionBody,
           pros: state.pros,
           steps,
           confirm: undefined,
+          customerCard: state.customerCard,
           endpoint: lastEndpoint,
           playbookAttached: playbook.length > 0,
           started,
@@ -515,8 +528,12 @@ async function runProAgentTurnInner(input: {
   return {
     body: replyInventsPrice(body) && !priceIsOnPlaceRecord(body, state.grounding) ? fallback : body,
     payload:
-      state.pros.length || state.crmEstimate
-        ? { ...(state.pros.length ? { pros: state.pros } : {}), ...(state.crmEstimate ? { crmEstimate: state.crmEstimate } : {}) }
+      state.pros.length || state.crmEstimate || state.customerCard
+        ? {
+            ...(state.pros.length ? { pros: state.pros } : {}),
+            ...(state.crmEstimate ? { crmEstimate: state.crmEstimate } : {}),
+            ...(state.customerCard ? { customerCard: state.customerCard } : {}),
+          }
         : null,
     steps,
     outcome: 'fallback',

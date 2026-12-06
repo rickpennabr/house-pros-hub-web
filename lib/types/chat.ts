@@ -131,6 +131,7 @@ export const PRO_ACTION_KINDS = [
   'start_project',
   'block_time',
   'unblock_time',
+  'edit_customer',
 ] as const;
 
 export type ChatProActionKind = (typeof PRO_ACTION_KINDS)[number];
@@ -170,7 +171,24 @@ export interface ChatExpenseDraft {
   savedExpenseId?: string;
 }
 
+/**
+ * A customer's contact details for the pro, under a ProBot reply (get_customer). Built on the
+ * server and never shown to the AI: the model only knows a phone or address is on file.
+ */
+export interface ChatCustomerCard {
+  customerId: string;
+  name: string;
+  company?: string;
+  phone?: string;
+  mobile?: string;
+  email?: string;
+  /** The contact's own address first, then their other properties. */
+  addresses: Array<{ label: string; address: string }>;
+}
+
 export interface ProAgentPayload {
+  /** A customer's phone, email and addresses with Call / Text / Email / Map (get_customer). */
+  customerCard?: ChatCustomerCard;
   /** 👍 / 👎 the person gave this ProBot answer. */
   feedback?: 'up' | 'down' | null;
   /** Next-step buttons under the answer; tapping one sends it. */

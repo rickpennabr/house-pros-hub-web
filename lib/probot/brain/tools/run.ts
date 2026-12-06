@@ -7,7 +7,8 @@ import { isMemoryTool, runMemoryTool } from '@/lib/chat/probot-memory';
 import { isVisionTool, runVisionTool } from '@/lib/probot/brain/tools/vision';
 import { estimateSchema } from '@/lib/schemas/estimate';
 import { directoryToolInput, normalizeEstimateArgs, publicProCard, toolNeedsHomeownerConfirm } from '@/lib/chat/proagent-policy';
-import type { ChatAttachment, ChatCrmEstimateShare, ProAgentProCard } from '@/lib/types/chat';
+import { fillPrivateArgs, type PrivateVault } from '@/lib/chat/probot-redact';
+import type { ChatAttachment, ChatCrmEstimateShare, ChatCustomerCard, ProAgentProCard } from '@/lib/types/chat';
 
 /**
  * Runs one tool call the model made and records it. Read tools run right away and their result
@@ -29,6 +30,8 @@ export interface ToolRunState {
   steps: AgentStepDraft[];
   pros: ProAgentProCard[];
   crmEstimate?: ChatCrmEstimateShare;
+  /** Contact details get_customer found, shown to the pro under the reply (never to the model). */
+  customerCard?: ChatCustomerCard;
   /** Figures the reply may repeat (place summary plus what place and books tools returned). */
   grounding: string;
 }
@@ -43,6 +46,8 @@ export interface ToolRunContext {
   origin: string;
   /** Photos in this chat (look_at_photos), oldest first. */
   photos?: ChatAttachment[];
+  /** The real phones, emails and streets behind "[phone 1]"-style placeholders this turn. */
+  vault?: PrivateVault;
 }
 
 type PreparedAction = Extract<Awaited<ReturnType<typeof prepareProAction>>, { action: unknown }>['action'];
@@ -112,8 +117,10 @@ export async function runToolCall(
   }
 
   if (isProActionTool(call.name)) {
+    // The pro's own card gets the real phone, email or street they said; the step log keeps the placeholders.
+    const realArgs = context.vault ? fillPrivateArgs(args, context.vault) : args;
     const prepared = context.isPro && context.userId
-      ? await prepareProAction(call.name, args, { userId: context.userId, timeZone: context.timeZone, locale: context.locale })
+      ? await prepareProAction(call.name, realArgs, { userId: context.userId, timeZone: context.timeZone, locale: context.locale })
       : { error: 'Only the CRM owner can do this.' };
     if ('error' in prepared) {
       step('failed', args, { error: prepared.error });
@@ -130,6 +137,7 @@ export async function runToolCall(
     const output = JSON.stringify(result.data).slice(0, 6000);
     // Amounts in the result are allowed in the reply (price guard).
     if (!result.isError) state.grounding += `\n${output}`;
+    if (result.customerCard) state.customerCard = result.customerCard;
     // Business data is private; the step log keeps only arguments and outcome.
     step(result.isError ? 'failed' : 'ok', args, { ok: !result.isError });
     return { type: 'continue', content: output };

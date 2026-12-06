@@ -24,6 +24,7 @@ const DONE_TEXT: Record<ChatProAction['kind'], string> = {
   start_project: 'Project created',
   block_time: 'Time blocked on your calendar',
   unblock_time: 'Time off removed',
+  edit_customer: 'Customer updated',
 };
 
 /**

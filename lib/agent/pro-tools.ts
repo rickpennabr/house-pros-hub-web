@@ -2,6 +2,9 @@ import { createServiceRoleClient } from '@/lib/supabase/server';
 import { contactDisplayName } from '@/lib/crm/contact-name';
 import { loadTaxYearSummary } from '@/lib/tax/year-summary';
 import type { OpenAiTool } from '@/lib/agent/tools';
+import type { ChatCustomerCard } from '@/lib/types/chat';
+// pro-customers uses customersNamed, todayIn and usd from here; both sides only call each other at run time.
+import { getCustomerOpenAiTool, runGetCustomer } from '@/lib/agent/pro-customers';
 import type { CrmDb } from '@/lib/crm/crm-scope';
 import { activeTrades, searchCatalog, tradesOwnerFor } from '@/lib/protrades/server';
 
@@ -12,6 +15,7 @@ import { activeTrades, searchCatalog, tradesOwnerFor } from '@/lib/protrades/ser
  * Dates are worked out here, in the pro's time zone, never by the model.
  */
 export const PRO_TOOL_NAMES = [
+  'get_customer',
   'get_customers',
   'get_open_invoices',
   'get_estimates_waiting',
@@ -43,6 +47,7 @@ const dayParam = {
 
 export function proOpenAiTools(): OpenAiTool[] {
   return [
+    getCustomerOpenAiTool(),
     {
       type: 'function',
       function: {
@@ -159,6 +164,8 @@ export interface ProToolResult {
   isError: boolean;
   /** Records to open from the answer (never sent to the model). Hub paths without locale. */
   links?: { label: string; href: string }[];
+  /** A customer's contact details for the pro (get_customer). Never sent to the model. */
+  customerCard?: ChatCustomerCard;
 }
 
 type PageLang = 'en' | 'es' | 'pt';
@@ -666,6 +673,7 @@ export async function runProTool(name: ProToolName, args: Record<string, unknown
 
   try {
     if (name === 'get_plant_in_database') return await findPlantInDatabase(args, ownerId, db);
+    if (name === 'get_customer') return await runGetCustomer(args, context);
 
     if (name === 'get_trip_costs') {
       const isDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);

@@ -1,5 +1,5 @@
 import type { AgentPro } from '@/lib/agent/present';
-import { PRO_ACTION_KINDS, type ChatProAction, type ProAgentEstimateSummary, type ProAgentPayload, type ProAgentProCard } from '@/lib/types/chat';
+import { PRO_ACTION_KINDS, type ChatCustomerCard, type ChatProAction, type ProAgentEstimateSummary, type ProAgentPayload, type ProAgentProCard } from '@/lib/types/chat';
 
 export const PROAGENT_WRITE_TOOL = 'create_estimate';
 
@@ -162,6 +162,36 @@ function asCrmEstimate(value: unknown): ProAgentPayload['crmEstimate'] | null {
   };
 }
 
+/** A stored contact card: strings only, a few addresses at most. */
+function asCustomerCard(value: unknown): ChatCustomerCard | null {
+  if (!value || typeof value !== 'object') return null;
+  const card = value as Record<string, unknown>;
+  const text = (field: unknown, max: number) => (typeof field === 'string' && field.trim() ? field.trim().slice(0, max) : undefined);
+  const customerId = text(card.customerId, 64);
+  const name = text(card.name, 120);
+  if (!customerId || !name) return null;
+  const addresses = Array.isArray(card.addresses)
+    ? card.addresses
+        .map((item) => (item && typeof item === 'object' ? (item as Record<string, unknown>) : null))
+        .filter((item): item is Record<string, unknown> => !!item && !!text(item.address, 200))
+        .slice(0, 6)
+        .map((item) => ({ label: text(item.label, 60) ?? '', address: text(item.address, 200)! }))
+    : [];
+  const company = text(card.company, 120);
+  const phone = text(card.phone, 40);
+  const mobile = text(card.mobile, 40);
+  const email = text(card.email, 160);
+  return {
+    customerId,
+    name,
+    ...(company ? { company } : {}),
+    ...(phone ? { phone } : {}),
+    ...(mobile ? { mobile } : {}),
+    ...(email ? { email } : {}),
+    addresses,
+  };
+}
+
 /** A card's Undo, kept only when it calls the pro's own CRM API. */
 function asUndo(value: unknown): { undo: NonNullable<ChatProAction['undo']> } | null {
   if (!value || typeof value !== 'object') return null;
@@ -191,6 +221,8 @@ export function parseAgentPayload(value: unknown): ProAgentPayload | null {
   if (crmInvoice) payload.crmInvoice = crmInvoice;
   const crmEstimate = asCrmEstimate(row.crmEstimate);
   if (crmEstimate) payload.crmEstimate = crmEstimate;
+  const customerCard = asCustomerCard(row.customerCard);
+  if (customerCard) payload.customerCard = customerCard;
   if (row.placeShare && typeof row.placeShare === 'object') {
     const share = row.placeShare as Record<string, unknown>;
     if (typeof share.placeId === 'string') {
@@ -325,7 +357,7 @@ export function parseAgentPayload(value: unknown): ProAgentPayload | null {
       };
     }
   }
-  if (!payload.pros && !payload.confirm && !payload.confirmed && !payload.crmEstimate && !payload.crmInvoice && !payload.placeShare && !payload.leadOffer && !payload.bookingInvite && !payload.placeLinked && !payload.plantId && !payload.feedback && !payload.suggestions && !payload.expenseDraft && !payload.proAction && !payload.links && !payload.forwarded && !payload.followup && !payload.morningBrief && !payload.plansCard) return null;
+  if (!payload.pros && !payload.customerCard && !payload.confirm && !payload.confirmed && !payload.crmEstimate && !payload.crmInvoice && !payload.placeShare && !payload.leadOffer && !payload.bookingInvite && !payload.placeLinked && !payload.plantId && !payload.feedback && !payload.suggestions && !payload.expenseDraft && !payload.proAction && !payload.links && !payload.forwarded && !payload.followup && !payload.morningBrief && !payload.plansCard) return null;
   return payload;
 }
 

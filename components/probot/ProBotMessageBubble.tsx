@@ -9,6 +9,7 @@ import { ChatMediaAttachment } from '@/components/chat/ChatMediaAttachment';
 import { ProbotWorkWord } from '@/components/probot/ProbotWorkWord';
 import { ExpenseDraftCard } from '@/components/probot/ExpenseDraftCard';
 import { ProActionCard } from '@/components/probot/ProActionCard';
+import { CustomerContactCard } from '@/components/probot/CustomerContactCard';
 import { ProBotPlansCard } from '@/components/probot/ProBotPlansCard';
 import { useChatOptional } from '@/contexts/ChatContext';
 import ChatEstimateShareCard from '@/components/chat/ChatEstimateShareCard';
@@ -602,6 +603,7 @@ export default function ProBotMessageBubble({
               </div>
             </ChatDocCard>
           ) : null}
+          {msg.payload?.customerCard && !isAdminView ? <CustomerContactCard card={msg.payload.customerCard} /> : null}
           {msg.payload?.crmEstimate ? (
             <ChatEstimateShareCard
               estimate={msg.payload.crmEstimate}
