@@ -199,6 +199,7 @@ function asCustomerCard(value: unknown): ChatCustomerCard | null {
 function asMethod(kind: ChatProAction['kind'], url: string, method: unknown): { method: NonNullable<ChatProAction['method']> } | null {
   if (method === 'PUT') return { method };
   if (kind === 'edit_document') return method === 'PATCH' && /^\/api\/crm\/invoices\/[\w-]+$/.test(url) ? { method } : null;
+  if (kind === 'finish_visit') return method === 'PATCH' && /^\/api\/crm\/maintenance\/visits\/[\w-]+$/.test(url) ? { method } : null;
   if (kind !== 'change_appointment') return null;
   if (method === 'PATCH' && /^\/api\/crm\/(bookings|tasks)\/[\w-]+$/.test(url)) return { method };
   if (method === 'DELETE' && /^\/api\/crm\/tasks\/[\w-]+$/.test(url)) return { method };

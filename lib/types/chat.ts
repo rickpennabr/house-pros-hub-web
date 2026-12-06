@@ -136,6 +136,10 @@ export const PRO_ACTION_KINDS = [
   'answer_job_request',
   'edit_document',
   'mark_estimate',
+  'finish_visit',
+  'order_materials',
+  'send_purchase_order',
+  'receive_order',
 ] as const;
 
 export type ChatProActionKind = (typeof PRO_ACTION_KINDS)[number];

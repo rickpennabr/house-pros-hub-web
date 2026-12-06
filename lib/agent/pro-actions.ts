@@ -17,6 +17,15 @@ import { editCustomerOpenAiTool, prepareEditCustomer } from '@/lib/agent/pro-cus
 import { changeAppointmentOpenAiTool, prepareChangeAppointment } from '@/lib/agent/pro-appointments';
 import { answerJobRequestOpenAiTool, prepareAnswerJobRequest } from '@/lib/agent/pro-leads';
 import { editDocumentOpenAiTool, markEstimateOpenAiTool, prepareEditDocument, prepareMarkEstimate } from '@/lib/agent/pro-documents';
+import { finishVisitOpenAiTool, prepareFinishVisit } from '@/lib/agent/pro-maintenance';
+import {
+  orderMaterialsOpenAiTool,
+  prepareOrderMaterials,
+  prepareReceiveOrder,
+  prepareSendPurchaseOrder,
+  receiveOrderOpenAiTool,
+  sendPurchaseOrderOpenAiTool,
+} from '@/lib/agent/pro-orders';
 import { dictatedLineItemsParam, withSavedPrices } from '@/lib/agent/pro-prices';
 
 /** Every action, these and the office ones (pro-actions-office.ts): one list, shared with the card. */
@@ -148,6 +157,10 @@ export function proActionOpenAiTools(): OpenAiTool[] {
     answerJobRequestOpenAiTool(),
     editDocumentOpenAiTool(),
     markEstimateOpenAiTool(),
+    finishVisitOpenAiTool(),
+    orderMaterialsOpenAiTool(),
+    sendPurchaseOrderOpenAiTool(),
+    receiveOrderOpenAiTool(),
     ...officeActionOpenAiTools(),
   ];
 }
@@ -301,6 +314,10 @@ export async function prepareProAction(
   if (name === 'answer_job_request') return prepareAnswerJobRequest(args, context);
   if (name === 'edit_document') return prepareEditDocument(args, context);
   if (name === 'mark_estimate') return prepareMarkEstimate(args, context);
+  if (name === 'finish_visit') return prepareFinishVisit(args, context);
+  if (name === 'order_materials') return prepareOrderMaterials(args, context);
+  if (name === 'send_purchase_order') return prepareSendPurchaseOrder(args, context);
+  if (name === 'receive_order') return prepareReceiveOrder(args, context);
   const db = createServiceRoleClient();
   const today = todayIn(context.timeZone);
 

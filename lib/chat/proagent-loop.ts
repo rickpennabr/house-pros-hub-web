@@ -79,6 +79,7 @@ const TOOL_STATUS: Record<string, string> = {
   get_money: 'reading_books',
   get_job_profit: 'reading_books',
   get_expenses: 'reading_books',
+  get_purchase_orders: 'reading_books',
   get_tax_summary: 'reading_books',
   get_trip_costs: 'reading_books',
 }

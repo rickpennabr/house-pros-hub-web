@@ -29,6 +29,10 @@ const DONE_TEXT: Record<ChatProAction['kind'], string> = {
   answer_job_request: 'Job request answered',
   edit_document: 'Changes saved',
   mark_estimate: 'Estimate updated',
+  finish_visit: 'Visit marked done',
+  order_materials: 'Order saved as a draft',
+  send_purchase_order: 'Order sent',
+  receive_order: 'Delivery recorded',
 };
 
 /**

@@ -10,6 +10,9 @@ import { getJobRequestsOpenAiTool, runGetJobRequests } from '@/lib/agent/pro-lea
 import { getDocumentOpenAiTool, runGetDocument } from '@/lib/agent/pro-documents';
 import { getSavedPricesOpenAiTool, runGetSavedPrices } from '@/lib/agent/pro-prices';
 import { getExpensesOpenAiTool, getJobProfitOpenAiTool, getMoneyOpenAiTool, runGetExpenses, runGetJobProfit, runGetMoney } from '@/lib/agent/pro-money';
+import { runMaintenanceDays } from '@/lib/agent/pro-maintenance';
+import { getPurchaseOrdersOpenAiTool, runGetPurchaseOrders } from '@/lib/agent/pro-orders';
+import { redactForModel } from '@/lib/chat/probot-redact';
 import { bookingPersonName, bookingProfileNames } from '@/lib/booking/timeOffClash';
 import type { CrmDb } from '@/lib/crm/crm-scope';
 import { activeTrades, searchCatalog, tradesOwnerFor } from '@/lib/protrades/server';
@@ -35,6 +38,7 @@ export const PRO_TOOL_NAMES = [
   'get_money',
   'get_job_profit',
   'get_expenses',
+  'get_purchase_orders',
   'get_trip_costs',
   'get_tax_summary',
   'get_plant_in_database',
@@ -109,8 +113,16 @@ export function proOpenAiTools(): OpenAiTool[] {
       function: {
         name: 'get_maintenance_on',
         description:
-          'Maintenance visits due on one day (from each house\'s schedule), plus visits already logged that day. If none, also gives the next maintenance after it.',
-        parameters: { type: 'object', additionalProperties: false, required: ['day'], properties: { day: dayParam } },
+          'Maintenance visits due (from each house\'s schedule) and visits logged: on one day, or day by day for a week ("this week" is Monday to Sunday, with what is done and not done) or several days. For one day with nothing due, also gives the next maintenance after it.',
+        parameters: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            day: dayParam,
+            days: { type: 'integer', description: 'How many days from that day, up to 14 ("the next 3 days").' },
+            week: { type: 'string', enum: ['this', 'next'], description: 'For "this week" or "next week" (no day needed).' },
+          },
+        },
       },
     },
     {
@@ -129,6 +141,7 @@ export function proOpenAiTools(): OpenAiTool[] {
     getMoneyOpenAiTool(),
     getJobProfitOpenAiTool(),
     getExpensesOpenAiTool(),
+    getPurchaseOrdersOpenAiTool(),
     {
       type: 'function',
       function: {
@@ -303,6 +316,15 @@ const TOOL_PAGE: Partial<Record<ProToolName, { href: string; label: Record<PageL
       en: 'All your expenses are here.',
       es: 'Todos tus gastos están aquí.',
       pt: 'Todas as suas despesas estão aqui.',
+    },
+  },
+  get_purchase_orders: {
+    href: '/crm/purchase-orders',
+    label: { en: 'Purchase orders', es: 'Órdenes de compra', pt: 'Pedidos de compra' },
+    line: {
+      en: 'Your purchase orders are here.',
+      es: 'Tus órdenes de compra están aquí.',
+      pt: 'Seus pedidos de compra estão aqui.',
     },
   },
   get_saved_prices: {
@@ -755,6 +777,11 @@ export async function runProTool(name: ProToolName, args: Record<string, unknown
     if (name === 'get_money') return await runGetMoney(args, context);
     if (name === 'get_job_profit') return await runGetJobProfit(args, context);
     if (name === 'get_expenses') return await runGetExpenses(args, context);
+    if (name === 'get_purchase_orders') return await runGetPurchaseOrders(args, context);
+    // A week or several days (or no day said) is read day by day, done or not.
+    if (name === 'get_maintenance_on' && (args.week === 'this' || args.week === 'next' || Number(args.days) > 1 || !(typeof args.day === 'string' && args.day.trim()))) {
+      return await runMaintenanceDays(args, context);
+    }
 
     if (name === 'get_trip_costs') {
       const isDay = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -1043,7 +1070,7 @@ export async function runProTool(name: ProToolName, args: Record<string, unknown
             customer: names.get(plan.customer_id) ?? 'Unknown customer',
             plan: plan.name,
             frequency: plan.frequency,
-            work: plan.scope_of_work?.slice(0, 160) ?? null,
+            work: plan.scope_of_work ? redactForModel(plan.scope_of_work).slice(0, 160) : null,
           })),
           logged: visits.map((row) => ({
             customer: names.get(row.customer_id) ?? 'Unknown customer',
