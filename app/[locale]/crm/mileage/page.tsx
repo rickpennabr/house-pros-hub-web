@@ -23,6 +23,7 @@ import { TitleCount } from '@/components/crm/TitleCount';
 import { PickerSelect } from '@/components/ui/PickerSelect';
 import { TripTracker } from '@/components/crm/mileage/TripTracker';
 import { TripCostReport } from '@/components/crm/mileage/TripCostReport';
+import { CrmStatCards, type CrmStatCard } from '@/components/crm/CrmStatCards';
 
 interface VehicleView {
   id: string;
@@ -64,6 +65,29 @@ interface TripView {
   note: string | null;
   expenseId: string | null;
   billed: boolean;
+}
+
+/** Mileage Stats: this month and this year, from the trips already on the page. */
+function mileageCards(trips: TripView[]): CrmStatCard[] {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const monthStart = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
+  const yearStart = `${now.getFullYear()}-01-01`;
+  const sum = (from: string) =>
+    trips.reduce(
+      (acc, trip) => (trip.tripDate >= from ? { trips: acc.trips + 1, miles: acc.miles + trip.miles, cents: acc.cents + trip.amountCents } : acc),
+      { trips: 0, miles: 0, cents: 0 }
+    );
+  const month = sum(monthStart);
+  const year = sum(yearStart);
+  const miles = (value: number) => `${Math.round(value * 10) / 10} mi`;
+  const tripsLabel = (count: number) => `${count} ${count === 1 ? 'trip' : 'trips'}`;
+  return [
+    { key: 'month_trips', label: 'Trips this month', value: String(month.trips), sub: miles(month.miles) },
+    { key: 'month_cost', label: 'Cost this month', value: money(month.cents), sub: tripsLabel(month.trips) },
+    { key: 'year_miles', label: 'Miles this year', value: miles(year.miles), sub: tripsLabel(year.trips) },
+    { key: 'year_cost', label: 'Cost this year', value: money(year.cents), sub: year.miles > 0 ? `${money(Math.round(year.cents / year.miles), 3)} a mile` : 'No trips yet' },
+  ];
 }
 
 interface Draft {
@@ -501,7 +525,7 @@ export default function CRMMileagePage() {
     : 0;
 
   return (
-    <div className="w-full space-y-4">
+    <div className="flex w-full flex-col gap-2 md:gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold text-gray-900 md:text-2xl inline-flex items-center gap-2">
@@ -526,6 +550,11 @@ export default function CRMMileagePage() {
             Add vehicle
           </Button>
         ) : null}
+      </div>
+
+      {/* Phones: stats come first (folded), like every CRM list. PC: under the title. */}
+      <div className="max-md:order-first">
+        <CrmStatCards cards={mileageCards(trips)} title="Mileage Stats" />
       </div>
 
       <div className="flex gap-2" role="tablist">

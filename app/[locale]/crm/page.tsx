@@ -417,7 +417,7 @@ export default function CRMPage() {
     && !showFinancial && !showActivity && hitGroups.length === 0;
 
   return (
-    <div className="w-full space-y-4">
+    <div className="w-full space-y-2 md:space-y-4">
       <div className="max-md:hidden! md:flex md:items-center md:justify-between md:gap-3">
         <div>
           <h1 className="text-xl md:text-2xl font-semibold text-gray-900">Dashboard</h1>

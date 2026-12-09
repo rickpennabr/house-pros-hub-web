@@ -22,3 +22,14 @@
 - The center house and Add follow the active profile (`useHomeShortcut` / `useBusinessProfileActive` in `HomeShortcutButton.tsx`).
 - Guests tapping My Places go to `/signup?role=customer&returnUrl=/{locale}/myplaces`.
 - Every label comes from the en/es/pt messages.
+- Account management shows the same bar (`AccountBottomBar`) with **Home** in place of Accounts (`fourthHome`), since that page is the Accounts target. CRM stays in spot 4 on a business profile.
+
+## CRM list pages (view bar)
+CRM pages that switch views use `ViewToggle` (`components/pageslayout/ViewToggle.tsx`), whose phone bar has the same look:
+black, full width, flush with the bottom, five spots of the same width, the raised house in the center.
+- Left two spots: the page's views (e.g. Customer portal: Recent, Table, Map). Right two spots: CRM, Accounts, Add.
+- Each side shows at most three buttons: one or two are a spot wide each, three or more are a third of the side each. From the fourth on, that side scrolls sideways inside its own area, up to the house, which stays in the center. The picked view scrolls into sight.
+- In the CRM the right side has ProBot just left of Add (same icon, online dot, unread count and black-screen opening as the home bar). PC keeps the floating bot instead.
+- `centerHome` turns the center house into Home (the Hub home page), for pages that are themselves the house's target (Customer portal).
+- Never wrap the fixed bar in an element with a transform (`translate-*`, even `translate-y-0`): it would pin the bar to that element instead of the screen.
+- `CRMLayout` keeps `pb-24` on phones so the last row clears the bar.

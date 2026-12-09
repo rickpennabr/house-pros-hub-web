@@ -397,3 +397,66 @@ export function buildMaintenanceChart(rows: MaintenanceChartRow[], options?: Cha
 export function isMaintenanceChart(value: unknown): value is MaintenanceChart {
   return Boolean(value && typeof value === 'object' && 'houses' in value && 'slices' in value);
 }
+
+export interface PurchaseOrderChartRow {
+  status: string;
+  totalCents: number;
+  committedCents: number;
+  orderDate: string | null;
+  supplierName: string | null;
+}
+
+export interface PurchaseOrderChart {
+  /** Ordered in the last 12 months: sent, confirmed, partly or fully received (no drafts, no cancelled). */
+  orderedCents: number;
+  thisMonthCents: number;
+  /** Ordered and not received yet, on every open order. */
+  toArriveCents: number;
+  suppliers: ChartSlice[];
+  /** values[0] ordered */
+  months: ChartMonth[];
+}
+
+const PO_NOT_ORDERED = new Set(['draft', 'cancelled']);
+
+/** Purchase orders by month and by supplier, built in the browser from the loaded list. */
+export function buildPurchaseOrderChart(orders: PurchaseOrderChartRow[], options?: ChartOptions): PurchaseOrderChart {
+  const timeZone = options?.timeZone ?? 'UTC';
+  const now = options?.now ?? new Date();
+  const slots = monthSlots(timeZone, now, 1);
+  const currentKey = monthKeysEndingNow(timeZone, 1, now)[0];
+  const suppliers = new Map<string, ChartSlice>();
+  let orderedCents = 0;
+  let thisMonthCents = 0;
+  let toArriveCents = 0;
+
+  for (const order of orders) {
+    if (PO_NOT_ORDERED.has(order.status)) continue;
+    toArriveCents += Math.max(0, Math.round(order.committedCents) || 0);
+    const amount = Math.max(0, Math.round(order.totalCents) || 0);
+    const key = order.orderDate ? monthKeyOf(order.orderDate, timeZone) : null;
+    if (!key || !slots.has(key)) continue;
+    orderedCents += amount;
+    if (key === currentKey) thisMonthCents += amount;
+    addMonth(slots, key, 0, amount);
+    const label = order.supplierName?.trim() || 'No supplier';
+    const slice = suppliers.get(label) ?? { key: label, label, cents: 0, count: 0 };
+    slice.cents += amount;
+    slice.count += 1;
+    suppliers.set(label, slice);
+  }
+
+  const ranked = [...suppliers.values()].sort((a, b) => b.cents - a.cents);
+  const top = ranked.slice(0, 6);
+  const rest = ranked.slice(6);
+  if (rest.length) {
+    top.push({
+      key: '__other',
+      label: 'Other',
+      cents: rest.reduce((sum, slice) => sum + slice.cents, 0),
+      count: rest.reduce((sum, slice) => sum + slice.count, 0),
+    });
+  }
+
+  return { orderedCents, thisMonthCents, toArriveCents, suppliers: top, months: [...slots.values()] };
+}

@@ -40,7 +40,7 @@ export function PasswordInput({ label, showToggle = true, togglePosition = 'righ
         <input
           {...props}
           type={showPassword ? 'text' : 'password'}
-          className={`w-full py-2.5 border-2 rounded-lg bg-white text-black placeholder:text-gray-500 focus:outline-none transition-all ${inputPaddingClass} ${borderClass} ${className}`}
+          className={`w-full py-2 border-2 rounded-lg bg-white text-black placeholder:text-gray-500 focus:outline-none transition-all ${inputPaddingClass} ${borderClass} ${className}`}
         />
         {showToggle && (
           <button

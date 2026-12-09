@@ -84,7 +84,7 @@ const ICONS: { name: string; file: string; icon: AppIcon; meaning: string; motio
 /** Gallery of House Pros icons. Hover a card to play its motion. */
 export default function AdminIconsPage() {
   return (
-    <div className="space-y-4 pb-10">
+    <div className="space-y-2 md:space-y-4 pb-10">
       <div>
         <h1 className="text-2xl font-bold">Icons</h1>
         <p className="text-sm text-gray-600">

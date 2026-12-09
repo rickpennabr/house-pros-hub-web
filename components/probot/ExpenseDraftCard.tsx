@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useLocale } from 'next-intl';
 import Link from 'next/link';
 import { Check, Loader2, Receipt } from 'lucide-react';
+import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { JOB_COST_CATEGORIES, BUSINESS_COST_CATEGORIES } from '@/lib/crm/job-financials';
 import type { ChatExpenseDraft } from '@/lib/types/chat';
@@ -83,16 +84,16 @@ export function ExpenseDraftCard({
       </p>
       <label className="block">
         <span className="text-xs text-gray-600">Store</span>
-        <input value={vendor} onChange={(e) => setVendor(e.target.value)} maxLength={80} className="mt-0.5 h-10 w-full rounded-lg border-2 border-black px-2 text-base focus:outline-none" />
+        <Input value={vendor} onChange={(e) => setVendor(e.target.value)} maxLength={80} className="mt-0.5" />
       </label>
       <div className="grid grid-cols-2 gap-2">
         <label className="block">
           <span className="text-xs text-gray-600">Amount ($)</span>
-          <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="0.00" className="mt-0.5 h-10 w-full rounded-lg border-2 border-black px-2 text-base focus:outline-none" />
+          <Input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="0.00" className="mt-0.5" />
         </label>
         <label className="block">
           <span className="text-xs text-gray-600">Date</span>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-0.5 h-10 w-full rounded-lg border-2 border-black px-2 text-base focus:outline-none" />
+          <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-0.5" />
         </label>
       </div>
       <label className="block">

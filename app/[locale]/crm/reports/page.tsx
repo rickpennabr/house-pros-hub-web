@@ -89,7 +89,7 @@ export default function CRMReportsPage() {
   }, []);
 
   return (
-    <div className="w-full space-y-4">
+    <div className="w-full space-y-2 md:space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl md:text-2xl font-semibold text-gray-900">Reports</h1>

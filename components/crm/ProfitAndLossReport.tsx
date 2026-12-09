@@ -1,5 +1,6 @@
 'use client';
 
+import { Select } from '@/components/ui/Select';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useLocale } from 'next-intl';
@@ -240,17 +241,14 @@ export function ProfitAndLossReport({ from, to }: { from: string; to: string }) 
                 {value === 'all' ? 'All' : value === 'project' ? 'Projects' : 'Maintenance'}
               </button>
             ))}
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value as JobSort)}
-              className="rounded-lg border-2 border-black bg-white px-2 py-1"
-              aria-label="Sort jobs"
-            >
+            <div className="w-40 shrink-0">
+            <Select value={sort} onChange={(e) => setSort(e.target.value as JobSort)} className="h-9! min-h-9! leading-[32px]! text-sm" aria-label="Sort jobs">
               <option value="invoiced">Most invoiced</option>
               <option value="profit">Most profit</option>
               <option value="margin">Best margin</option>
               <option value="cost">Most cost</option>
-            </select>
+            </Select>
+            </div>
           </div>
         </div>
         {jobs.length === 0 ? (

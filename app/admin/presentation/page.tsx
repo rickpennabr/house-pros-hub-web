@@ -425,7 +425,7 @@ export default function AdminPresentationPage() {
   const aiCount = audience.ai.reduce((sum, group) => sum + group.items.length, 0);
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 p-2 md:p-6">
+    <div className="mx-auto w-full max-w-6xl space-y-2 md:space-y-4 p-2 max-md:pt-0 md:p-6">
       <header className="rounded-lg bg-black p-5 text-white md:p-8">
         <p className="flex items-center gap-2 text-sm font-medium text-red-400">
           <Bot className="h-4 w-4" /> House Pros Hub

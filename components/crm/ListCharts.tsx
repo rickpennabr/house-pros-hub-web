@@ -1,6 +1,6 @@
 import { formatAmount } from '@/lib/invoices/format';
 import type { AgingBucket } from '@/lib/crm/invoice-books';
-import type { ChartMonth, ChartSlice, ContactChart, ExpenseChart, InvoiceChart, MaintenanceChart, ProjectChart } from '@/lib/crm/list-charts';
+import type { ChartMonth, ChartSlice, ContactChart, ExpenseChart, InvoiceChart, MaintenanceChart, ProjectChart, PurchaseOrderChart } from '@/lib/crm/list-charts';
 
 const SLICE_COLOR = ['#111111', '#404040', '#737373', '#a3a3a3', '#d4d4d4', '#dc2626', '#7f1d1d', '#b91c1c'];
 
@@ -319,6 +319,46 @@ export function MaintenanceListChart({
             series={[{ name: 'Visits', color: '#111111' }]}
             formatValue={(value) => new Intl.NumberFormat().format(value)}
           />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/** Purchase orders: what was ordered, from whom, by month. */
+export function PurchaseOrderListChart({ chart, filtered }: { chart: PurchaseOrderChart; filtered: boolean }) {
+  return (
+    <div className="space-y-4">
+      {filtered && <p className="text-xs text-gray-500">The chart follows this search and filter.</p>}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <RateCard label="Ordered" value={formatAmount(chart.orderedCents)} detail="Last 12 months" />
+        <RateCard label="This month" value={formatAmount(chart.thisMonthCents)} detail="Orders dated this month" />
+        <RateCard label="Still to arrive" value={formatAmount(chart.toArriveCents)} detail="Ordered, not received" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <section className="rounded-lg border-2 border-black bg-white p-4">
+          <h2 className="text-base font-semibold text-gray-900">By supplier</h2>
+          <p className="mt-0.5 text-xs text-gray-500">Last 12 months. The top six, then the rest as Other.</p>
+          {chart.suppliers.length === 0 ? (
+            <p className="mt-4 text-sm text-gray-500">No orders in the last 12 months.</p>
+          ) : (
+            <Bars
+              rows={chart.suppliers.map((row, index) => ({
+                key: row.key,
+                label: `${row.label} (${row.count})`,
+                valueLabel: formatAmount(row.cents),
+                amount: row.cents,
+                color: SLICE_COLOR[index % SLICE_COLOR.length],
+              }))}
+            />
+          )}
+        </section>
+        <section className="rounded-lg border-2 border-black bg-white p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-base font-semibold text-gray-900">Last 12 months</h2>
+            <p className="text-xs text-gray-500">What you ordered</p>
+          </div>
+          <MonthColumns months={chart.months} series={[{ name: 'Ordered', color: '#111111' }]} formatValue={formatAmount} />
         </section>
       </div>
     </div>

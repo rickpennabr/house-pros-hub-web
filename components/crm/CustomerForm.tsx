@@ -762,14 +762,10 @@ export function CustomerForm({
             />
           </FormField>
           <FormField label="Language to use when you send invoices">
-            <select
-              value={form.invoiceLanguage}
-              onChange={(e) => update('invoiceLanguage', e.target.value as 'en' | 'es')}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm bg-white text-black focus:outline-none focus:ring-2 focus:ring-black"
-            >
+            <Select value={form.invoiceLanguage} onChange={(e) => update('invoiceLanguage', e.target.value as 'en' | 'es')}>
               <option value="en">English</option>
               <option value="es">Spanish</option>
-            </select>
+            </Select>
           </FormField>
           <FormField
             label="Labor cost per hour ($)"

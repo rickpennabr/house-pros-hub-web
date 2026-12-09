@@ -91,7 +91,7 @@ export default function PlantCorrectionsPage() {
   }
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-2 md:space-y-4 p-4 max-md:pt-0">
       <div>
         <h1 className="flex items-center gap-2 text-xl font-semibold">
           <Sprout className="h-6 w-6 text-red-500" />

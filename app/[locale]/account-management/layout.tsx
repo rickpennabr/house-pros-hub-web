@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useTranslations, useLocale } from 'next-intl';
 import ProfileIcon from '@/components/pageslayout/ProfileIcon';
+import { AccountBottomBar } from '@/components/pageslayout/AccountBottomBar';
 
 interface AccountManagementLayoutProps {
   children: ReactNode;
@@ -18,7 +19,7 @@ export default function AccountManagementLayout({ children }: AccountManagementL
     <div className="min-h-screen w-full flex items-center justify-center p-2 md:p-0 bg-white">
       {/* Container: fixed height + scroll only inside card on all breakpoints; no window scroll */}
       <div className="w-full max-w-[960px] mx-auto bg-white flex flex-col min-h-0 border-2 border-black shadow-lg
-        h-[calc(100vh-1rem)] overflow-y-auto overflow-x-hidden
+        h-[calc(100vh-1rem)] overflow-y-auto overflow-x-hidden pb-24 md:pb-40
         md:my-2 md:rounded-lg md:h-[calc(100vh-1rem)]">
         {/* Header: home link, centered title, profile */}
         <header className="w-full h-[60px] shrink-0 border-b-2 border-black p-2 md:px-2 md:py-4">
@@ -58,6 +59,8 @@ export default function AccountManagementLayout({ children }: AccountManagementL
         {/* Page Content */}
         {children}
       </div>
+      {/* The home page's bottom bar (phones and PC), Home in place of Accounts. pb-24 / md:pb-40 above keep content clear of it. */}
+      <AccountBottomBar />
     </div>
   );
 }

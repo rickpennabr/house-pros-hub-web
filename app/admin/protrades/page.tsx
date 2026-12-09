@@ -1,4 +1,5 @@
 'use client';
+import { Select } from '@/components/ui/Select';
 import { uploadWithProgress } from '@/lib/upload/uploadWithProgress';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -125,11 +126,11 @@ function ItemEditor({ item, onClose, onSaved }: { item: Item; onClose: () => voi
   return (
     <Modal isOpen onClose={onClose} title={item.id ? `Edit ${item.name}` : ADD_LABEL[item.trade]} showHeader showCloseButton maxWidth="lg">
       <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className={label}>Type</label>
-            <select
-              className={input}
+            <Select
+              className="text-sm"
               value={draft.kind}
               onChange={(e) => setDraft((current) => ({ ...current, kind: e.target.value, unit: defaultUnitFor(current.trade, e.target.value) }))}
             >
@@ -138,7 +139,7 @@ function ItemEditor({ item, onClose, onSaved }: { item: Item; onClose: () => voi
                   {KIND_LABEL[kind.slug] ?? kind.slug}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <div>
             <label className={label}>Category</label>
@@ -152,7 +153,7 @@ function ItemEditor({ item, onClose, onSaved }: { item: Item; onClose: () => voi
             ) : null}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className={label}>Name</label>
             <input className={input} value={draft.name} onChange={(e) => set('name', e.target.value)} />
@@ -173,7 +174,7 @@ function ItemEditor({ item, onClose, onSaved }: { item: Item; onClose: () => voi
           <label className={label}>Description / care notes</label>
           <textarea className={`${input} min-h-[80px]`} value={draft.description ?? ''} onChange={(e) => set('description', e.target.value)} />
         </div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <label className={label}>Unit</label>
             <input className={input} value={draft.unit} onChange={(e) => set('unit', e.target.value)} />
@@ -361,7 +362,7 @@ export default function AdminProTradesPage() {
   };
 
   return (
-    <div className="space-y-4 pb-10">
+    <div className="space-y-2 md:space-y-4 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">ProTrades databases</h1>

@@ -33,7 +33,7 @@ export default function ProTradesPage() {
   const limit = state?.limit ?? null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-2 md:space-y-5">
       <div>
         <h1 className="text-xl font-semibold text-gray-900 md:text-2xl">ProTrades</h1>
         <p className="text-sm text-gray-600">{t('intro')}</p>

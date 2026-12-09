@@ -4,12 +4,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { PortalPropertyHistory, type PropertyHistory } from '@/components/crm/PortalPropertyHistory';
 import { FormField } from '@/components/ui/FormField';
-import { Building, Building2, Home, User } from 'lucide-react';
+import { Bell, Building, Building2, Home, User, Users } from 'lucide-react';
 import { contactDisplayName } from '@/lib/crm/contact-name';
 import { PortalNewActivity, type PortalActivityTab } from '@/components/crm/PortalNewActivity';
 import { HubCustomerImport } from '@/components/crm/HubCustomerImport';
 import { TypingSearchInput } from '@/components/common/TypingSearchInput';
 import { PickerSelect } from '@/components/ui/PickerSelect';
+import ViewToggle from '@/components/pageslayout/ViewToggle';
+import Modal from '@/components/ui/Modal';
+import { CustomerForm, emptyForm } from '@/components/crm/CustomerForm';
+import { PortalCustomersView } from '@/components/crm/PortalCustomersView';
+import { CrmStatCards, type CrmStatCard } from '@/components/crm/CrmStatCards';
 
 interface CustomerRow {
   id: string;
@@ -35,6 +40,10 @@ export default function CustomerPortalPage() {
   const [customerListOpen, setCustomerListOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const locale = (useParams()?.locale as string) || 'en';
+  /** Feed (recent activity and a customer's history) is the default; Table and Map list the customers. */
+  const [portalView, setPortalView] = useState<'feed' | 'list' | 'table' | 'map'>('feed');
+  /** The New customer modal (same as ProQuote's), opened from Add on the bar. */
+  const [addingCustomer, setAddingCustomer] = useState(false);
   /** The property picked for this customer; empty is their default house. */
   const [placeId, setPlaceId] = useState('');
   /** Tab the customer opens on: from New activity (or ?tab=), else Timeline. */
@@ -119,22 +128,84 @@ export default function CustomerPortalPage() {
   const property =
     properties.find((row) => row.id === placeId) ?? properties.find((row) => row.isDefault) ?? properties[0] ?? null;
 
+  const linked = customers.filter((row) => row.portal_user_id).length;
+  const waiting = customers.filter((row) => !row.portal_user_id && row.email).length;
+  const noEmail = customers.filter((row) => !row.portal_user_id && !row.email).length;
+  const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+  const statCards: CrmStatCard[] = [
+    { key: 'customers', label: 'Clients', value: String(customers.length), sub: 'With the Customer role' },
+    { key: 'linked', label: 'Linked', value: String(linked), sub: plural(linked, 'uses their account', 'use their account') },
+    { key: 'waiting', label: 'Waiting to sign in', value: String(waiting), sub: 'Have an email on file' },
+    { key: 'no_email', label: 'No email', value: String(noEmail), sub: 'Add one to invite them', alert: noEmail > 0 },
+  ];
+
   return (
-    <div className="p-0 md:p-6 max-w-4xl space-y-4">
-      <div className="!mb-2 md:!mb-4">
-        <h1 className="text-2xl font-semibold">Customer portal</h1>
-        <p className="mt-1 hidden text-sm text-gray-700 md:block">
-          Everything done for a customer, one property at a time: charges, invoices, estimates, maintenance, projects
+    <div className="flex w-full max-w-4xl flex-col gap-2 p-0 md:mx-auto md:gap-4 md:p-6">
+      {/* No page title: the menu tab already says Client portal. PC keeps the one-line description. */}
+      <div className="hidden md:block">
+        <p className="text-sm text-gray-700">
+          Everything done for a client, one property at a time: charges, invoices, estimates, maintenance, projects
           and files.
         </p>
       </div>
+      {/* Phones: stats come first (folded), like every CRM list. PC: under the title. */}
+      <div className="max-md:order-first">
+        <CrmStatCards cards={statCards} title="Client Stats" />
+      </div>
+      {/* Recent and Clients as tabs, the same buttons as a client's Timeline tabs. Table and Map are on the bottom bar. */}
+      <div className="min-w-0 overflow-x-auto" role="tablist" aria-label="Client portal views">
+        <div className="flex h-10 w-max items-center gap-2">
+          {([
+            { id: 'feed', label: 'Recent', icon: Bell, count: 0 },
+            { id: 'list', label: 'Clients', icon: Users, count: customers.length },
+          ] as const).map((item) => {
+            // Clients stays lit on the Table and Map views too: they are the client list in another form.
+            const selected = item.id === 'feed' ? portalView === 'feed' && !customer : portalView !== 'feed';
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => {
+                  if (item.id === 'feed' && customer) clearCustomer();
+                  setPortalView(item.id);
+                }}
+                className={`group flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg border-2 px-2.5 text-sm font-medium transition-all duration-300 md:gap-2 md:px-3 ${
+                  selected ? 'border-black bg-black text-white' : 'border-transparent bg-transparent text-black hover:border-gray-400'
+                }`}
+              >
+                <Icon className="h-[1.125rem] w-[1.125rem] text-red-500" />
+                <span className="whitespace-nowrap">{item.label}</span>
+                {item.count > 0 ? (
+                  <span className={`rounded-md px-1.5 text-xs font-semibold ${selected ? 'bg-white text-black' : 'bg-gray-100 text-gray-700'}`}>{item.count}</span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </div>
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
+      {portalView !== 'feed' ? (
+        <PortalCustomersView
+          view={portalView}
+          onOpen={(id) => {
+            setPortalView('feed');
+            setStartTab(undefined);
+            pickCustomer(id);
+          }}
+        />
+      ) : (
+      <>
+
       <FormField
+        labelClassName="max-md:hidden"
         label={
           <span className="inline-flex items-center gap-1.5">
             <User className="h-4 w-4 text-red-600" aria-hidden />
-            Customer
+            Client
           </span>
         }
       >
@@ -152,13 +223,13 @@ export default function CustomerPortalPage() {
               setCustomerListOpen(true);
             }}
             onBlur={() => setTimeout(() => setCustomerListOpen(false), 150)}
-            placeholder={customers.length ? 'Search customers by name, company or address' : 'No customers yet'}
-            clearLabel="Clear customer"
+            placeholder={customers.length ? 'Search clients by name, company or address' : 'No clients yet'}
+            clearLabel="Clear client"
           />
           {customerListOpen ? (
             <div className="absolute left-0 right-0 top-full z-30 mt-1 max-h-80 overflow-y-auto rounded-lg border-2 border-black bg-white shadow-lg">
               {matches.length === 0 ? (
-                <p className="p-3 text-sm text-gray-500">No customer matches “{customerQuery.trim()}”.</p>
+                <p className="p-3 text-sm text-gray-500">No client matches “{customerQuery.trim()}”.</p>
               ) : (
                 matches.slice(0, 100).map((row) => (
                   <button
@@ -246,11 +317,11 @@ export default function CustomerPortalPage() {
                   {locality ? <span className="block">{locality}</span> : null}
                 </p>
               ) : (
-                <p className="text-sm text-gray-700">No street on the customer yet.</p>
+                <p className="text-sm text-gray-700">No street on this client yet.</p>
               );
             })()}
             <p className="mt-1 text-xs text-gray-500">
-              {customer.email ? customer.email : 'No email on this customer.'}
+              {customer.email ? customer.email : 'No email on this client.'}
               {customer.portal_user_id ? ' · Linked to their account' : ' · Waiting for them to sign in with that email'}
             </p>
           </div>
@@ -258,6 +329,55 @@ export default function CustomerPortalPage() {
       ) : null}
 
       {customer && propertyData ? <PortalPropertyHistory key={`${customerId}:${startTab ?? ''}`} data={propertyData} locale={locale} customerId={customerId} initialTab={startTab} /> : null}
+      </>
+      )}
+
+      {/* Phone bar (and PC bar): Feed, Table, Map | Home in the center | Add customer. */}
+      <ViewToggle
+        currentView={portalView}
+        onViewChange={(view) => {
+          if (view === 'list' || view === 'table' || view === 'map') setPortalView(view);
+        }}
+        views={['list', 'table', 'map']}
+        hideBackgroundToggle
+        centerHome
+        onAdd={() => setAddingCustomer(true)}
+        addOpen={addingCustomer}
+        addLabel="Add client"
+      />
+
+      {addingCustomer ? (
+        <Modal
+          isOpen
+          onClose={() => setAddingCustomer(false)}
+          title="New client"
+          showHeader
+          maxWidth="6xl"
+          preventCloseOnOverlayClick
+          contentClassName="p-2 md:p-4"
+        >
+          <CustomerForm
+            inModal
+            mode="add"
+            initial={emptyForm}
+            lockedRoleSlug="customer"
+            onCancel={() => setAddingCustomer(false)}
+            onSuccess={async (created) => {
+              setAddingCustomer(false);
+              if (!created) return;
+              // Show the new customer's portal: reload the list so they are in it, then open them.
+              try {
+                await load();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Could not refresh customers');
+              }
+              setPortalView('feed');
+              setStartTab(undefined);
+              pickCustomer(created.id);
+            }}
+          />
+        </Modal>
+      ) : null}
     </div>
   );
 }

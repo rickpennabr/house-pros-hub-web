@@ -1,5 +1,6 @@
 'use client';
 
+import { Select } from '@/components/ui/Select';
 import { Calendar, DollarSign } from 'lucide-react';
 import { UseFormReturn } from 'react-hook-form';
 import { EstimateSchema } from '@/lib/schemas/estimate';
@@ -58,20 +59,17 @@ export default function BudgetTimelineAccordion({
           }
           error={undefined}
         >
-          <select
+          <Select
             {...register('budgetRange')}
-            className={`w-full px-4 py-2.5 border-2 rounded-lg focus:outline-none transition-all cursor-pointer ${
-              errors.budgetRange
-                ? 'border-red-500 focus:border-red-500'
-                : 'border-black'
-            } bg-white disabled:cursor-not-allowed`}
+            error={errors.budgetRange ? String(errors.budgetRange.message || 'invalid') : undefined}
+            className="cursor-pointer disabled:cursor-not-allowed"
             disabled={isSubmitting}
           >
             <option value="">{tFields('budgetRangePlaceholder')}</option>
             {budgetRanges.map((range) => (
               <option key={range.value} value={range.value}>{range.label}</option>
             ))}
-          </select>
+          </Select>
         </FormField>
 
         <FormField
@@ -83,20 +81,17 @@ export default function BudgetTimelineAccordion({
           }
           error={undefined}
         >
-          <select
+          <Select
             {...register('timeline')}
-            className={`w-full px-4 py-2.5 border-2 rounded-lg focus:outline-none transition-all cursor-pointer ${
-              errors.timeline
-                ? 'border-red-500 focus:border-red-500'
-                : 'border-black'
-            } bg-white disabled:cursor-not-allowed`}
+            error={errors.timeline ? String(errors.timeline.message || 'invalid') : undefined}
+            className="cursor-pointer disabled:cursor-not-allowed"
             disabled={isSubmitting}
           >
             <option value="">{tFields('timelinePlaceholder')}</option>
             {timelines.map((timeline) => (
               <option key={timeline.value} value={timeline.value}>{timeline.label}</option>
             ))}
-          </select>
+          </Select>
         </FormField>
       </div>
     </Accordion>

@@ -67,6 +67,9 @@ export function CRMSidebar({ locale, mobileCollapsed = false }: CRMSidebarProps)
   const [mounted, setMounted] = useState(false);
   const mobileNavRef = useRef<HTMLElement>(null);
   const didScrollNav = useRef(false);
+  /** Phone menu: the page the row was last centered for, and whether the user has moved the row since. */
+  const centeredPath = useRef<string | null>(null);
+  const userMovedNav = useRef(false);
   const dragHref = useRef<string | null>(null);
   const [navOrder, setNavOrder] = useState<string[] | null>(null);
   const { state: proTrades } = useProTrades();
@@ -244,10 +247,15 @@ export function CRMSidebar({ locale, mobileCollapsed = false }: CRMSidebarProps)
     };
   }, [pathname, setCustomerCount]);
 
+  // Phones: center the open page in the menu row. Runs again when the row changes after load (saved
+  // order, trade tools, count badges), until the user touches or scrolls the row themselves.
   useLayoutEffect(() => {
     if (!mounted) return;
     const nav = mobileNavRef.current;
     if (!nav || window.matchMedia('(min-width: 768px)').matches) return;
+    const newPage = centeredPath.current !== pathname;
+    if (newPage) userMovedNav.current = false;
+    else if (userMovedNav.current) return;
     const active = nav.querySelector<HTMLElement>('[data-nav-active="true"]');
     if (active) {
       // Center the open page (Dashboard on /crm) in the visible part of the row. The grid button
@@ -256,10 +264,11 @@ export function CRMSidebar({ locale, mobileCollapsed = false }: CRMSidebarProps)
       const itemRect = active.getBoundingClientRect();
       const visibleWidth = nav.clientWidth - 48;
       const delta = itemRect.left + itemRect.width / 2 - (navRect.left + visibleWidth / 2);
-      nav.scrollTo({ left: nav.scrollLeft + delta, behavior: didScrollNav.current ? 'smooth' : 'auto' });
+      nav.scrollTo({ left: nav.scrollLeft + delta, behavior: newPage && didScrollNav.current ? 'smooth' : 'auto' });
+      centeredPath.current = pathname;
     }
     didScrollNav.current = true;
-  }, [pathname, mounted]);
+  }, [pathname, mounted, navOrder, navItems.length, sectionCounts, crmChrome?.customerCount]);
 
   const isActiveRoute = (itemHref: string) => {
     if (!mounted) return false;
@@ -361,7 +370,13 @@ export function CRMSidebar({ locale, mobileCollapsed = false }: CRMSidebarProps)
       {/* Mobile: horizontal nav */}
       <div className={`no-print md:hidden w-full border-b-2 border-black bg-white shrink-0 z-40 ${mobileCollapsed ? 'pointer-events-none invisible h-0 min-h-0 max-h-0 overflow-hidden border-0 opacity-0' : ''}`}>
         <div className="relative flex items-center h-[60px] px-2 py-2">
-          <nav ref={mobileNavRef} className="flex items-center gap-3 overflow-x-auto scrollbar-custom flex-1 min-w-0 pr-12">
+          <nav
+            ref={mobileNavRef}
+            onTouchStart={() => { userMovedNav.current = true; }}
+            onWheel={() => { userMovedNav.current = true; }}
+            onPointerDown={() => { userMovedNav.current = true; }}
+            className="flex items-center gap-3 overflow-x-auto scrollbar-custom flex-1 min-w-0 pr-12"
+          >
             {mobileNavItems.map((item) => {
               const isActive = isActiveRoute(item.href);
               const Icon = item.icon;

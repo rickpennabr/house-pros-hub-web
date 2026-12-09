@@ -1,9 +1,12 @@
 'use client';
 
+import { Select } from '@/components/ui/Select';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, ExternalLink, Gift, Pencil, Plus, Star } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { MobileStatsAccordion } from '@/components/crm/MobileStatsAccordion';
 import { TypingSearchInput } from '@/components/common/TypingSearchInput';
 import { SimpleConfirmDialog } from '@/components/ui/SimpleConfirmDialog';
 
@@ -132,7 +135,7 @@ function PlanEditor({ plan, isNew, onClose, onSaved }: { plan: Plan; isNew: bool
   return (
     <Modal isOpen onClose={onClose} title={isNew ? 'New plan' : `Edit ${plan.name}`} showHeader showCloseButton maxWidth="lg">
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className={label}>Name</label>
             <input className={input} value={draft.name} onChange={(e) => set('name', e.target.value)} />
@@ -152,7 +155,7 @@ function PlanEditor({ plan, isNew, onClose, onSaved }: { plan: Plan; isNew: bool
           <label className={label}>Tagline</label>
           <input className={input} value={draft.tagline} onChange={(e) => set('tagline', e.target.value)} />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className={label}>Monthly price ($)</label>
             <input className={input} type="number" min="0" step="1" value={monthly} onChange={(e) => setMonthly(e.target.value)} />
@@ -169,7 +172,7 @@ function PlanEditor({ plan, isNew, onClose, onSaved }: { plan: Plan; isNew: bool
             </button>
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <label className={label}>Users included</label>
             <input
@@ -190,7 +193,7 @@ function PlanEditor({ plan, isNew, onClose, onSaved }: { plan: Plan; isNew: bool
             <input className={input} type="number" min="0" step="0.5" value={draft.storage_gb} onChange={(e) => set('storage_gb', Number(e.target.value))} />
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <label className={label}>ProTrades included</label>
             <input
@@ -285,20 +288,20 @@ function CompForm({ plans, target, onClose, onDone }: { plans: Plan[]; target: C
           <label className={label}>Account email</label>
           <input className={`${input} disabled:bg-gray-100`} type="email" value={email} disabled={Boolean(target)} onChange={(e) => setEmail(e.target.value)} />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className={label}>Plan</label>
-            <select className={input} value={plan} onChange={(e) => setPlan(e.target.value)}>
+            <Select className="text-sm" value={plan} onChange={(e) => setPlan(e.target.value)}>
               {plans.map((p) => (
                 <option key={p.slug} value={p.slug}>
                   {p.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <div>
             <label className={label}>Until (optional)</label>
-            <input className={input} type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
+            <Input type="date" value={until} onChange={(e) => setUntil(e.target.value)} className="text-sm" />
           </div>
         </div>
         <div>
@@ -395,7 +398,7 @@ export default function AdminSubscriptionsPage() {
       : null;
 
   return (
-    <div className="space-y-5 pb-10">
+    <div className="flex flex-col gap-2 pb-10 md:gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Subscriptions</h1>
@@ -419,7 +422,10 @@ export default function AdminSubscriptionsPage() {
       {error ? <p className="rounded-lg border-2 border-red-600 bg-red-50 p-3 text-sm text-red-700">{error}</p> : null}
       {notice ? <p className="rounded-lg border-2 border-green-700 bg-green-50 p-3 text-sm text-green-800">{notice}</p> : null}
 
+      {/* Phones: stats come first, folded (tap to open). PC: under the title, open. */}
       {stats ? (
+        <div className="max-md:order-first">
+        <MobileStatsAccordion title="Subscription Stats" storageKey="admin-subscriptions">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
           {[
             ['Monthly revenue', money(stats.mrrCents)],
@@ -433,6 +439,8 @@ export default function AdminSubscriptionsPage() {
               <p className="text-2xl font-bold">{value}</p>
             </div>
           ))}
+        </div>
+        </MobileStatsAccordion>
         </div>
       ) : null}
 

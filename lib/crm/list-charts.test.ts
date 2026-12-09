@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildContactChart, buildExpenseChart, buildInvoiceChart, buildProjectChart } from './list-charts';
+import { buildContactChart, buildExpenseChart, buildInvoiceChart, buildProjectChart, buildPurchaseOrderChart } from './list-charts';
 
 const NOW = new Date('2026-11-13T18:00:00.000Z');
 const OPTIONS = { now: NOW, timeZone: 'UTC' };
@@ -83,5 +83,27 @@ describe('buildContactChart', () => {
     assert.equal(chart.slices.find((slice) => slice.label === 'Customer')?.count, 1);
     assert.equal(chart.slices.find((slice) => slice.key === '')?.count, 1);
     assert.equal(chart.months[11].values[0], 1);
+  });
+});
+
+describe('buildPurchaseOrderChart', () => {
+  it('counts ordered POs by month and supplier, leaving out drafts and cancelled', () => {
+    const chart = buildPurchaseOrderChart(
+      [
+        { status: 'sent', totalCents: 10000, committedCents: 10000, orderDate: '2026-11-02', supplierName: 'Stone Co' },
+        { status: 'received', totalCents: 4000, committedCents: 0, orderDate: '2026-10-05', supplierName: 'Stone Co' },
+        { status: 'partial', totalCents: 3000, committedCents: 1000, orderDate: '2026-11-03', supplierName: null },
+        { status: 'draft', totalCents: 9000, committedCents: 0, orderDate: '2026-11-04', supplierName: 'Sand Inc' },
+        { status: 'cancelled', totalCents: 7000, committedCents: 7000, orderDate: '2026-11-05', supplierName: 'Sand Inc' },
+        { status: 'sent', totalCents: 2000, committedCents: 2000, orderDate: '2024-01-01', supplierName: 'Old Yard' },
+      ],
+      OPTIONS
+    );
+    assert.equal(chart.orderedCents, 17000);
+    assert.equal(chart.thisMonthCents, 13000);
+    assert.equal(chart.toArriveCents, 13000);
+    assert.deepEqual(chart.suppliers.map((s) => [s.label, s.cents, s.count]), [['Stone Co', 14000, 2], ['No supplier', 3000, 1]]);
+    assert.equal(chart.months.length, 12);
+    assert.equal(chart.months.at(-1)?.values[0], 13000);
   });
 });

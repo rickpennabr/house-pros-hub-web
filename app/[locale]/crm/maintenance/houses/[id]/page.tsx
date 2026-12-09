@@ -150,7 +150,7 @@ export default function MaintenanceHousePage() {
 
   if (loadError) {
     return (
-      <div className="w-full md:max-w-2xl md:mx-auto space-y-4 py-4">
+      <div className="w-full md:max-w-2xl md:mx-auto space-y-2 md:space-y-4 pb-4 md:pt-4">
         <Link href={backHref} className="flex items-center gap-2 text-gray-700 hover:text-black font-medium">
           <ArrowLeft className="w-5 h-5" /> Back
         </Link>
@@ -167,7 +167,7 @@ export default function MaintenanceHousePage() {
     : null;
 
   return (
-    <div className="w-full md:max-w-3xl md:mx-auto space-y-4 pb-24">
+    <div className="w-full md:max-w-3xl md:mx-auto space-y-2 md:space-y-4 pb-24">
       <div className="py-2 max-md:pt-0 flex items-center justify-between gap-4">
         <Link href={backHref} className="flex items-center gap-2 text-gray-700 hover:text-black font-medium">
           <ArrowLeft className="w-5 h-5 shrink-0" /> Houses

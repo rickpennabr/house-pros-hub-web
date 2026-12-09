@@ -255,7 +255,7 @@ export default function CRMCustomersPage() {
   }, [searchParams]);
   const isMobileSafe = mounted && isMobile;
   const showViewToggle = viewMode === 'table' && !isLoading;
-  const bottomPadding = showViewToggle && isAtBottom ? (isMobileSafe ? 'pb-[72px]' : 'pb-[140px]') : '';
+  const bottomPadding = showViewToggle && isAtBottom ? (isMobileSafe ? '' : 'pb-[140px]') : '';
   const actionsMenuRef = useRef<HTMLDivElement | null>(null);
   const actionsButtonRef = useRef<HTMLButtonElement | null>(null);
 

@@ -100,7 +100,7 @@ export default function ProbotSettingsPage() {
   const days = (max: number) => Array.from({ length: max }, (_, index) => index + 1);
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-4 p-4">
+    <div className="mx-auto w-full max-w-2xl space-y-2 md:space-y-4 p-4 max-md:pt-0">
       <Link href={`/${locale}/probot`} className="inline-flex items-center gap-1 text-sm text-gray-600 hover:text-black">
         <ArrowLeft className="h-4 w-4" />
         ProBot

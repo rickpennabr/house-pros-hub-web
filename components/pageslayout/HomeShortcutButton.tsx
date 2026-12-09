@@ -75,7 +75,7 @@ export function useHomeShortcut(): {
     signedIn,
     business,
     admin: false,
-    label: business ? t('customerPortal') : t('myPlaces'),
+    label: business ? t('clientPortal') : t('myPlaces'),
     href,
     url: `/${locale}${href}`,
     count: business ? counts.crm : counts.places,

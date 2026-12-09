@@ -393,7 +393,7 @@ export function InvoiceEditor({
                         if (due) setDueDate(due);
                       }}
                       placeholder="e.g. Due on receipt, Net 30"
-                      className="py-1.5 text-sm"
+                      className="text-sm"
                       list="invoice-payment-terms"
                     />
                     <datalist id="invoice-payment-terms">
@@ -409,7 +409,7 @@ export function InvoiceEditor({
                       value={poNumber}
                       onChange={(e) => setPoNumber(e.target.value.slice(0, 40))}
                       placeholder="Optional"
-                      className="py-1.5 text-sm"
+                      className="text-sm"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -422,7 +422,7 @@ export function InvoiceEditor({
                         const due = dueDateForTerms(e.target.value, paymentTerms);
                         if (due) setDueDate(due);
                       }}
-                      className="py-1.5 text-sm"
+                      className="text-sm"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -431,7 +431,7 @@ export function InvoiceEditor({
                       type="date"
                       value={dueDate}
                       onChange={(e) => setDueDate(e.target.value)}
-                      className="py-1.5 text-sm"
+                      className="text-sm"
                     />
                   </div>
                 </div>

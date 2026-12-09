@@ -223,7 +223,7 @@ export default function ToolDetailPage() {
 
   if (loadError) {
     return (
-      <div className="w-full md:max-w-3xl md:mx-auto space-y-4 py-4">
+      <div className="w-full md:max-w-3xl md:mx-auto space-y-2 md:space-y-4 pb-4 md:pt-4">
         <Link href={backHref} className="flex items-center gap-2 font-medium text-gray-700 hover:text-black">
           <ArrowLeft className="h-5 w-5" /> ProTools
         </Link>
@@ -242,7 +242,7 @@ export default function ToolDetailPage() {
     .join(' · ');
 
   return (
-    <div className="w-full md:max-w-3xl md:mx-auto space-y-4 pb-24">
+    <div className="w-full md:max-w-3xl md:mx-auto space-y-2 md:space-y-4 pb-24">
       <div className="flex items-center justify-between gap-4 py-2 max-md:pt-0">
         <Link href={backHref} className="flex items-center gap-2 font-medium text-gray-700 hover:text-black">
           <ArrowLeft className="h-5 w-5 shrink-0" /> ProTools

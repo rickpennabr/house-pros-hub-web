@@ -31,6 +31,8 @@ export interface ExpenseRow {
   unit: string | null;
   requested_by: string | null;
   ordered_by: string | null;
+  /** Photo of the receipt, when one was scanned or added. */
+  receipt_url?: string | null;
   created_at: string;
 }
 
@@ -65,6 +67,7 @@ export const EXPENSE_COLUMNS: AdminDataTableColumn<ExpenseRow>[] = [
   { id: 'supplier', label: 'Vendor', width: 180 },
   { id: 'category', label: 'Category', sortKey: 'category', width: 150 },
   { id: 'amount', label: 'Amount', sortKey: 'amount_cents', width: 120 },
+  { id: 'receipt', label: 'Receipt', width: 100 },
   { id: 'description', label: 'Material', width: 220, wrap: true },
   { id: 'quantity', label: 'Qty', width: 90 },
   { id: 'unit', label: 'Unit', width: 110 },
@@ -89,6 +92,8 @@ export function expenseCellText(row: ExpenseRow, columnId: string, projectName =
   switch (columnId) {
     case 'expense_date':
       return formatDate(row.expense_date);
+    case 'receipt':
+      return row.receipt_url ? 'Yes' : '';
     case 'type':
       return expenseTypeLabel(row.category, row.project_id);
     case 'project':

@@ -142,7 +142,7 @@ export default function ProToolsPage() {
   const addItem = () => router.push(`${base}/new`);
 
   return (
-    <div className="w-full space-y-4 pb-24">
+    <div className="flex w-full flex-col gap-2 pb-24 md:gap-4">
       <div className="flex flex-row items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-xl md:text-2xl font-semibold text-gray-900 inline-flex items-center gap-2">
@@ -162,7 +162,9 @@ export default function ProToolsPage() {
         ) : null}
       </div>
 
+      {/* Phones: stats come first (folded), like every CRM list. PC: under the title. */}
       {summary ? (
+        <div className="max-md:order-first">
         <MobileStatsAccordion title="Tool Stats" storageKey="Tool Stats">
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
           <Stat label="Items" value={String(summary.itemCount)} hint={`${summary.activeCount} in service`} />
@@ -175,6 +177,7 @@ export default function ProToolsPage() {
           />
         </div>
         </MobileStatsAccordion>
+        </div>
       ) : null}
 
       <div className="flex flex-col gap-2 md:flex-row md:items-center">

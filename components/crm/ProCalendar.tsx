@@ -34,6 +34,7 @@ import {
 import { canChangeAppointment, CHANGE_LEAD_MS } from '@/lib/booking/appointmentPolicy';
 import { TIME_OFF_CLASH_CODE, type ClashingBooking } from '@/lib/booking/timeOffClash';
 import { TimeOffClashNotice } from '@/components/crm/TimeOffClashNotice';
+import { CrmStatCards, type CrmStatCard } from '@/components/crm/CrmStatCards';
 
 type View = 'month' | 'week' | 'day' | 'agenda';
 
@@ -91,6 +92,14 @@ const TASK_LABEL: Record<string, string> = {
   follow_up: 'Follow up',
   other: 'Task',
 };
+
+/** Solid dot color for a chip, from its light background class (month view on phones). */
+function chipDot(chipClass: string): string {
+  if (chipClass.includes('emerald')) return 'bg-emerald-500';
+  if (chipClass.includes('sky')) return 'bg-sky-500';
+  if (chipClass.includes('amber')) return 'bg-amber-500';
+  return 'bg-gray-400';
+}
 
 function localKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -466,6 +475,8 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
     setTimeout(() => setLinkCopied(false), 2000);
   };
 
+  const todayKey = localKey(new Date());
+
   const chipsForDay = (key: string) => {
     const items: { id: string; label: string; className: string; onClick: () => void }[] = [];
     if (showBookings) {
@@ -522,7 +533,9 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
               setCursor(key);
               setView('day');
             }}
-            className="border-b-2 border-l-2 border-black px-1 py-2 text-left text-xs font-semibold"
+            className={`border-b-2 border-l-2 border-black px-1 py-2 text-left text-xs font-semibold ${
+              key === todayKey ? 'bg-black text-white' : [0, 6].includes(fromKey(key).getDay()) ? 'text-red-600' : ''
+            }`}
           >
             {fromKey(key).toLocaleDateString(locale, { weekday: 'short', day: 'numeric' })}
           </button>
@@ -590,8 +603,19 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
     </div>
   );
 
+  /** Calendar Stats: what is in view (the month, week or day on screen). */
+  const viewMonth = fromKey(cursor).getMonth();
+  const statDays = view === 'month' ? visibleDays.filter((key) => fromKey(key).getMonth() === viewMonth) : visibleDays;
+  const openDays = schedule ? statDays.filter((key) => schedule[dayKeyForDateKey(key, timezone)]?.open).length : statDays.length;
+  const statCards: CrmStatCard[] = [
+    { key: 'appointments', label: t('statAppointments'), value: String(bookings.filter((item) => item.status !== 'cancelled').length), sub: title },
+    { key: 'tasks', label: t('statTasks'), value: String(tasks.length), sub: title },
+    { key: 'timeoff', label: t('statTimeOff'), value: String(blocks.filter((item) => item.type === 'unavailable').length), sub: title },
+    { key: 'open', label: t('statOpenDays'), value: String(openDays), sub: t('statOfDays', { count: statDays.length }) },
+  ];
+
   return (
-    <div className="w-full min-w-0 max-w-full space-y-3 overflow-x-hidden pb-8">
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-2 overflow-x-hidden pb-8 md:gap-3">
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <h1 className="text-2xl font-bold text-black">{t('title')}</h1>
         {/* Phone: one row that scrolls sideways, Add task and Add block first. PC: Copy link, Add block, Add task. */}
@@ -615,6 +639,11 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
 
       {error && <p className="rounded-lg border-2 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {notice && <p className="rounded-lg border-2 border-black bg-emerald-50 px-3 py-2 text-sm">{notice}</p>}
+
+      {/* Phones: stats come first (folded), like every CRM list. PC: under the title. */}
+      <div className="max-md:order-first">
+        <CrmStatCards cards={statCards} title={t('statsTitle')} />
+      </div>
 
       <section className="rounded-lg border-2 border-black p-3">
         <button type="button" className="text-sm font-bold" onClick={() => setSettingsOpen((open) => !open)}>
@@ -842,17 +871,35 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
       </div>
 
       {view === 'month' && (
-        <div className="grid grid-cols-7 overflow-hidden rounded-lg border-2 border-black">
-          {Array.from({ length: 7 }, (_, index) => (
-            <div key={index} className="border-b-2 border-black bg-gray-50 px-1 py-1 text-center text-[11px] font-semibold">
-              {fromKey(addDays(startOfWeek(cursor), index)).toLocaleDateString(locale, { weekday: 'short' })}
-            </div>
-          ))}
+        <div className="grid grid-cols-7 overflow-hidden rounded-lg border-2 border-black bg-gray-300 gap-px">
+          {Array.from({ length: 7 }, (_, index) => {
+            const day = fromKey(addDays(startOfWeek(cursor), index));
+            const weekend = day.getDay() === 0 || day.getDay() === 6;
+            return (
+              <div
+                key={index}
+                className={`bg-black py-2 text-center text-[11px] font-bold uppercase tracking-wide md:text-xs ${weekend ? 'text-red-400' : 'text-white'}`}
+              >
+                {day.toLocaleDateString(locale, { weekday: 'short' })}
+              </div>
+            );
+          })}
           {visibleDays.map((key) => {
             const date = fromKey(key);
             const inMonth = date.getMonth() === fromKey(cursor).getMonth();
+            const weekend = date.getDay() === 0 || date.getDay() === 6;
+            const isToday = key === todayKey;
             const closed = schedule ? !schedule[dayKeyForDateKey(key, timezone)]?.open : false;
             const chips = chipsForDay(key);
+            const numberColor = isToday
+              ? 'bg-black text-white'
+              : weekend
+                ? inMonth
+                  ? 'text-red-600'
+                  : 'text-red-300'
+                : inMonth
+                  ? 'text-gray-900'
+                  : 'text-gray-400';
             return (
               <button
                 key={key}
@@ -861,16 +908,32 @@ export default function ProCalendar({ initialBusinessId }: ProCalendarProps) {
                   setCursor(key);
                   setView('day');
                 }}
-                className={`min-h-24 border-t border-l border-gray-200 p-1 text-left ${inMonth ? '' : 'opacity-40'} ${closed ? 'bg-gray-50' : 'bg-white'}`}
+                aria-current={isToday ? 'date' : undefined}
+                className={`flex min-h-20 flex-col items-stretch justify-start p-1 text-left transition-colors hover:bg-gray-100 md:min-h-28 md:p-1.5 ${
+                  !inMonth ? 'bg-gray-50' : closed ? 'bg-gray-50' : weekend ? 'bg-red-50' : 'bg-white'
+                }`}
               >
-                <span className="text-xs font-semibold">{date.getDate()}</span>
-                <div className="mt-1 space-y-0.5">
+                <span
+                  className={`flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold md:h-7 md:w-7 md:text-sm ${numberColor}`}
+                >
+                  {date.getDate()}
+                </span>
+                {/* Phones: a colored dot per item (labels do not fit). Larger screens: the labels. */}
+                {chips.length > 0 && (
+                  <div className={`mt-1 flex flex-wrap gap-1 sm:hidden ${inMonth ? '' : 'opacity-50'}`}>
+                    {chips.slice(0, 4).map((chip) => (
+                      <span key={chip.id} aria-hidden className={`h-2 w-2 rounded-full ${chipDot(chip.className)}`} />
+                    ))}
+                    {chips.length > 4 && <span className="text-[9px] leading-2 text-gray-500">+{chips.length - 4}</span>}
+                  </div>
+                )}
+                <div className={`mt-1 hidden space-y-0.5 sm:block ${inMonth ? '' : 'opacity-50'}`}>
                   {chips.slice(0, 3).map((chip) => (
-                    <span key={chip.id} className={`block truncate rounded px-1 text-[10px] ${chip.className}`}>
+                    <span key={chip.id} className={`block truncate rounded-md px-1.5 py-0.5 text-[10px] font-medium md:text-[11px] ${chip.className}`}>
                       {chip.label}
                     </span>
                   ))}
-                  {chips.length > 3 && <span className="text-[10px] text-gray-500">+{chips.length - 3}</span>}
+                  {chips.length > 3 && <span className="text-[10px] font-medium text-gray-500">+{chips.length - 3}</span>}
                 </div>
               </button>
             );

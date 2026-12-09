@@ -1,4 +1,5 @@
 'use client';
+import { Select } from '@/components/ui/Select';
 import { uploadWithProgress } from '@/lib/upload/uploadWithProgress';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -294,21 +295,20 @@ export default function BusinessServicesTab({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block text-sm">
               <span className="mb-1 block font-medium">{t('priceType')}</span>
-              <select
+              <Select
                 value={form.priceType}
                 onChange={(event) => setForm((current) => ({ ...current, priceType: event.target.value as ServicePriceType }))}
-                className="w-full rounded-lg border-2 border-black bg-white p-2"
               >
                 {SERVICE_PRICE_TYPES.map((type) => (
                   <option key={type} value={type}>
                     {type === 'fixed' ? t('fixed') : type === 'starting_at' ? t('startingAt') : t('range')}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="block text-sm">
               <span className="mb-1 block font-medium">{t('unit')}</span>
-              <select
+              <Select
                 value={form.unit}
                 onChange={(event) =>
                   setForm((current) => ({
@@ -317,14 +317,13 @@ export default function BusinessServicesTab({
                     unitLabel: '',
                   }))
                 }
-                className="w-full rounded-lg border-2 border-black bg-white p-2"
               >
                 {SERVICE_UNITS.map((unit) => (
                   <option key={unit} value={unit}>
                     {unitLabels[unit]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <Input
               type="number"

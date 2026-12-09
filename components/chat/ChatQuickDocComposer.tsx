@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ExternalLink, FolderOpen, Loader2, Plus, X } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
+import { Input } from '@/components/ui/Input';
 import { DEFAULT_UNIT } from '@/lib/constants/unitOptions';
 import { todayISO } from '@/lib/invoices/format';
 
@@ -240,12 +241,7 @@ export default function ChatQuickDocComposer({
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs font-medium text-gray-600">
               {kind === 'estimate' ? t('crmComposerValidUntil') : t('crmComposerDueDate')}
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="mt-1 h-10 w-full rounded-lg border border-gray-300 px-3 text-sm text-gray-900 focus:border-black focus:outline-none"
-              />
+              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="mt-1 text-sm" />
             </label>
             {kind === 'estimate' ? (
               <label className="block text-xs font-medium text-gray-600">

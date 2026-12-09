@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Plus, Repeat, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { FormField } from '@/components/ui/FormField';
 import { Input } from '@/components/ui/Input';
@@ -41,6 +41,10 @@ export function RecurringBusyTimes({
   const t = useTranslations('proCalendar');
   const locale = useLocale();
   const [adding, setAdding] = useState(false);
+  /** The busy time being changed, or null when the form adds a new one. */
+  const [editingId, setEditingId] = useState<string | null>(null);
+  /** An "until" date set earlier on a repeating busy time; kept when it is edited (the form has no field for it). */
+  const [keptEndsOn, setKeptEndsOn] = useState<string | null>(null);
   const [days, setDays] = useState<number[]>([]);
   const [start, setStart] = useState('08:00');
   const [end, setEnd] = useState('17:00');
@@ -74,7 +78,35 @@ export function RecurringBusyTimes({
     if (!timesTouched) applyHours(next);
   };
 
+  const openEdit = (block: RecurringBlock) => {
+    const oneWeek = isOneWeekBlock(block);
+    setEditingId(block.id);
+    setKeptEndsOn(oneWeek ? null : block.ends_on);
+    setDays([...block.weekdays].sort());
+    setStart(block.start_time.slice(0, 5));
+    setEnd(block.end_time.slice(0, 5));
+    setTimesTouched(true);
+    setEvery(oneWeek ? 0 : block.every_weeks);
+    setStartsOn(block.starts_on);
+    setNote(block.note ?? '');
+    setError(null);
+    setClash(null);
+    setAdding(true);
+  };
+
+  const closeForm = () => {
+    setAdding(false);
+    setEditingId(null);
+    setClash(null);
+  };
+
   const openForm = () => {
+    setEditingId(null);
+    setKeptEndsOn(null);
+    setDays([]);
+    setNote('');
+    setEvery(1);
+    setStartsOn(new Date().toLocaleDateString('en-CA'));
     setTimesTouched(false);
     applyHours(days);
     setError(null);
@@ -108,8 +140,8 @@ export function RecurringBusyTimes({
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch('/api/crm/recurring-blocks', {
-        method: 'POST',
+      const res = await fetch(editingId ? `/api/crm/recurring-blocks/${editingId}` : '/api/crm/recurring-blocks', {
+        method: editingId ? 'PATCH' : 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -118,7 +150,7 @@ export function RecurringBusyTimes({
           endTime: end,
           everyWeeks: every === 0 ? 1 : every,
           startsOn,
-          endsOn: every === 0 ? oneWeekEndsOn(startsOn) : null,
+          endsOn: every === 0 ? oneWeekEndsOn(startsOn) : keptEndsOn && keptEndsOn >= startsOn ? keptEndsOn : null,
           note,
           allowOverlap,
         }),
@@ -129,8 +161,7 @@ export function RecurringBusyTimes({
         return;
       }
       if (!res.ok) throw new Error(data.error || t('saveFailed'));
-      setClash(null);
-      setAdding(false);
+      closeForm();
       setDays([]);
       setNote('');
       onChanged();
@@ -149,53 +180,11 @@ export function RecurringBusyTimes({
       setError(data.error || t('saveFailed'));
       return;
     }
+    if (editingId === id) closeForm();
     onChanged();
   };
 
-  return (
-    <div className="space-y-2 border-t-2 border-gray-200 pt-3">
-      <p className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-        <Repeat className="h-4 w-4 text-red-500" />
-        {t('repeatTitle')}
-      </p>
-      <p className="text-sm text-gray-600">{t('repeatHelp')}</p>
-
-      {!loaded ? (
-        <div className="h-10 animate-pulse rounded-lg bg-gray-100" aria-busy="true" />
-      ) : blocks.length === 0 ? (
-        <p className="text-sm text-gray-500">{t('repeatEmpty')}</p>
-      ) : (
-        <ul className="space-y-2">
-          {blocks.map((block) => (
-            <li key={block.id} className="flex items-center justify-between gap-3 rounded-lg border-2 border-black px-3 py-2 text-sm">
-              <div className="min-w-0">
-                <p className="font-medium">
-                  {block.weekdays.map((day) => weekdayLabel(DAY_KEYS[day], locale)).join(', ')} · {formatHm(block.start_time, locale)}–
-                  {formatHm(block.end_time, locale)}
-                </p>
-                <p className="text-xs text-gray-600">
-                  {isOneWeekBlock(block)
-                    ? t('repeatOneWeekRange', { from: block.starts_on, to: block.ends_on })
-                    : `${everyLabel(block.every_weeks)} · ${t('repeatStartsOn')} ${block.starts_on}${
-                        block.ends_on ? ` · ${t('repeatUntil', { date: block.ends_on })}` : ''
-                      }`}
-                  {block.note ? ` · ${block.note}` : ''}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => void remove(block.id)}
-                className="flex h-9 shrink-0 items-center gap-1 rounded-lg border-2 border-black px-2 text-xs font-medium hover:bg-gray-50 cursor-pointer"
-              >
-                <Trash2 className="h-4 w-4 text-red-500" />
-                {t('repeatRemove')}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {adding ? (
+  const renderForm = () => (
         <div className="space-y-3 rounded-lg border-2 border-black p-3">
           <div>
             <p className="mb-1 text-sm font-medium">{t('repeatDays')}</p>
@@ -272,15 +261,80 @@ export function RecurringBusyTimes({
           ) : (
             <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm" variant="primary" disabled={saving} onClick={() => void save()}>
-                {saving ? t('saving') : t('repeatSave')}
+                {saving ? t('saving') : editingId ? t('repeatUpdate') : t('repeatSave')}
               </Button>
-              <Button type="button" size="sm" variant="secondary" onClick={() => setAdding(false)}>
+              <Button type="button" size="sm" variant="secondary" onClick={closeForm}>
                 {t('repeatCancel')}
               </Button>
             </div>
           )}
         </div>
+  );
+
+  return (
+    <div className="space-y-2 border-t-2 border-gray-200 pt-3">
+      <p className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+        <Repeat className="h-4 w-4 text-red-500" />
+        {t('repeatTitle')}
+      </p>
+      <p className="text-sm text-gray-600">{t('repeatHelp')}</p>
+
+      {!loaded ? (
+        <div className="h-10 animate-pulse rounded-lg bg-gray-100" aria-busy="true" />
+      ) : blocks.length === 0 ? (
+        <p className="text-sm text-gray-500">{t('repeatEmpty')}</p>
       ) : (
+        <ul className="space-y-2">
+          {blocks.map((block) => (
+            <li key={block.id} className="space-y-2">
+              <div
+                className={`flex items-center justify-between gap-3 rounded-lg border-2 px-3 py-2 text-sm ${
+                  editingId === block.id ? 'border-red-500' : 'border-black'
+                }`}
+              >
+              <div className="min-w-0">
+                <p className="font-medium">
+                  {block.weekdays.map((day) => weekdayLabel(DAY_KEYS[day], locale)).join(', ')} · {formatHm(block.start_time, locale)}–
+                  {formatHm(block.end_time, locale)}
+                </p>
+                <p className="text-xs text-gray-600">
+                  {isOneWeekBlock(block)
+                    ? t('repeatOneWeekRange', { from: block.starts_on, to: block.ends_on })
+                    : `${everyLabel(block.every_weeks)} · ${t('repeatStartsOn')} ${block.starts_on}${
+                        block.ends_on ? ` · ${t('repeatUntil', { date: block.ends_on })}` : ''
+                      }`}
+                  {block.note ? ` · ${block.note}` : ''}
+                </p>
+              </div>
+              <div className="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  onClick={() => (editingId === block.id ? closeForm() : openEdit(block))}
+                  aria-expanded={editingId === block.id}
+                  className="flex h-9 items-center gap-1 rounded-lg border-2 border-black px-2 text-xs font-medium hover:bg-gray-50 cursor-pointer"
+                >
+                  <Pencil className="h-4 w-4 text-red-500" />
+                  {t('repeatEdit')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void remove(block.id)}
+                  className="flex h-9 items-center gap-1 rounded-lg border-2 border-black px-2 text-xs font-medium hover:bg-gray-50 cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4 text-red-500" />
+                  {t('repeatRemove')}
+                </button>
+              </div>
+              </div>
+              {adding && editingId === block.id ? renderForm() : null}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {adding && !editingId ? (
+        renderForm()
+      ) : adding ? null : (
         <Button type="button" size="sm" variant="secondary" onClick={openForm} className="inline-flex items-center gap-1">
           <Plus className="h-4 w-4" />
           {t('repeatAdd')}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Select } from '@/components/ui/Select';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import Modal from '@/components/ui/Modal';
@@ -239,21 +240,21 @@ export default function AdminBlogPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm font-medium text-black">
               Language
-              <select
+              <Select
                 value={form.locale}
                 onChange={(event) =>
                   setForm((current) => ({ ...current, locale: event.target.value as BlogFormState['locale'] }))
                 }
-                className={fieldClass}
+                className="mt-1 text-sm"
               >
                 <option value="en">English</option>
                 <option value="es">Spanish</option>
                 <option value="pt">Portuguese</option>
-              </select>
+              </Select>
             </label>
             <label className="text-sm font-medium text-black">
               Category
-              <select
+              <Select
                 value={form.category}
                 onChange={(event) =>
                   setForm((current) => ({
@@ -261,11 +262,11 @@ export default function AdminBlogPage() {
                     category: event.target.value as BlogFormState['category'],
                   }))
                 }
-                className={fieldClass}
+                className="mt-1 text-sm"
               >
                 <option value="hardscape">Hardscape</option>
                 <option value="landscape">Landscape</option>
-              </select>
+              </Select>
             </label>
           </div>
 

@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import type { ScanStats } from '@/lib/qr/types'
 import { QrPrint } from '@/components/qr/QrPrint'
 import { QrStats } from '@/components/qr/QrStats'
+import { MobileStatsAccordion } from '@/components/crm/MobileStatsAccordion'
 
 interface Mine {
   id: string
@@ -61,7 +62,13 @@ export function MyQrCode() {
   if (!code || !stats) return <p className="text-sm text-gray-600">Loading…</p>
 
   return (
-    <div className="space-y-4 max-w-3xl">
+    <div className="w-full space-y-2 md:space-y-4 max-w-3xl md:mx-auto">
+      {/* Phones: stats first, folded like every CRM page; tap to open. PC: under the QR code. */}
+      <div className="md:hidden">
+        <MobileStatsAccordion title="QR Code Stats" storageKey="qrcode">
+          <QrStats stats={stats} />
+        </MobileStatsAccordion>
+      </div>
       <div>
         <h1 className="text-2xl font-semibold">Your QR code</h1>
         <p className="text-sm text-gray-700 mt-1">
@@ -69,7 +76,9 @@ export function MyQrCode() {
         </p>
       </div>
       <QrPrint url={code.url} fileName="my-card-qr.png" />
-      <QrStats stats={stats} />
+      <div className="hidden md:block">
+        <QrStats stats={stats} />
+      </div>
       <form onSubmit={onSave} className="border-2 border-black rounded-lg p-4 space-y-3">
         <label className="block text-sm font-medium" htmlFor="qr-destination">
           Opens this link

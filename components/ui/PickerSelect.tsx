@@ -133,7 +133,7 @@ export function PickerSelect({
               setQuery(event.target.value);
               setOpen(true);
             }}
-            className="min-h-12 w-full rounded-lg border-2 border-black bg-white py-2 pl-10 pr-9 text-base text-black placeholder:text-gray-500 focus:outline-none disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-400"
+            className="min-h-11 w-full rounded-lg border-2 border-black bg-white py-2 pl-10 pr-9 text-base text-black placeholder:text-gray-500 focus:outline-none disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-400"
           />
           <ChevronDown className={`pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
         </div>
@@ -146,7 +146,7 @@ export function PickerSelect({
         aria-expanded={open}
         aria-controls={listId}
         aria-label={ariaLabel}
-        className="flex min-h-12 w-full items-center justify-between gap-2 rounded-lg border-2 border-black bg-white px-2 py-2 text-left text-black transition-all disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-400 md:px-3"
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border-2 border-black bg-white px-2 py-2 text-left text-black transition-all disabled:cursor-not-allowed disabled:border-gray-300 disabled:text-gray-400 md:px-3"
       >
         <span className={`min-w-0 truncate ${current || (value === '' && noneLabel) ? '' : 'text-gray-500'}`}>{shown}</span>
         <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />

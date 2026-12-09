@@ -323,12 +323,12 @@ export function ProbotFollowupCard({ card, canAnswer }: { card: ChatProbotFollow
           <>
             <label className="block text-xs font-medium text-gray-700">
               {w.startDate}
-              <input
+              <Input
                 type="date"
                 value={startDate}
                 min={todayIso()}
                 onChange={(event) => setStartDate(event.target.value)}
-                className="mt-1 block h-10 w-full rounded-lg border-2 border-black bg-white px-3 text-sm"
+                className="mt-1 text-sm"
               />
             </label>
             <button type="button" disabled={busy || !startDate} onClick={() => void act({ do: 'start_date', date: startDate })} className={bigButton}>

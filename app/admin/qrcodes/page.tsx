@@ -93,7 +93,7 @@ export default function AdminQrCodesPage() {
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-5xl">
+    <div className="p-4 md:p-6 space-y-2 md:space-y-6 max-w-5xl max-md:pt-0">
       <div>
         <h1 className="text-2xl font-semibold">QR code system</h1>
         <p className="text-sm text-gray-700 mt-1">

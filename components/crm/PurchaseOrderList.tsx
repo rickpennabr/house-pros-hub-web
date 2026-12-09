@@ -1,12 +1,49 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { CRMSearchField } from '@/components/crm/CRMSearchField';
 import { money, PO_STATUS_CLASS, PO_STATUS_LABEL, PurchaseOrderEditor, type PurchaseOrderView } from '@/components/crm/PurchaseOrderEditor';
 import type { PoStatus } from '@/lib/crm/purchase-orders';
 import { CrmStatCards, type CrmStatCard } from '@/components/crm/CrmStatCards';
+import ViewToggle, { type ViewType } from '@/components/pageslayout/ViewToggle';
+import { AdminDataTable, type AdminDataTableColumn } from '@/components/admin/AdminDataTable';
+import { PurchaseOrderListChart } from '@/components/crm/ListCharts';
+import { buildPurchaseOrderChart } from '@/lib/crm/list-charts';
+
+type PoView = 'list' | 'table' | 'chart';
+const PO_VIEWS: PoView[] = ['list', 'table', 'chart'];
+const PO_VIEW_KEY = 'crm-purchase-orders-view';
+
+const TABLE_COLUMNS: AdminDataTableColumn<PurchaseOrderView>[] = [
+  { id: 'poNumber', label: 'PO', width: 130 },
+  { id: 'status', label: 'Status', width: 110 },
+  { id: 'supplierName', label: 'Supplier', width: 180 },
+  { id: 'projectName', label: 'Project', width: 180 },
+  { id: 'orderDate', label: 'Ordered', width: 120 },
+  { id: 'neededBy', label: 'Needed by', width: 120 },
+  { id: 'lines', label: 'Items', width: 80 },
+  { id: 'totalCents', label: 'Total', width: 120 },
+  { id: 'committedCents', label: 'To arrive', width: 120 },
+];
+
+function poCell(po: PurchaseOrderView, columnId: string): string {
+  switch (columnId) {
+    case 'status':
+      return PO_STATUS_LABEL[po.status];
+    case 'lines':
+      return String(po.lines.length);
+    case 'totalCents':
+      return money(po.totalCents);
+    case 'committedCents':
+      return po.committedCents > 0 ? money(po.committedCents) : '';
+    default: {
+      const value = po[columnId as keyof PurchaseOrderView];
+      return value == null ? '' : String(value);
+    }
+  }
+}
 
 type Filter = 'all' | 'open' | 'draft' | 'received' | 'cancelled';
 const FILTERS: { key: Filter; label: string }[] = [
@@ -26,6 +63,19 @@ export function PurchaseOrderList({ projectId, compact = false }: { projectId?: 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<{ id: string | null } | null>(null);
+  /** CRM page only: List, Table or Chart, remembered on this device. */
+  const [view, setViewState] = useState<PoView>('list');
+  useEffect(() => {
+    const saved = window.localStorage.getItem(PO_VIEW_KEY) as PoView | null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the saved view once in the browser
+    if (saved && PO_VIEWS.includes(saved)) setViewState(saved);
+  }, []);
+  const setView = (next: ViewType) => {
+    if (!PO_VIEWS.includes(next as PoView)) return;
+    setViewState(next as PoView);
+    window.localStorage.setItem(PO_VIEW_KEY, next);
+  };
+  const pageView: PoView = compact || projectId ? 'list' : view;
 
   const load = useCallback(async () => {
     try {
@@ -55,6 +105,7 @@ export function PurchaseOrderList({ projectId, compact = false }: { projectId?: 
     if (!q) return true;
     return [po.poNumber, po.supplierName, po.projectName, ...po.lines.map((l) => l.description)].some((v) => v?.toLowerCase().includes(q));
   });
+  const chart = useMemo(() => (pageView === 'chart' ? buildPurchaseOrderChart(shown, { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }) : null), [pageView, shown]);
   const toArrive = orders.reduce((sum, po) => sum + po.committedCents, 0);
   const bucket = (match: (po: PurchaseOrderView) => boolean) => {
     const list = orders.filter(match);
@@ -72,11 +123,34 @@ export function PurchaseOrderList({ projectId, compact = false }: { projectId?: 
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2 md:space-y-3">
+      {/* Purchase orders page: the CRM bottom bar (List, Table, Chart); Add starts a new PO. */}
+      {!compact && !projectId ? (
+        <div>
+          <ViewToggle
+            portaled={false}
+            currentView={view}
+            onViewChange={setView}
+            views={PO_VIEWS}
+            hideBackgroundToggle
+            onAdd={() => setOpen({ id: null })}
+            addLabel="New PO"
+            addOpen={open?.id === null}
+          />
+        </div>
+      ) : null}
       {!compact ? (
         <>
+          {/* Stats first, like every CRM list (folded on phones). */}
+          <CrmStatCards
+            cards={poCards}
+            active={filter === 'all' ? '' : filter}
+            onSelect={(key) => setFilter(key === 'open_arrive' ? 'open' : ((key || 'all') as Filter))}
+            title="Purchase Order Stats"
+          />
           <CRMSearchField value={search} onChange={setSearch} placeholder="Search POs, suppliers, items…" />
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* New PO is the Add button on the bottom bar. */}
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex flex-wrap gap-1">
               {FILTERS.map((f) => (
                 <button
@@ -89,16 +163,7 @@ export function PurchaseOrderList({ projectId, compact = false }: { projectId?: 
                 </button>
               ))}
             </div>
-            <Button onClick={() => setOpen({ id: null })}>
-              <Plus className="mr-1 h-4 w-4" /> New PO
-            </Button>
           </div>
-          <CrmStatCards
-            cards={poCards}
-            active={filter === 'all' ? '' : filter}
-            onSelect={(key) => setFilter(key === 'open_arrive' ? 'open' : ((key || 'all') as Filter))}
-            title="Purchase Order Stats"
-          />
         </>
       ) : (
         <div className="flex items-center justify-between gap-2">
@@ -113,6 +178,29 @@ export function PurchaseOrderList({ projectId, compact = false }: { projectId?: 
 
       {loading ? (
         <div className="flex justify-center p-6"><Loader2 className="h-5 w-5 animate-spin text-gray-400" /></div>
+      ) : pageView === 'chart' && chart ? (
+        <PurchaseOrderListChart chart={chart} filtered={Boolean(q) || filter !== 'all'} />
+      ) : pageView === 'table' ? (
+        <AdminDataTable
+          clientSide
+          columnOrderKey="crm-purchase-orders"
+          exportName="purchase-orders"
+          columns={TABLE_COLUMNS}
+          data={shown}
+          total={shown.length}
+          pageSize={25}
+          hideSearch
+          isLoading={false}
+          hasLoadedOnce
+          error={null}
+          getRowId={(po) => po.id}
+          getCellText={poCell}
+          renderCell={(po, columnId) => poCell(po, columnId) || '—'}
+          onRowClick={(po) => setOpen({ id: po.id })}
+          emptyMessage={orders.length ? 'No purchase orders match.' : 'No purchase orders yet.'}
+          itemLabel="purchase orders"
+          primaryColumnId="poNumber"
+        />
       ) : shown.length === 0 ? (
         <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500">
           {orders.length ? 'No purchase orders match.' : 'No purchase orders yet.'}

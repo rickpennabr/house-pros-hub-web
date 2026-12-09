@@ -1,5 +1,6 @@
 'use client';
 
+import { PickerSelect } from '@/components/ui/PickerSelect';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
@@ -309,19 +310,14 @@ function FilterSelect({
   return (
     <label className="flex min-w-0 w-full flex-col gap-1">
       <span className="text-xs font-semibold text-black md:sr-only">{label}</span>
-      <select
+      <PickerSelect
         value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-10 w-full cursor-pointer rounded-md border-2 border-black bg-white px-2 text-sm text-black"
+        onChange={onChange}
+        options={normalized}
+        placeholder={label}
+        noneLabel={allLabel}
         aria-label={label}
-      >
-        <option value="">{value ? allLabel : label}</option>
-        {normalized.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      />
     </label>
   );
 }

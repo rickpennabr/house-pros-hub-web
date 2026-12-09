@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, ChartColumn, List, Map, Plus, Table2 } from 'lucide-react';
+import { Bell, CalendarDays, ChartColumn, Home, List, Map, Plus, Table2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { LuIdCard } from 'react-icons/lu';
 import { useBackgroundMode } from '@/contexts/BackgroundModeContext';
@@ -14,8 +14,13 @@ import { HouseMark } from '@/components/icons/HouseMark';
 import { HomeShortcutButton, useHomeShortcut } from '@/components/pageslayout/HomeShortcutButton';
 import { BarNotch, NotchedBarBg } from '@/components/pageslayout/BusinessListMobileBottomBar';
 import { NotificationCount } from '@/components/ui/NotificationCount';
+import { useProBotTransition } from '@/contexts/ProBotTransitionContext';
+import { useChatOptional } from '@/contexts/ChatContext';
 
-export type ViewType = 'card' | 'list' | 'schedule' | 'table' | 'map' | 'chart';
+/** Black screen before ProBot opens, the same as the home page bar. */
+const PROBOT_BLACKOUT_MS = 500;
+
+export type ViewType = 'feed' | 'card' | 'list' | 'schedule' | 'table' | 'map' | 'chart';
 
 interface ViewToggleProps {
   currentView: ViewType;
@@ -49,6 +54,10 @@ interface ViewToggleProps {
    * The directory shell renders outside that card and paints the bar in the first HTML.
    */
   portaled?: boolean;
+  /** The center house goes to the Hub home page (used where the page is itself the house's target, e.g. the Customer portal). */
+  centerHome?: boolean;
+  /** The Accounts button is Home (the Hub home page) instead, on the Account management page itself. */
+  accountHome?: boolean;
 }
 
 interface ViewOption {
@@ -58,6 +67,7 @@ interface ViewOption {
 }
 
 const VIEW_OPTIONS: ViewOption[] = [
+  { type: 'feed', icon: Bell, labelKey: 'view.feed' },
   { type: 'card', icon: LuIdCard, labelKey: 'view.card' },
   { type: 'list', icon: List, labelKey: 'view.list' },
   { type: 'schedule', icon: CalendarDays, labelKey: 'view.schedule' },
@@ -83,6 +93,8 @@ export default function ViewToggle({
   showAccount: showAccountProp = false,
   showCrm: showCrmProp = false,
   portaled = true,
+  centerHome = false,
+  accountHome = false,
 }: ViewToggleProps) {
   const router = useRouter();
   const locale = useLocale();
@@ -105,6 +117,25 @@ export default function ViewToggle({
   useEffect(() => setMounted(true), []);
 
   const views = VIEW_OPTIONS.filter((view) => enabledViews.includes(view.type));
+  /** CRM phone bar: ProBot left of Add (on PC ProBot is the floating bot). */
+  const showPhoneProbot = inCrm;
+  const { setTransitioningToProbot } = useProBotTransition();
+  const probotUnread = useChatOptional()?.chatUnreadCount ?? 0;
+  const openProbot = () => {
+    setTransitioningToProbot(true);
+    setTimeout(() => router.push(`/${locale}/probot`), PROBOT_BLACKOUT_MS);
+  };
+  /** Phone bar, views side: keeps the picked view in sight when the side scrolls. */
+  const phoneViewsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const side = phoneViewsRef.current;
+    const picked = side?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!side || !picked) return;
+    const left = picked.offsetLeft;
+    const right = left + picked.offsetWidth;
+    if (left < side.scrollLeft) side.scrollTo({ left, behavior: 'smooth' });
+    else if (right > side.scrollLeft + side.clientWidth) side.scrollTo({ left: right - side.clientWidth, behavior: 'smooth' });
+  }, [currentView, mounted]);
 
   const isDynamic = mode === 'dynamic';
   const isHidden = false;
@@ -272,9 +303,19 @@ export default function ViewToggle({
   /* PC: the same look as the phone bar. Each item is an icon in a square with its label under it,
      the house raised in the center (My Places, or Customer portal on a business profile) in a
      notch, views on the left, account actions on the right. ProBot stays the floating bot on PC. */
-  const homeTarget = home.signedIn
-    ? home.url
-    : `/signup?role=customer&returnUrl=${encodeURIComponent(`/${locale}/myplaces`)}`;
+  const homeTarget = centerHome
+    ? `/${locale}`
+    : home.signedIn
+      ? home.url
+      : `/signup?role=customer&returnUrl=${encodeURIComponent(`/${locale}/myplaces`)}`;
+  const centerLabel = centerHome ? t('view.home') : home.signedIn ? home.label : t('account.myPlaces');
+  /** The raised center house: the Hub home page, or the profile's house with its unread count. */
+  const centerIcon = (
+    <span className="relative z-10 -mt-[46px] -translate-y-[9px] flex h-[53px] w-[53px] items-center justify-center rounded-lg bg-black">
+      {centerHome ? <Home className="h-8 w-8 text-white" aria-hidden /> : <HouseMark variant="plain" tone="light" className="h-10 w-10" />}
+      {!centerHome && home.signedIn ? <NotificationCount count={home.count} className="pointer-events-none absolute -right-3 -top-3 z-10" /> : null}
+    </span>
+  );
   /** Shared look of a bar item; the width is added per item so the center can be wider. */
   const deskItemBase =
     'relative flex shrink-0 flex-col items-center justify-center gap-1 py-1 text-[11px] font-semibold leading-none text-white cursor-pointer active:scale-95 transition-transform';
@@ -335,12 +376,17 @@ export default function ViewToggle({
           {deskLabel('CRM')}
         </button>
       )}
-      {deskShowAccount && (
+      {deskShowAccount && accountHome ? (
+        <button type="button" onClick={() => router.push(`/${locale}`)} className={deskItem} aria-label={t('view.home')}>
+          {deskBox(<Home className="h-[22px] w-[22px]" />)}
+          {deskLabel(t('view.home'))}
+        </button>
+      ) : deskShowAccount ? (
         <button type="button" onClick={() => router.push(`/${locale}/account-management`)} className={deskItem} aria-label={t('account.manageAccounts')}>
           {deskBox(<HouseMark variant="gear" tone="light" className="h-[26px] w-[26px]" />)}
           {deskLabel(t('account.accountsShort'))}
         </button>
-      )}
+      ) : null}
       {onAdd && deskShowAdd && (
         <button type="button" onClick={onAdd} className={deskItem} aria-label={addLabel} aria-expanded={addOpen}>
           {deskBox(
@@ -367,62 +413,98 @@ export default function ViewToggle({
       <div className="flex items-end justify-end gap-1">{deskLeft}</div>
       <div className="relative flex items-end justify-center self-stretch">
         <BarNotch className="absolute -top-1.5 left-1/2 -z-10 -translate-x-1/2" />
-      <button type="button" onClick={() => router.push(homeTarget)} className={`${deskItemBase} w-[5.5rem]`} aria-label={home.signedIn ? home.label : t('account.myPlaces')}>
-        <span className="relative z-10 -mt-[46px] -translate-y-[9px] flex h-[53px] w-[53px] items-center justify-center rounded-lg bg-black">
-          <HouseMark variant="plain" tone="light" className="h-10 w-10" />
-          {home.signedIn ? <NotificationCount count={home.count} className="pointer-events-none absolute -right-3 -top-3 z-10" /> : null}
-        </span>
-        <span className="max-w-full -translate-y-0.5 truncate whitespace-nowrap">{home.signedIn ? home.label : t('account.myPlaces')}</span>
+      <button type="button" onClick={() => router.push(homeTarget)} className={`${deskItemBase} w-[5.5rem]`} aria-label={centerLabel}>
+        {centerIcon}
+        <span className="max-w-full -translate-y-0.5 truncate whitespace-nowrap">{centerLabel}</span>
       </button>
       </div>
       <div className="flex items-end justify-start gap-1">{deskRight}</div>
     </nav>
   );
 
-  /* Phones: the same notched bar with the raised house in the center. Only the buttons the page
-     asks for on the right (CRM, Accounts, Add). When there are many views, the row scrolls
-     sideways instead of squeezing the labels. The job camera stays PC-only. */
-  const phoneItem = `${deskItemBase} w-12`;
+  /* Phones: the same bar as the home page (BusinessListMobileBottomBar): black, full width, flush with the
+     bottom, iPhone home-bar padding, the label under each icon, and the raised house in its notch in the
+     center. Each side of the house is two spots wide: views on the left; CRM, Accounts and Add on the right.
+     A side shows at most three buttons: one or two are a spot wide each, three or more are a third of the
+     side each, and from the fourth on the side scrolls sideways inside its own area (up to the house, which
+     stays put). The job camera stays PC-only. */
+  const phoneSpot = 'w-[calc((100vw-0.5rem)/5)]';
+  const phoneThird = 'w-[calc((100vw-0.5rem)*2/15)]';
+  const phoneItemBase =
+    'relative flex shrink-0 flex-col items-center justify-center gap-1 py-1 text-[11px] font-semibold leading-none text-white cursor-pointer active:scale-95 transition-transform';
+  const sideWidth = (count: number) => (count <= 2 ? phoneSpot : phoneThird);
+  const viewItem = `${phoneItemBase} ${sideWidth(views.length)}`;
+  const rightCount = [showCrm, showAccount, showPhoneProbot, Boolean(onAdd)].filter(Boolean).length;
+  const phoneItem = `${phoneItemBase} ${sideWidth(rightCount)}`;
+  /** One side of the house, two spots wide; scrolls sideways when it holds more than three buttons. */
+  const phoneSide = (children: React.ReactNode, align: 'start' | 'end', ref?: React.Ref<HTMLDivElement>) => (
+    <div
+      ref={ref}
+      className="min-w-0 flex-1 self-stretch overflow-x-auto overflow-y-hidden overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      <div className={`flex h-full w-max min-w-full items-end ${align === 'end' ? 'justify-end' : 'justify-start'}`}>{children}</div>
+    </div>
+  );
   const phoneBar = (
-    <div className="fixed bottom-[35px] left-0 right-0 z-50 overflow-x-auto overscroll-x-contain px-2 md:hidden [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <nav
-        aria-label="Main menu"
-        className="relative mx-auto flex w-max min-w-full items-end justify-center gap-0.5 rounded-lg px-1.5 pb-1 pt-1.5 shadow-lg"
-      >
-        <NotchedBarBg rounded notch={false} />
-        <div className="flex shrink-0 items-end justify-end gap-0.5">
-          {views.map((view) => {
-            const Icon = view.icon;
-            const isActive = currentView === view.type;
-            return (
-              <button key={view.type} type="button" onClick={() => onViewChange(view.type)} className={phoneItem} aria-label={t(view.labelKey)} aria-pressed={isActive}>
-                {deskBox(<Icon className="h-5 w-5" />, isActive)}
-                {deskLabel(t(view.labelKey))}
-              </button>
-            );
-          })}
-        </div>
-        <div className="relative flex w-[4.5rem] shrink-0 items-end justify-center self-stretch">
-          <BarNotch className="absolute -top-1.5 left-1/2 -z-10 -translate-x-1/2" />
-          <button type="button" onClick={() => router.push(homeTarget)} className={`${deskItemBase} w-[4.5rem]`} aria-label={home.signedIn ? home.label : t('account.myPlaces')}>
-            <span className="relative z-10 -mt-[46px] -translate-y-[9px] flex h-[53px] w-[53px] items-center justify-center rounded-lg bg-black">
-              <HouseMark variant="plain" tone="light" className="h-10 w-10" />
-              {home.signedIn ? <NotificationCount count={home.count} className="pointer-events-none absolute -right-3 -top-3 z-10" /> : null}
-            </span>
-            <span className="max-w-full -translate-y-0.5 truncate whitespace-nowrap">{home.signedIn ? home.label : t('account.myPlaces')}</span>
-          </button>
-        </div>
-        <div className="flex shrink-0 items-end justify-start gap-0.5">
+    <nav
+      aria-label="Main menu"
+      className="fixed bottom-0 left-0 right-0 z-50 flex items-end px-1 pt-1.5 md:hidden"
+      style={{ paddingBottom: 'max(0.375rem, env(safe-area-inset-bottom, 0px))' }}
+    >
+      <NotchedBarBg notch={false} />
+      {phoneSide(
+        views.map((view) => {
+          const Icon = view.icon;
+          const isActive = currentView === view.type;
+          return (
+            <button key={view.type} type="button" onClick={() => onViewChange(view.type)} className={viewItem} aria-label={t(view.labelKey)} aria-pressed={isActive}>
+              {deskBox(<Icon className="h-5 w-5" />, isActive)}
+              {deskLabel(t(view.labelKey))}
+            </button>
+          );
+        }),
+        'start',
+        phoneViewsRef
+      )}
+      <div className={`relative flex ${phoneSpot} shrink-0 items-end justify-center self-stretch`}>
+        <BarNotch className="absolute -top-1.5 left-1/2 -z-10 -translate-x-1/2" />
+        <button type="button" onClick={() => router.push(homeTarget)} className={`${phoneItemBase} w-full`} aria-label={centerLabel}>
+          {centerIcon}
+          <span className="max-w-full -translate-y-0.5 truncate whitespace-nowrap">{centerLabel}</span>
+        </button>
+      </div>
+      {phoneSide(
+        <>
           {showCrm && (
             <button type="button" onClick={() => router.push(`/${locale}/crm`)} className={phoneItem} aria-label="CRM">
               {deskBox(<HouseMark variant="business" tone="light" className="h-[26px] w-[26px]" />)}
               {deskLabel('CRM')}
             </button>
           )}
-          {showAccount && (
+          {showAccount && accountHome ? (
+            <button type="button" onClick={() => router.push(`/${locale}`)} className={phoneItem} aria-label={t('view.home')}>
+              {deskBox(<Home className="h-[22px] w-[22px]" />)}
+              {deskLabel(t('view.home'))}
+            </button>
+          ) : showAccount ? (
             <button type="button" onClick={() => router.push(`/${locale}/account-management`)} className={phoneItem} aria-label={t('account.manageAccounts')}>
               {deskBox(<HouseMark variant="gear" tone="light" className="h-[26px] w-[26px]" />)}
               {deskLabel(t('account.accountsShort'))}
+            </button>
+          ) : null}
+          {showPhoneProbot && (
+            <button
+              type="button"
+              onClick={openProbot}
+              className={phoneItem}
+              aria-label={probotUnread > 0 ? `Open ProBot, ${probotUnread} new messages` : 'Open ProBot (online)'}
+            >
+              <span className="relative block h-9 w-9">
+                <img src="/hph-pro-bot-icon.webp" alt="" width={36} height={36} decoding="async" className="h-9 w-9 rounded-md bg-black object-contain" />
+                <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-black bg-green-500" aria-hidden />
+                <NotificationCount count={probotUnread} className="pointer-events-none absolute -left-2 -top-2 z-10" />
+              </span>
+              {deskLabel('ProBot')}
             </button>
           )}
           {onAdd && (
@@ -437,18 +519,19 @@ export default function ViewToggle({
               {deskLabel(t('view.add'))}
             </button>
           )}
-        </div>
-      </nav>
-    </div>
+        </>,
+        'end'
+      )}
+    </nav>
   );
 
   const toggleEl = (
     <>
+      {/* No transform here: a translate on this wrapper (even translate-y-0) becomes the containing block
+          of the fixed phone bar inside it, and the bar then sits at the end of the page instead of floating. */}
       <div
-        className={`transition-all duration-300 ease-out ${
-          isHidden
-            ? 'opacity-0 translate-y-4 pointer-events-none'
-            : 'opacity-100 translate-y-0 pointer-events-auto'
+        className={`transition-opacity duration-300 ease-out ${
+          isHidden ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
         }`}
       >
         {phoneBar}

@@ -269,6 +269,51 @@ input[type="number"] {
   appearance: textfield;
 }
 
+/* Date and time fields. In a base layer so a page's own Tailwind classes still win.
+   iPhone Safari ignores width:100% on these and makes them taller than other fields:
+   min-width 0 keeps them inside the screen, and the fixed height matches every other field (44px). */
+@layer base {
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
+  input[type="month"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    height: 2.75rem;
+    line-height: 1.5rem;
+  }
+  input[type="date"]::-webkit-date-and-time-value,
+  input[type="time"]::-webkit-date-and-time-value,
+  input[type="datetime-local"]::-webkit-date-and-time-value,
+  input[type="month"]::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+  }
+  /* Our own calendar/clock icon (Input) sits on the right; the browser's indicator lies invisibly on top
+     of it so a click there still opens the picker on desktop. */
+  .hub-picker-field::-webkit-calendar-picker-indicator {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 2.5rem;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+
+/* Firefox draws its own icon in date/time fields and cannot hide it: skip ours there. */
+@supports (-moz-appearance: none) {
+  .hub-picker-icon {
+    display: none;
+  }
+}
+
 /* Standard black scrollbar for all scrollable areas (Firefox) */
 * {
   scrollbar-width: thin;

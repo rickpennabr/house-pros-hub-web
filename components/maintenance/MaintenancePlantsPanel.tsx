@@ -1,5 +1,6 @@
 'use client';
 
+import { Select } from '@/components/ui/Select';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Camera, Leaf, Loader2, Minus, Plus, ScanSearch, Trash2, X } from 'lucide-react';
@@ -277,18 +278,16 @@ export function MaintenancePlantsPanel({ customerId, planId = null, businessId, 
                 <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
-            <select
-              value={area}
-              onChange={(event) => setArea(event.target.value)}
-              className="rounded-lg border-2 border-black px-3 py-1.5 text-sm"
-            >
+            <div className="w-44 shrink-0">
+            <Select value={area} onChange={(event) => setArea(event.target.value)} className="h-9! min-h-9! leading-[32px]! text-sm">
               <option value="">{t('areaChoose')}</option>
               {AREA_KEYS.map((key) => (
                 <option key={key} value={key}>
                   {t(`area_${key}` as 'area_front')}
                 </option>
               ))}
-            </select>
+            </Select>
+            </div>
           </div>
           <textarea
             value={notes}

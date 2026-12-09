@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { CrmStatCards, type CrmStatCard } from '@/components/crm/CrmStatCards';
 import type { ExpenseSummary } from '@/lib/crm/list-summaries';
 import { useSearchParams } from 'next/navigation';
-import { Plus, Pencil, Trash2, ArrowLeft, AlertTriangle, Printer } from 'lucide-react';
+import { Plus, Pencil, Trash2, ArrowLeft, AlertTriangle, Printer, Receipt } from 'lucide-react';
 import { AdminDataTable } from '@/components/admin/AdminDataTable';
 import { CrmRowActionsButton, CrmRowActionsPortal, useCrmRowActions } from '@/components/crm/CrmRowActionsMenu';
 import { CRM_LIST_PAGE_SIZE, useCrmListQuery } from '@/hooks/useCrmListQuery';
@@ -24,6 +24,7 @@ import { BUSINESS_COST_CATEGORIES, JOB_COST_CATEGORIES } from '@/lib/crm/job-fin
 import { UNIT_OPTIONS } from '@/lib/constants/unitOptions';
 import { TitleCount } from '@/components/crm/TitleCount';
 import { PickerSelect } from '@/components/ui/PickerSelect';
+import { ReceiptScanBox, type ReceiptScan } from '@/components/crm/expenses/ReceiptScanBox';
 import { sameCategory, kindForCategory, type ExpenseRow, formatAmount, EXPENSE_COLUMNS, PRINT_COLUMNS, expenseCellText, DescriptionField } from '@/components/crm/expenses/ExpenseParts';
 
 const SORT_OPTIONS = [
@@ -133,6 +134,9 @@ export default function CRMExpensesPage() {
   const [formRequestedBy, setFormRequestedBy] = useState('');
   const [formOrderedBy, setFormOrderedBy] = useState('');
   const [formVehicleId, setFormVehicleId] = useState('');
+  /** Receipt photo on the expense (scanned, or kept from before). */
+  const [formReceiptUrl, setFormReceiptUrl] = useState('');
+  const [scanNote, setScanNote] = useState<string | null>(null);
   const [vehicles, setVehicles] = useState<{ id: string; name: string }[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
   const [descriptions, setDescriptions] = useState<string[]>([]);
@@ -294,6 +298,8 @@ export default function CRMExpensesPage() {
         setFormRequestedBy(data.requestedBy ?? '');
         setFormOrderedBy(data.orderedBy ?? '');
         setFormVehicleId(data.vehicleId ?? '');
+        setFormReceiptUrl(data.receiptUrl ?? '');
+        setScanNote(null);
         if (data.supplierId && data.supplierName) {
           setSuppliers((current) => (
             current.some((supplier) => supplier.id === data.supplierId)
@@ -470,12 +476,13 @@ export default function CRMExpensesPage() {
           requestedBy: categoryNeedsSupplier(category) ? formRequestedBy.trim() || null : null,
           orderedBy: categoryNeedsSupplier(category) ? formOrderedBy.trim() || null : null,
           vehicleId: categoryUsesVehicle(category) ? formVehicleId || null : null,
+          receiptUrl: formReceiptUrl || null,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Failed to create expense');
       setViewMode('table');
-      setFormProjectId(''); setProjectName(''); setFormAmountDollars(''); setFormCategory(''); setExpenseKind(''); setPickingOther(false); setFormDate(''); setFormNote(''); setFormDescription(''); setFormSupplierId(''); setFormPoNumber(''); setFormQuantity(''); setFormUnit(''); setFormRequestedBy(''); setFormOrderedBy(''); setFormVehicleId('');
+      setFormProjectId(''); setProjectName(''); setFormAmountDollars(''); setFormCategory(''); setExpenseKind(''); setPickingOther(false); setFormDate(''); setFormNote(''); setFormDescription(''); setFormSupplierId(''); setFormPoNumber(''); setFormQuantity(''); setFormUnit(''); setFormRequestedBy(''); setFormOrderedBy(''); setFormVehicleId(''); setFormReceiptUrl(''); setScanNote(null);
       fetchExpenses();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Request failed');
@@ -517,6 +524,7 @@ export default function CRMExpensesPage() {
           requestedBy: categoryNeedsSupplier(category) ? formRequestedBy.trim() || null : null,
           orderedBy: categoryNeedsSupplier(category) ? formOrderedBy.trim() || null : null,
           vehicleId: categoryUsesVehicle(category) ? formVehicleId || null : null,
+          receiptUrl: formReceiptUrl || null,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -551,8 +559,43 @@ export default function CRMExpensesPage() {
     setFormRequestedBy('');
     setFormOrderedBy('');
     setFormVehicleId('');
+    setFormReceiptUrl('');
+    setScanNote(null);
     setFormError(null);
     setViewMode('add');
+  };
+
+  /** Fill the form from a scanned receipt. A new expense takes everything; an edit only fills empty fields. */
+  const applyReceipt = ({ receiptUrl, draft }: ReceiptScan) => {
+    setFormReceiptUrl(receiptUrl);
+    if (!draft) {
+      setScanNote('This photo could not be read as a receipt. It is kept on the expense: fill in the details.');
+      return;
+    }
+    const fill = (current: string) => viewMode === 'add' || !current.trim();
+    if (draft.amountCents > 0 && fill(formAmountDollars)) setFormAmountDollars((draft.amountCents / 100).toFixed(2));
+    if (draft.date && fill(formDate)) setFormDate(draft.date);
+    const kind = kindForCategory(draft.category);
+    if (kind && fill(formCategory) && (!expenseKind || expenseKind === kind)) {
+      setExpenseKind(kind);
+      setPickingOther(false);
+      setFormCategory(draft.category);
+    }
+    const category = kind && fill(formCategory) ? draft.category : formCategory;
+    const vendor = draft.vendor.trim();
+    const supplier = vendor
+      ? suppliers.find((item) => item.name.trim().toLowerCase() === vendor.toLowerCase())
+        ?? suppliers.find((item) => item.name.toLowerCase().includes(vendor.toLowerCase()) || vendor.toLowerCase().includes(item.name.toLowerCase()))
+      : undefined;
+    if (supplier && categoryNeedsSupplier(category) && fill(formSupplierId)) setFormSupplierId(supplier.id);
+    const usedSupplier = Boolean(supplier && categoryNeedsSupplier(category));
+    const text = [usedSupplier ? '' : vendor, draft.description].filter(Boolean).join(' · ').slice(0, 200);
+    if (text && fill(formDescription)) setFormDescription(text);
+    setScanNote(
+      kind && expenseKind && expenseKind !== kind
+        ? `Read ${vendor || 'the receipt'}. Check the details, and pick the cost type (it looks like ${draft.category}).`
+        : `Read ${vendor || 'the receipt'}. Check the details${kind === 'job' ? ' and pick the project' : ''}, then save.`
+    );
   };
   const projectNameFor = (row: ExpenseRow) => (row.project_id ? projectNameById.get(row.project_id) ?? '' : '');
   const cellText = (row: ExpenseRow, columnId: string) => expenseCellText(row, columnId, projectNameFor(row));
@@ -651,7 +694,22 @@ export default function CRMExpensesPage() {
             error={error}
             getRowId={(row) => row.id}
             getCellText={cellText}
-            renderCell={(row, columnId) => cellText(row, columnId) || '—'}
+            renderCell={(row, columnId) =>
+              columnId === 'receipt' ? (
+                row.receipt_url ? (
+                  <a
+                    href={row.receipt_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(event) => event.stopPropagation()}
+                    className="inline-flex items-center gap-1 text-sm underline"
+                    aria-label="Open the receipt photo"
+                  >
+                    <Receipt className="h-4 w-4 text-red-600" aria-hidden /> View
+                  </a>
+                ) : '—'
+              ) : cellText(row, columnId) || '—'
+            }
             onRowClick={(row) => { setEditingId(row.id); setViewMode('edit'); }}
             renderActions={(row) => (
               <CrmRowActionsButton rowId={row.id} openId={rowActions.openId} onToggle={rowActions.toggle} />
@@ -706,6 +764,14 @@ export default function CRMExpensesPage() {
           ) : (
           <form onSubmit={viewMode === 'add' ? handleSubmitAdd : handleSubmitEdit} className="space-y-4">
             {formError && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-800 text-sm">{formError}</div>}
+            <div className="space-y-1">
+              <ReceiptScanBox
+                receiptUrl={formReceiptUrl}
+                onScanned={applyReceipt}
+                onRemove={() => { setFormReceiptUrl(''); setScanNote(null); }}
+              />
+              {scanNote ? <p className="text-xs text-gray-600" aria-live="polite">{scanNote}</p> : null}
+            </div>
             <div>
               <p className="mb-2 text-sm font-medium text-gray-900">Expense type</p>
               <div className="grid grid-cols-2 gap-2">

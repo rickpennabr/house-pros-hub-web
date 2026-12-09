@@ -3,7 +3,7 @@
 import { useEffect, useCallback, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { FileText, LogIn, Phone } from 'lucide-react';
+import { FileText, Home, LogIn, Phone } from 'lucide-react';
 import { RepairCameraMark } from '@/components/pageslayout/PagesMenu';
 import { useProBotTransition } from '@/contexts/ProBotTransitionContext';
 import { HUB_WHATSAPP_URL } from '@/lib/constants/company';
@@ -32,6 +32,8 @@ interface BusinessListMobileBottomBarProps {
   addLabel?: string;
   onJobCamera?: () => void;
   jobCameraLabel?: string;
+  /** Spot 4 is Home (the Hub home page) instead of Accounts, on the Account management page itself. CRM stays on a business profile. */
+  fourthHome?: boolean;
 }
 
 /**
@@ -85,11 +87,13 @@ export default function BusinessListMobileBottomBar({
   addLabel = 'Add',
   onJobCamera,
   jobCameraLabel = 'JOB',
+  fourthHome = false,
 }: BusinessListMobileBottomBarProps) {
   const router = useRouter();
   const locale = useLocale();
   const tAccount = useTranslations('common.account');
   const tBot = useTranslations('bot');
+  const tView = useTranslations('common.view');
   const { setTransitioningToProbot } = useProBotTransition();
   const home = useHomeShortcut();
   const probotUnread = useChatOptional()?.chatUnreadCount ?? 0;
@@ -208,6 +212,11 @@ export default function BusinessListMobileBottomBar({
     <button type="button" onClick={() => go('/crm')} className={item} aria-label="CRM">
       {box(<HouseMark variant="business" tone="light" className="h-[26px] w-[26px]" />)}
       <span>CRM</span>
+    </button>
+  ) : fourthHome ? (
+    <button type="button" onClick={() => router.push(`/${locale}`)} className={item} aria-label={tView('home')}>
+      {box(<Home className="h-[22px] w-[22px] text-white" />)}
+      <span className="max-w-full truncate">{tView('home')}</span>
     </button>
   ) : (
     <button type="button" onClick={() => go('/account-management')} className={item} aria-label={tAccount('manageAccounts')}>

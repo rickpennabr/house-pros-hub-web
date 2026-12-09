@@ -19,7 +19,7 @@ export function Select({ error, className = '', disabled, ...props }: SelectProp
       <select
         {...props}
         disabled={disabled}
-        className={`w-full h-12 min-h-12 shrink-0 appearance-none bg-none py-0 pl-2 pr-8 md:pl-3 md:pr-10 leading-[44px] border-2 rounded-lg bg-white text-black focus:outline-none transition-all ${borderClass} ${className}`}
+        className={`w-full h-11 min-h-11 shrink-0 appearance-none bg-none py-0 pl-2 pr-8 md:pl-3 md:pr-10 leading-[40px] border-2 rounded-lg bg-white text-black focus:outline-none transition-all ${borderClass} ${className}`}
       />
       <ChevronDown
         aria-hidden

@@ -22,6 +22,8 @@ interface CustomerCardProps {
   onDelete?: (customerId: string) => void;
   /** List view: only the top part of the card (no contact action strip), like the directory list. */
   compact?: boolean;
+  /** Menu label for onEdit (the Client portal opens the client's portal instead of the edit form). */
+  editLabel?: string;
 }
 
 function displayName(c: CRMCustomerRow): string {
@@ -76,6 +78,7 @@ export default function CustomerCard({
   onAction,
   onDelete,
   compact = false,
+  editLabel = 'Edit',
 }: CustomerCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState<{ top: number; left: number; above: boolean } | null>(null);
@@ -205,7 +208,7 @@ export default function CustomerCard({
                   className="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 flex items-center gap-2 cursor-pointer"
                 >
                   <Pencil className="w-3.5 h-3.5 shrink-0" />
-                  Edit
+                  {editLabel}
                 </button>
                 {onDelete && (
                   <button
