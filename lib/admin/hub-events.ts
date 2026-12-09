@@ -76,6 +76,7 @@ export const HUB_EVENT_TYPES: HubEventType[] = [
   { key: 'payment_received', group: 'invoices', label: 'Payment received', actor: 'customer', seenBy: ['customer', 'pro', 'hub'], source: 'pro_crm_invoice_payments', important: true },
   { key: 'payment_voided', group: 'invoices', label: 'Payment voided', actor: 'pro', seenBy: ['customer', 'pro', 'hub'], source: 'pro_crm_document_events' },
   { key: 'statement_sent', group: 'invoices', label: 'Statement emailed to the customer', actor: 'pro', seenBy: ['customer', 'pro', 'hub'], source: 'pro_crm_activity' },
+  { key: 'files_sent', group: 'email', label: 'Files emailed to the customer (Send files)', actor: 'pro', seenBy: ['customer', 'pro', 'hub'], source: 'pro_crm_activity' },
 
   // Projects & maintenance
   { key: 'project_created', group: 'projects', label: 'Project started', actor: 'pro', seenBy: ['customer', 'pro', 'hub'], source: 'pro_crm_projects' },

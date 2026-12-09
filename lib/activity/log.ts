@@ -8,7 +8,9 @@ export type CrmActivityKind =
   /** Resend delivery news (migration 203, lib/email/delivery.ts). */
   | 'email_delivered'
   | 'email_bounced'
-  | 'email_complained';
+  | 'email_complained'
+  /** Files emailed from Send files (migration 208). */
+  | 'files_sent';
 
 /** A customer opening the same link again within this window counts once. */
 const VIEW_WINDOW_MS = 30 * 60 * 1000;

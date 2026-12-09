@@ -696,6 +696,40 @@ export async function sendPaymentReceiptEmail(
 }
 
 /**
+ * Send files (CRM > Client portal): the pro's message and files, as attachments or download links.
+ * Replies go to the pro's business email when there is one.
+ */
+export async function sendFilesEmail(input: {
+  to: string;
+  subject: string;
+  html: string;
+  replyTo?: string | null;
+  attachments?: Array<{ filename: string; content: Buffer }>;
+  track?: EmailTrack | null;
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const resend = getResendClient();
+    const { data: res, error } = await resend.emails.send({
+      from: getResendFromEmail(),
+      to: input.to,
+      subject: input.subject,
+      html: input.html,
+      ...(input.replyTo ? { replyTo: input.replyTo } : {}),
+      ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+    });
+    if (error) {
+      logger.error('Failed to send files email', { to: input.to, error: error.message }, error as Error);
+      return { success: false, error: error.message };
+    }
+    await recordEmailSent(input.track, res?.id, input.to);
+    return { success: true };
+  } catch (err) {
+    logger.error('Error sending files email', { to: input.to }, err as Error);
+    return { success: false, error: err instanceof Error ? err.message : 'Unknown error' };
+  }
+}
+
+/**
  * Email a customer the open invoices on their account.
  */
 export async function sendStatementEmail(

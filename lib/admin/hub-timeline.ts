@@ -185,6 +185,7 @@ export async function loadHubTimeline({ days = 7, limit = 400 }: { days?: number
     estimate_viewed: 'estimate_viewed',
     invoice_viewed: 'invoice_viewed',
     statement_sent: 'statement_sent',
+    files_sent: 'files_sent',
   };
   for (const row of activity) {
     const key = ACTIVITY_KEY[String(row.kind)];

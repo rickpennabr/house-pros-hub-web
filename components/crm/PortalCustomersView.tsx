@@ -116,7 +116,7 @@ export function PortalCustomersView({ view, onOpen }: { view: 'list' | 'table' |
     if (rows.length === 0) return <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500">No clients yet.</p>;
     // The Contacts page's cards, in its grid. Tapping a card opens the client's portal.
     return (
-      <div className="grid w-full grid-cols-1 gap-3 min-[500px]:grid-cols-2 min-[768px]:grid-cols-3 min-[1100px]:grid-cols-4">
+      <div className="grid w-full grid-cols-1 gap-3 min-[500px]:grid-cols-2 md:grid-cols-3">
         {rows.map((row) => (
           <CustomerCard key={row.id} customer={row} onEdit={onOpen} editLabel="Open portal" />
         ))}

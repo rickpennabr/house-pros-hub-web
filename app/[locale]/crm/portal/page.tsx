@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { PortalPropertyHistory, type PropertyHistory } from '@/components/crm/PortalPropertyHistory';
 import { FormField } from '@/components/ui/FormField';
-import { Bell, Building, Building2, Home, User, Users } from 'lucide-react';
+import { Bell, Building, Building2, Home, Send, User, Users } from 'lucide-react';
 import { contactDisplayName } from '@/lib/crm/contact-name';
 import { PortalNewActivity, type PortalActivityTab } from '@/components/crm/PortalNewActivity';
 import { HubCustomerImport } from '@/components/crm/HubCustomerImport';
@@ -14,6 +14,8 @@ import ViewToggle from '@/components/pageslayout/ViewToggle';
 import Modal from '@/components/ui/Modal';
 import { CustomerForm, emptyForm } from '@/components/crm/CustomerForm';
 import { PortalCustomersView } from '@/components/crm/PortalCustomersView';
+import { SendFilesModal } from '@/components/crm/SendFilesModal';
+import { Button } from '@/components/ui/Button';
 import { CrmStatCards, type CrmStatCard } from '@/components/crm/CrmStatCards';
 
 interface CustomerRow {
@@ -53,6 +55,9 @@ export default function CustomerPortalPage() {
     return tab === 'estimates' || tab === 'invoices' || tab === 'timeline' ? tab : undefined;
   });
   const [history, setHistory] = useState<{ key: string; data: PropertyHistory } | null>(null);
+  /** Send files (email drawings, plans, permits); bumping reload refreshes the property after a send. */
+  const [sendingFiles, setSendingFiles] = useState(false);
+  const [reload, setReload] = useState(0);
 
   const load = useCallback(async () => {
     const res = await fetch('/api/crm/portal', { credentials: 'include' });
@@ -88,7 +93,7 @@ export default function CustomerPortalPage() {
     return () => {
       cancelled = true;
     };
-  }, [customerId, placeId]);
+  }, [customerId, placeId, reload]);
 
   /** New activity: open that customer on the tab the activity belongs to (the link keeps it on refresh). */
   const openFromActivity = (id: string, tab: PortalActivityTab) => {
@@ -326,6 +331,31 @@ export default function CustomerPortalPage() {
             </p>
           </div>
         </div>
+      ) : null}
+
+      {customer ? (
+        // Action row under the client, aligned right (like the button under a search bar).
+        <div className="flex justify-end">
+          <Button type="button" variant="outline" size="sm" onClick={() => setSendingFiles(true)}>
+            <Send className="mr-1 h-4 w-4 text-red-600" aria-hidden /> Send files
+          </Button>
+        </div>
+      ) : null}
+      {customer && sendingFiles ? (
+        <SendFilesModal
+          open
+          onClose={() => setSendingFiles(false)}
+          client={{
+            id: customer.id,
+            name: contactDisplayName(customer),
+            firstName: customer.first_name,
+            email: customer.email,
+            address: (property ? property.street : customer.street_address)?.trim() || null,
+            project: propertyData?.projects.find((row) => row.status === 'in_progress')?.name ?? propertyData?.projects[0]?.name ?? null,
+          }}
+          documents={(propertyData?.documents ?? []).map((row) => ({ id: row.id, title: row.title, kind: row.kind }))}
+          onSent={() => setReload((count) => count + 1)}
+        />
       ) : null}
 
       {customer && propertyData ? <PortalPropertyHistory key={`${customerId}:${startTab ?? ''}`} data={propertyData} locale={locale} customerId={customerId} initialTab={startTab} /> : null}

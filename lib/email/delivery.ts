@@ -10,7 +10,8 @@ import { logCrmActivity } from '@/lib/activity/log';
 
 export interface EmailTrack {
   ownerId: string;
-  kind: 'estimate' | 'invoice' | 'reminder' | 'statement';
+  /** files: Send files (migration 208). */
+  kind: 'estimate' | 'invoice' | 'reminder' | 'statement' | 'files';
   customerId?: string | null;
   estimateId?: string | null;
   invoiceId?: string | null;
@@ -71,6 +72,7 @@ const KIND_WORD: Record<EmailTrack['kind'], string> = {
   invoice: 'Invoice',
   reminder: 'Payment reminder',
   statement: 'Statement',
+  files: 'Files',
 };
 
 interface ResendEvent {
