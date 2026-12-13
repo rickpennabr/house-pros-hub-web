@@ -114,7 +114,7 @@ export default function ViewToggle({
   const deskShowAdd = showAddOnDesktop || inCrm;
   const home = useHomeShortcut();
   const { roles } = useAuth();
-  /** Signed-in pro: the raised center opens their calendar. Admins keep the Hub Portal house. */
+  /** Signed-in pro: a calendar on the right, between the other buttons and Add. Admins keep the house only. */
   const proCalendar = home.signedIn && !home.admin && isHubPro(roles);
   // The job camera is for work: only on a business profile, not the personal one.
   const onJobCamera = home.business ? onJobCameraProp : undefined;
@@ -122,7 +122,7 @@ export default function ViewToggle({
   useEffect(() => setMounted(true), []);
 
   const views = VIEW_OPTIONS.filter((view) => enabledViews.includes(view.type));
-  /** CRM phone bar: ProBot left of Add (on PC ProBot is the floating bot). */
+  /** CRM phone bar: ProBot, then Calendar, just left of Add (on PC ProBot is the floating bot). */
   const showPhoneProbot = inCrm;
   const { setTransitioningToProbot } = useProBotTransition();
   const probotUnread = useChatOptional()?.chatUnreadCount ?? 0;
@@ -306,33 +306,20 @@ export default function ViewToggle({
   }
 
   /* PC: the same look as the phone bar. Each item is an icon in a square with its label under it,
-     the center raised in a notch (a pro's calendar, otherwise the house), views on the left, account
-     actions on the right. ProBot stays the floating bot on PC. */
-  const homeTarget = proCalendar
-    ? `/${locale}/crm/calendar`
-    : centerHome
-      ? `/${locale}`
-      : home.signedIn
-        ? home.url
-        : `/signup?role=customer&returnUrl=${encodeURIComponent(`/${locale}/myplaces`)}`;
-  const centerLabel = proCalendar
-    ? t('account.calendarShort')
-    : centerHome
-      ? t('view.home')
-      : home.signedIn
-        ? home.label
-        : t('account.myPlaces');
-  /** The raised center: a pro's calendar, the Hub home page, or the profile's house with its unread count. */
+     the house raised in the center (My Places, or Customer portal on a business profile) in a
+     notch, views on the left, account actions on the right. A pro's calendar sits on the right,
+     just left of Add. ProBot stays the floating bot on PC. */
+  const homeTarget = centerHome
+    ? `/${locale}`
+    : home.signedIn
+      ? home.url
+      : `/signup?role=customer&returnUrl=${encodeURIComponent(`/${locale}/myplaces`)}`;
+  const centerLabel = centerHome ? t('view.home') : home.signedIn ? home.label : t('account.myPlaces');
+  /** The raised center house: the Hub home page, or the profile's house with its unread count. */
   const centerIcon = (
     <span className="relative z-10 -mt-[46px] -translate-y-[9px] flex h-[53px] w-[53px] items-center justify-center rounded-lg bg-black">
-      {proCalendar ? (
-        <Calendar className="h-8 w-8 text-white" aria-hidden />
-      ) : centerHome ? (
-        <Home className="h-8 w-8 text-white" aria-hidden />
-      ) : (
-        <HouseMark variant="plain" tone="light" className="h-10 w-10" />
-      )}
-      {!proCalendar && !centerHome && home.signedIn ? <NotificationCount count={home.count} className="pointer-events-none absolute -right-3 -top-3 z-10" /> : null}
+      {centerHome ? <Home className="h-8 w-8 text-white" aria-hidden /> : <HouseMark variant="plain" tone="light" className="h-10 w-10" />}
+      {!centerHome && home.signedIn ? <NotificationCount count={home.count} className="pointer-events-none absolute -right-3 -top-3 z-10" /> : null}
     </span>
   );
   /** Shared look of a bar item; the width is added per item so the center can be wider. */
@@ -349,6 +336,14 @@ export default function ViewToggle({
     </span>
   );
   const deskLabel = (text: string) => <span className="max-w-full truncate whitespace-nowrap">{text}</span>;
+  /** Right side, just left of Add, between the other buttons. */
+  const calendarButton = (itemClass: string) =>
+    proCalendar ? (
+      <button type="button" onClick={() => router.push(`/${locale}/crm/calendar`)} className={itemClass} aria-label={t('account.calendarShort')}>
+        {deskBox(<Calendar className="h-[22px] w-[22px]" />)}
+        {deskLabel(t('account.calendarShort'))}
+      </button>
+    ) : null;
 
   const deskLeft = (
     <>
@@ -406,6 +401,7 @@ export default function ViewToggle({
           {deskLabel(t('account.accountsShort'))}
         </button>
       ) : null}
+      {calendarButton(deskItem)}
       {onAdd && deskShowAdd && (
         <button type="button" onClick={onAdd} className={deskItem} aria-label={addLabel} aria-expanded={addOpen}>
           {deskBox(
@@ -442,8 +438,8 @@ export default function ViewToggle({
   );
 
   /* Phones: the same bar as the home page (BusinessListMobileBottomBar): black, full width, flush with the
-     bottom, iPhone home-bar padding, the label under each icon, and the raised center (a pro's calendar,
-     otherwise the house) in its notch. Each side is two spots wide: views on the left; CRM, Accounts and Add on the right.
+     bottom, iPhone home-bar padding, the label under each icon, and the raised house in its notch in the
+     center. Each side of the house is two spots wide: views on the left; CRM, Accounts, Calendar and Add on the right.
      A side shows at most three buttons: one or two are a spot wide each, three or more are a third of the
      side each, and from the fourth on the side scrolls sideways inside its own area (up to the house, which
      stays put). The job camera stays PC-only. */
@@ -453,7 +449,7 @@ export default function ViewToggle({
     'relative flex shrink-0 flex-col items-center justify-center gap-1 py-1 text-[11px] font-semibold leading-none text-white cursor-pointer active:scale-95 transition-transform';
   const sideWidth = (count: number) => (count <= 2 ? phoneSpot : phoneThird);
   const viewItem = `${phoneItemBase} ${sideWidth(views.length)}`;
-  const rightCount = [showCrm, showAccount, showPhoneProbot, Boolean(onAdd)].filter(Boolean).length;
+  const rightCount = [showCrm, showAccount, proCalendar, showPhoneProbot, Boolean(onAdd)].filter(Boolean).length;
   const phoneItem = `${phoneItemBase} ${sideWidth(rightCount)}`;
   /** One side of the house, two spots wide; scrolls sideways when it holds more than three buttons. */
   const phoneSide = (children: React.ReactNode, align: 'start' | 'end', ref?: React.Ref<HTMLDivElement>) => (
@@ -526,6 +522,7 @@ export default function ViewToggle({
               {deskLabel('ProBot')}
             </button>
           )}
+          {calendarButton(phoneItem)}
           {onAdd && (
             <button type="button" onClick={onAdd} className={phoneItem} aria-label={addLabel} aria-expanded={addOpen}>
               {deskBox(

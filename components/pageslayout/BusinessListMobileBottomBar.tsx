@@ -39,11 +39,12 @@ interface BusinessListMobileBottomBarProps {
 /**
  * The standard mobile bottom bar: black, five even spots (like Venmo), the raised house in the center.
  *
- *              | 1            | 2      | center              | 4                  | 5
- *   Pro        | Job cam      | ProBot | Calendar            | CRM* / Accounts    | Add (follows profile)
- *   Customer   | Help (chat)  | ProBot | My Places           | Accounts           | Add (place, estimate, pro)
- *   Guest      | Help (chat)  | ProBot | My Places → sign up | Sign in            | Estimate
- *   (* business profile active; on the personal profile the pro gets Accounts. The calendar opens their own calendar.)
+ *              | 1            | 2      | center (house)      | right side
+ *   Pro        | Job cam      | ProBot | Client portal*      | CRM* / Accounts, Calendar, Add
+ *   Customer   | Help (chat)  | ProBot | My Places           | Accounts, Add
+ *   Guest      | Help (chat)  | ProBot | My Places → sign up | Sign in, Estimate
+ *   (* business profile active; on the personal profile the pro gets Accounts.
+ *    The calendar sits on the right, between that button and Add, and opens their calendar.)
  *
  * Mobile is card view only, so there are no view buttons. Settings is in the profile menu.
  */
@@ -112,7 +113,7 @@ export default function BusinessListMobileBottomBar({
   useEffect(() => {
     const calendarUrl = '/' + locale + '/crm/calendar';
     const targets = signedIn
-      ? [showProAdd && !home.admin ? calendarUrl : home.url, '/' + locale + '/account-management', '/' + locale + '/probot']
+      ? [home.url, ...(showProAdd && !home.admin ? [calendarUrl] : []), '/' + locale + '/account-management', '/' + locale + '/probot']
       : ['/' + locale + '/signin', '/' + locale + '/probot', estimateUrl];
     const run = () => targets.forEach((url) => url && router.prefetch(url));
     const w = window as Window & { requestIdleCallback?: (cb: () => void) => number; cancelIdleCallback?: (id: number) => void };
@@ -181,33 +182,27 @@ export default function BusinessListMobileBottomBar({
     </button>
   );
 
-  // Center: a signed-in pro gets their calendar. Everyone else gets the house, which follows the
-  // active profile. Guests are sent to sign up, then land on My Places.
+  // Center: the house follows the active profile. Guests are sent to sign up, then land on My Places.
   // The admin's house opens the Hub Portal: every important event on the site.
   const adminHome = signedIn && home.admin;
   const proCalendar = showProAdd && signedIn && !adminHome;
   const calendarUrl = `/${locale}/crm/calendar`;
   const homeLabel = adminHome ? home.label : !signedIn ? tAccount('myPlaces') : home.business ? tAccount('clientPortal') : home.label;
-  const centerLabel = proCalendar ? tAccount('calendarShort') : homeLabel;
   // Guests: sign up first, then land on My Places.
   const homeTarget = `/signup?role=customer&returnUrl=${encodeURIComponent(`/${locale}/myplaces`)}`;
   const center = (
     <button
       type="button"
-      onClick={() => (proCalendar ? router.push(calendarUrl) : signedIn ? router.push(home.url) : go(homeTarget))}
+      onClick={() => (signedIn ? router.push(home.url) : go(homeTarget))}
       className={item.replace('relative ', '')}
-      aria-label={centerLabel}
+      aria-label={homeLabel}
     >
       {/* Raised above the other icons' line, on the black tab. */}
       <span className="relative z-10 -mt-[46px] -translate-y-3 flex h-[53px] w-[53px] items-center justify-center rounded-lg bg-black">
-        {proCalendar ? (
-          <Calendar className="h-8 w-8 text-white" aria-hidden />
-        ) : (
-          <HouseMark variant="plain" tone="light" className="h-10 w-10" />
-        )}
-        {signedIn && !adminHome && !proCalendar ? <NotificationCount count={home.count} className="pointer-events-none absolute -right-3 -top-3 z-10" /> : null}
+        <HouseMark variant="plain" tone="light" className="h-10 w-10" />
+        {signedIn && !adminHome ? <NotificationCount count={home.count} className="pointer-events-none absolute -right-3 -top-3 z-10" /> : null}
       </span>
-      <span className="max-w-full -translate-y-1 truncate">{centerLabel}</span>
+      <span className="max-w-full -translate-y-1 truncate">{homeLabel}</span>
     </button>
   );
 
@@ -233,6 +228,14 @@ export default function BusinessListMobileBottomBar({
       <span className="max-w-full truncate">{tAccount('accountsShort')}</span>
     </button>
   );
+
+  // On the right, between CRM/Accounts and Add. Opens the pro's own calendar.
+  const calendar = proCalendar ? (
+    <button type="button" onClick={() => router.push(calendarUrl)} className={item} aria-label={tAccount('calendarShort')}>
+      {box(<Calendar className="h-[22px] w-[22px] text-white" />)}
+      <span className="max-w-full truncate">{tAccount('calendarShort')}</span>
+    </button>
+  ) : null;
 
   // Spot 5: Add when signed in (the menu follows the profile); guests can request an estimate.
   const fifth = signedIn ? (
@@ -274,8 +277,18 @@ export default function BusinessListMobileBottomBar({
       {first}
       {probot}
       {center}
-      {authPending ? placeholder : fourth}
-      {authPending ? placeholder : fifth}
+      {proCalendar ? (
+        <div className="col-span-2 flex min-w-0 items-end">
+          {fourth}
+          {calendar}
+          {fifth}
+        </div>
+      ) : (
+        <>
+          {authPending ? placeholder : fourth}
+          {authPending ? placeholder : fifth}
+        </>
+      )}
     </nav>
   );
 
