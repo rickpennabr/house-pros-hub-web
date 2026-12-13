@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { Bell, CalendarDays, ChartColumn, Home, List, Map, Plus, Table2 } from 'lucide-react';
+import { Bell, Calendar, CalendarDays, ChartColumn, Home, List, Map, Plus, Table2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { LuIdCard } from 'react-icons/lu';
 import { useBackgroundMode } from '@/contexts/BackgroundModeContext';
@@ -12,6 +12,8 @@ import { RepairCameraMark } from '@/components/pageslayout/PagesMenu';
 import { useCRMChrome } from '@/components/crm/CRMChromeContext';
 import { HouseMark } from '@/components/icons/HouseMark';
 import { HomeShortcutButton, useHomeShortcut } from '@/components/pageslayout/HomeShortcutButton';
+import { isHubPro } from '@/components/pageslayout/ProAddChooser';
+import { useAuth } from '@/contexts/AuthContext';
 import { BarNotch, NotchedBarBg } from '@/components/pageslayout/BusinessListMobileBottomBar';
 import { NotificationCount } from '@/components/ui/NotificationCount';
 import { useProBotTransition } from '@/contexts/ProBotTransitionContext';
@@ -111,6 +113,9 @@ export default function ViewToggle({
   const deskShowAccount = showAccount || inCrm;
   const deskShowAdd = showAddOnDesktop || inCrm;
   const home = useHomeShortcut();
+  const { roles } = useAuth();
+  /** Signed-in pro: the raised center opens their calendar. Admins keep the Hub Portal house. */
+  const proCalendar = home.signedIn && !home.admin && isHubPro(roles);
   // The job camera is for work: only on a business profile, not the personal one.
   const onJobCamera = home.business ? onJobCameraProp : undefined;
   const [mounted, setMounted] = useState(false);
@@ -301,19 +306,33 @@ export default function ViewToggle({
   }
 
   /* PC: the same look as the phone bar. Each item is an icon in a square with its label under it,
-     the house raised in the center (My Places, or Customer portal on a business profile) in a
-     notch, views on the left, account actions on the right. ProBot stays the floating bot on PC. */
-  const homeTarget = centerHome
-    ? `/${locale}`
-    : home.signedIn
-      ? home.url
-      : `/signup?role=customer&returnUrl=${encodeURIComponent(`/${locale}/myplaces`)}`;
-  const centerLabel = centerHome ? t('view.home') : home.signedIn ? home.label : t('account.myPlaces');
-  /** The raised center house: the Hub home page, or the profile's house with its unread count. */
+     the center raised in a notch (a pro's calendar, otherwise the house), views on the left, account
+     actions on the right. ProBot stays the floating bot on PC. */
+  const homeTarget = proCalendar
+    ? `/${locale}/crm/calendar`
+    : centerHome
+      ? `/${locale}`
+      : home.signedIn
+        ? home.url
+        : `/signup?role=customer&returnUrl=${encodeURIComponent(`/${locale}/myplaces`)}`;
+  const centerLabel = proCalendar
+    ? t('account.calendarShort')
+    : centerHome
+      ? t('view.home')
+      : home.signedIn
+        ? home.label
+        : t('account.myPlaces');
+  /** The raised center: a pro's calendar, the Hub home page, or the profile's house with its unread count. */
   const centerIcon = (
     <span className="relative z-10 -mt-[46px] -translate-y-[9px] flex h-[53px] w-[53px] items-center justify-center rounded-lg bg-black">
-      {centerHome ? <Home className="h-8 w-8 text-white" aria-hidden /> : <HouseMark variant="plain" tone="light" className="h-10 w-10" />}
-      {!centerHome && home.signedIn ? <NotificationCount count={home.count} className="pointer-events-none absolute -right-3 -top-3 z-10" /> : null}
+      {proCalendar ? (
+        <Calendar className="h-8 w-8 text-white" aria-hidden />
+      ) : centerHome ? (
+        <Home className="h-8 w-8 text-white" aria-hidden />
+      ) : (
+        <HouseMark variant="plain" tone="light" className="h-10 w-10" />
+      )}
+      {!proCalendar && !centerHome && home.signedIn ? <NotificationCount count={home.count} className="pointer-events-none absolute -right-3 -top-3 z-10" /> : null}
     </span>
   );
   /** Shared look of a bar item; the width is added per item so the center can be wider. */
@@ -423,8 +442,8 @@ export default function ViewToggle({
   );
 
   /* Phones: the same bar as the home page (BusinessListMobileBottomBar): black, full width, flush with the
-     bottom, iPhone home-bar padding, the label under each icon, and the raised house in its notch in the
-     center. Each side of the house is two spots wide: views on the left; CRM, Accounts and Add on the right.
+     bottom, iPhone home-bar padding, the label under each icon, and the raised center (a pro's calendar,
+     otherwise the house) in its notch. Each side is two spots wide: views on the left; CRM, Accounts and Add on the right.
      A side shows at most three buttons: one or two are a spot wide each, three or more are a third of the
      side each, and from the fourth on the side scrolls sideways inside its own area (up to the house, which
      stays put). The job camera stays PC-only. */
